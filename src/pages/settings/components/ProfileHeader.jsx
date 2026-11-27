@@ -401,7 +401,7 @@ function ConnectedProfileActions({ profile, userId }) {
           if (!busy.current) setOpen((value) => !value)
         }}
       >
-        Manage Connection <span aria-hidden="true">▾</span>
+        Manage Connection
       </button>
       {open && (
         <ConnectionDropdown
