@@ -103,7 +103,10 @@ function ContentPreview({ editing, setEditing, profile, locked, onCancel, onSave
   return (
     <ModalShell title="Content preview" className="content-preview-modal" onClose={onCancel}>
       <div className="content-author">
-        <img src={profile?.image || '/assets/logo_icons/profile_alt.avif'} alt="" />
+        <img src={profile?.image || '/assets/logo_icons/profile_alt.avif'} alt="" onError={(event) => {
+          const fallback = '/assets/logo_icons/profile_alt.avif'
+          if (event.currentTarget.getAttribute('src') !== fallback) event.currentTarget.src = fallback
+        }} />
         <div>
           <strong>{[profile?.fname, profile?.lname].filter(Boolean).join(' ') || profile?.username}</strong>
           <div className="onboarding-dropdown content-audience">
@@ -116,8 +119,10 @@ function ContentPreview({ editing, setEditing, profile, locked, onCancel, onSave
         value={item.caption} disabled={readOnly} onChange={(event) => update({ caption: event.target.value })} />
       <div className="content-preview-image">
         <img src={item.preview} alt={`Photo ${editing.index + 1} preview`} />
+        {editing.items.length > 1 && <>
         <button type="button" aria-label="Previous photo" disabled={editing.index === 0} onClick={() => move(-1)}>‹</button>
         <button type="button" aria-label="Next photo" disabled={editing.index === editing.items.length - 1} onClick={() => move(1)}>›</button>
+        </>}
       </div>
       <p className="content-preview-count">{editing.index + 1} / {editing.items.length}</p>
       <div className="content-preview-actions">

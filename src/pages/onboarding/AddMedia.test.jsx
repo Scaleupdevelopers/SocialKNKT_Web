@@ -237,3 +237,14 @@ it('Escape closes Audience first and preserves the draft until the editor itself
   fireEvent.keyDown(audience, { key: 'Escape' })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
+
+it('falls back to the neutral avatar when the supplied profile photo is broken', () => {
+  useProfile.mockReturnValue({ profile: { ...profile, image: '/broken.png' }, setProfile })
+  setup()
+  contentFiles(photo)
+  const avatar = document.querySelector('.content-author > img')
+  fireEvent.error(avatar)
+  expect(avatar).toHaveAttribute('src', '/assets/logo_icons/profile_alt.avif')
+  expect(screen.queryByLabelText('Next photo')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Previous photo')).not.toBeInTheDocument()
+})

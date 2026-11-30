@@ -522,3 +522,14 @@ double submit, unmount, and Escape closing Audience before the parent preview.
 Synthetic screenshots: ignored test-results/integration-onboarding-con-*/content-*.png.
 Build/lint pass with existing warnings. Physical mobile and live publishing are
 not tested. Independent review found an Escape handling issue, fixed with regression.
+
+Signup content UI correction (2026-11-30): read-only Chrome Figma inspection of
+563:652 confirms 667px preview width, 48px padding, 24px gaps, 8px radius and
+#1C1C1C surface. Upload field 563:684 uses #858585 at 4%, #777 border at 0.5px,
+120px height. Removed visible extra heading/count, compacted Audience with
+higher-specificity rules to survive shared stylesheet load order, removed single
+image arrows and added failed-avatar fallback. Image remains contained without
+cropping and uses the same surface instead of a dark letterbox. Desktop/mobile
+Chrome cases assert field fill, borderless 32px Audience and decoded fallback
+avatar; screenshots inspected. 12 unit and 4 browser checks pass; build passes
+with existing bundle-size warning. Independent review found no blockers.

@@ -186,8 +186,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  padding: 4px;
-  background: #151515;
+  padding: 0;
+  background: transparent;
 }
 .content-photo {
   position: relative;
@@ -231,21 +231,43 @@
 }
 .content-add {
   flex: 1 0 100%;
-  min-height: 100px;
+  min-height: 120px;
+  box-sizing: border-box;
+  border: 0.5px solid #777;
+  background: rgb(133 133 133 / 4%);
 }
 .content-add-small {
   flex: 0 0 100px;
 }
 .content-preview-modal {
-  width: min(620px, calc(100% - 32px));
+  position: relative;
+  width: min(667px, calc(100% - 32px));
+  padding: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: #1c1c1c;
+  box-shadow: 0 0 2px #0002;
   box-sizing: border-box;
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
 }
-.content-preview-modal .community-modal-heading h2 {
-  font-size: 18px;
-  border: 0;
-  padding: 0;
+.content-preview-modal .community-modal-heading {
+  margin: 0;
+}
+.content-preview-modal .community-modal-heading h2,
+.content-preview-count {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.content-preview-modal .community-modal-heading button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: transparent;
+  color: #aaa;
 }
 .content-author {
   display: flex;
@@ -253,8 +275,9 @@
   gap: 12px;
 }
 .content-author > img {
-  width: 48px;
-  height: 48px;
+  width: 60px;
+  height: 60px;
+  flex-shrink: 0;
   border-radius: 50%;
   object-fit: cover;
 }
@@ -262,32 +285,44 @@
   min-width: 0;
 }
 .content-author strong {
+  font-size: 20px;
   overflow-wrap: anywhere;
 }
-.content-audience .profile-dropdown-label {
+.content-preview-modal .content-audience .profile-dropdown-label {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
 }
-.content-audience .profile-dropdown-trigger {
+.content-preview-modal .content-audience .profile-dropdown-trigger {
   min-height: 32px;
   height: 32px;
-  padding: 4px 28px 4px 0;
+  width: auto;
+  gap: 6px;
+  padding: 0;
   border: 0;
   background: transparent;
-  font-size: 13px;
+  font-size: 14px;
+  box-shadow: none;
+}
+.content-preview-modal .content-audience .profile-dropdown-menu {
+  min-width: 180px;
 }
 .content-preview-modal textarea {
-  min-height: 96px;
-  resize: vertical;
+  height: 102px;
+  min-height: 102px;
+  margin-top: 24px;
+  padding: 16px 24px;
+  background: rgb(133 133 133 / 4%);
+  border: 0.5px solid #777;
+  resize: none;
 }
 .content-preview-image {
   position: relative;
-  height: min(44dvh, 420px);
-  margin-top: 20px;
-  background: #151515;
+  aspect-ratio: 571 / 468;
+  margin-top: 24px;
+  background: transparent;
 }
 .content-preview-image > img {
   width: 100%;
@@ -325,12 +360,13 @@
 .content-preview-actions {
   display: flex;
   gap: 12px;
+  margin-top: 24px;
 }
 .content-preview-actions button {
   flex: 1;
   margin: 0;
-  height: 46px;
-  border-radius: 24px;
+  height: 62px;
+  border-radius: 32px;
   cursor: pointer;
   font: inherit;
 }
@@ -345,9 +381,16 @@
 }
 @media (max-width: 640px) {
   .content-preview-modal {
-  padding: 20px;
-}
-  .content-preview-image {
-  height: 34dvh;
-}
+    padding: 32px 20px 20px;
+  }
+  .content-author > img {
+    width: 44px;
+    height: 44px;
+  }
+  .content-author strong {
+    font-size: 16px;
+  }
+  .content-preview-actions button {
+    height: 46px;
+  }
 }

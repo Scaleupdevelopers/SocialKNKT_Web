@@ -1651,7 +1651,8 @@ for (const routePath of ['/work-experience', '/education', '/location']) {
 }
 
 test('onboarding content preview publishes separate photos and safely retries uploads', async ({ page }, info) => {
-  await mockApi(page)
+  await mockApi(page, { image: '/missing-profile-photo.png' })
+  await page.route('**/missing-profile-photo.png', route => route.fulfill({ status: 404, body: '' }))
   let signCalls = 0
   let failed = false
   const posts = []
@@ -1675,6 +1676,15 @@ test('onboarding content preview publishes separate photos and safely retries up
   await page.getByLabel('Content photos').setInputFiles(['first', 'second', 'removed'].map(name => ({ name: `${name}.png`, mimeType: 'image/png', buffer })))
   const dialog = page.getByRole('dialog', { name: 'Content preview' })
   await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'Content preview' })).toHaveCSS('clip-path', 'inset(50%)')
+  const avatar = dialog.locator('.content-author > img')
+  await expect(avatar).toHaveAttribute('src', '/assets/logo_icons/profile_alt.avif')
+  await expect.poll(() => avatar.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true)
+  const audience = page.getByRole('combobox', { name: 'Audience' })
+  await expect(audience).toHaveCSS('min-height', '32px')
+  await expect(audience).toHaveCSS('border-top-width', '0px')
+  await expect(page.locator('.content-add')).toHaveCSS('background-color', 'rgba(133, 133, 133, 0.04)')
+  await expect(page.locator('.content-photos')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await page.getByLabel('Caption').fill('First caption')
   await page.getByRole('combobox', { name: 'Audience' }).click()
   await page.keyboard.press('Escape')
