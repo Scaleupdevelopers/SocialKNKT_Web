@@ -1308,3 +1308,32 @@ test('profile media preview failure offers recovery and restores page scrolling'
   await expect(dialog).toHaveCount(0)
   expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden')
 })
+
+test('profile gallery keeps its size and previous image during slow switches', async ({ page }) => {
+  await mockApi(page, { headshot: ['https://steady.example.test/portrait.png', 'https://steady.example.test/landscape.png'] })
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  await page.route('https://steady.example.test/**', async route => {
+    const slow = route.request().url().includes('landscape')
+    if (slow) await gate
+    await route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${slow ? 1200 : 200}" height="${slow ? 200 : 1200}"><rect width="100%" height="100%" fill="purple"/></svg>` })
+  })
+  await page.goto('/profile')
+  await page.getByRole('button', { name: 'Posts', exact: true }).click()
+  await page.getByRole('button', { name: 'Headshot', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Headshot', exact: true })
+  await expect(dialog.getByRole('img', { name: 'Headshot 1', exact: true })).toBeVisible()
+  const before = await dialog.boundingBox()
+  await dialog.getByRole('button', { name: 'Next file' }).click()
+  await expect(dialog.locator('.profile-previous-image')).toBeVisible()
+  await expect(dialog.getByText('Loading image…', { exact: true })).toBeVisible()
+  const pending = await dialog.boundingBox()
+  expect(pending).toEqual(before)
+  release()
+  await expect(dialog.getByRole('img', { name: 'Headshot 2', exact: true })).toBeVisible()
+  expect(await dialog.boundingBox()).toEqual(before)
+  await expect(dialog.locator('.profile-previous-image')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Previous file' }).click()
+  await expect(dialog.getByRole('img', { name: 'Headshot 1', exact: true })).toBeVisible()
+  expect(await dialog.boundingBox()).toEqual(before)
+})

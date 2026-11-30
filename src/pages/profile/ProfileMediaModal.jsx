@@ -32,7 +32,7 @@ export function ProfileMediaModal({ title, files, initialIndex = 0, onClose }) {
       }}>
         <div className="profile-preview-scroll" ref={preview} tabIndex={0}
           role="region" aria-label={`${title} preview`}>
-          <MediaPreview key={`${index}-${attempt}`} url={selected} label={`${title} ${index + 1}`} onRetry={() => {
+          <MediaPreview key={`${fileType(selected)}-${attempt}`} url={selected} label={`${title} ${index + 1}`} onRetry={() => {
             preview.current?.focus()
             setAttempt((value) => value + 1)
           }} />
@@ -61,15 +61,32 @@ function PreviewFailure({ url, onRetry }) {
 }
 
 function MediaPreview({ url, label, onRetry }) {
-  const [state, setState] = useState('loading')
+  const [loaded, setLoaded] = useState(null)
+  const [failed, setFailed] = useState('')
   const type = fileType(url)
-  if (type === 'pdf') return <PdfPreview url={url} onRetry={onRetry} />
-  if (type === 'unsupported' || state === 'error') return <PreviewFailure url={url} onRetry={onRetry} />
-  return <>
-    {state === 'loading' && <LoadingSkeleton label="Loading image" variant="card" count={1} />}
-    <img className="profile-viewer-image" src={url} alt={label} hidden={state === 'loading'}
-      onLoad={() => setState('ready')} onError={() => setState('error')} />
-  </>
+  if (type === 'pdf') return <PdfPreview key={url} url={url} onRetry={onRetry} />
+  if (type === 'unsupported' || failed === url) return <PreviewFailure url={url} onRetry={onRetry} />
+  const ready = loaded?.url === url
+  return <div className="profile-image-preview" aria-busy={!ready}>
+    {!ready && loaded && <img className="profile-viewer-image profile-previous-image"
+      src={loaded.url} alt="" aria-hidden="true" />}
+    {!ready && <PreviewLoading hasImage={Boolean(loaded)} />}
+    <img key={url} className="profile-viewer-image" src={url} alt={label}
+      style={{ visibility: ready ? 'visible' : 'hidden' }}
+      onLoad={() => setLoaded({ url })} onError={() => setFailed(url)} />
+  </div>
+}
+
+function PreviewLoading({ hasImage }) {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), 180)
+    return () => clearTimeout(timer)
+  }, [])
+  if (!visible) return null
+  return <div className="profile-image-loading" role="status">
+    {hasImage ? <span>Loading image…</span> : <LoadingSkeleton label="Loading image" variant="card" count={1} />}
+  </div>
 }
 
 function PdfPreview({ url, onRetry }) {

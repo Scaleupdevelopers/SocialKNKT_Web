@@ -524,9 +524,12 @@ button.profile-document-link { width: 100%; border: 0; font: inherit; cursor: po
 .profile-media-modal .community-modal-heading h2 { font-size: 40px; line-height: 1.2; text-align: center; }
 .profile-media-modal .community-modal-heading button { position: absolute; top: 10px; right: 10px; border-radius: 6px; }
 .profile-media-stage { position: relative; min-height: 0; }
-.profile-preview-scroll { max-height: min(468px, calc(100dvh - 230px)); min-height: 160px; overflow: auto; overscroll-behavior: contain; border-radius: 4px; }
-.profile-viewer-image { display: block; width: 100%; height: auto; aspect-ratio: 571 / 468; max-height: min(468px, calc(100dvh - 230px)); object-fit: contain; }
-.profile-viewer-image[hidden] { display: none; }
+.profile-preview-scroll { width: 100%; aspect-ratio: 571 / 468; max-height: min(468px, calc(100dvh - 230px)); min-height: 160px; overflow: auto; overscroll-behavior: contain; border-radius: 4px; }
+.profile-viewer-image { display: block; width: 100%; height: 100%; object-fit: contain; }
+.profile-image-preview { position: relative; width: 100%; height: 100%; }
+.profile-previous-image { position: absolute; inset: 0; }
+.profile-image-loading { position: absolute; inset: 0; z-index: 1; pointer-events: none; display: grid; place-items: center; }
+.profile-image-loading > span { align-self: end; margin-bottom: 12px; padding: 6px 12px; border-radius: 16px; background: #1c1c1ce6; color: #eee; font-size: 12px; }
 .profile-viewer-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border: 0; border-radius: 8px; color: white; background: #3b3b3b; font-size: 28px; line-height: 1; cursor: pointer; }
 .profile-viewer-arrow.previous { left: -16px; }
 .profile-viewer-arrow.next { right: -16px; }

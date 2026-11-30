@@ -421,3 +421,10 @@ PDFs. Live signed-in Chrome confirmed the last headshot and real certificate/res
 the live documents have one page, so multipage proof uses synthetic PDFs. The original
 profile data is unchanged by these viewers. Profile and modal unit checks: 49 passed.
 Browser checks: 4 passed. Production build passes with the existing large-bundle warning.
+
+Gallery stability follow-up: preview geometry is reserved during loading, errors and
+file changes. The previous image remains visible until its replacement loads; loading
+feedback waits 180ms to avoid flashing for cached files. Six desktop/mobile gallery
+checks pass, including a delayed portrait-to-landscape switch with identical modal
+bounds before/during/after loading. Live Chrome also retained 667×672 bounds and the
+same top position across headshots. Independent review found no blockers; build passed.
