@@ -1,8 +1,9 @@
 import { LoadingSkeleton } from '../../components/common/RequestState'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { updateBannerImage, updateProfile, uploadFile } from '../../action/action'
+import { createPost, getAllMyFeed, updateBannerImage, updateProfile, uploadFile } from '../../action/action'
 import { useProfile } from '../../context/ProfileContext'
+import { ContentPhotos } from './ContentPhotos'
 import './AddMedia.css'
 
 export function AddMedia() {
@@ -15,6 +16,8 @@ export function AddMedia() {
 function MediaSetup({ context }) {
   const navigate = useNavigate()
   const { profile, isLoading, refreshProfile, setProfile } = context
+  const [content, setContent] = useState([])
+  const published = useRef(new Map())
   const [photo, setPhoto] = useState(null)
   const [banner, setBanner] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -72,6 +75,38 @@ function MediaSetup({ context }) {
     if (mounted.current) setProfile((current) => ({ ...current, banner_image }))
   }
 
+  async function saveContent(item) {
+    const previous = published.current.get(item.file)
+    if (previous?.status === 'saved') return
+    if (previous?.status === 'uncertain') {
+      const response = await getAllMyFeed(0, 100)
+      const payload = response.data
+      const posts = Array.isArray(payload) ? payload : payload?.data || []
+      if (!posts.some((post) => post.media === previous.media)) {
+        throw new Error('confirmation-pending')
+      }
+      previous.status = 'saved'
+      return
+    }
+    const media = await upload(item.file)
+    if (!mounted.current) return
+    // Mark before sending: a lost response does not prove the post was not created.
+    const record = { status: 'uncertain', media }
+    published.current.set(item.file, record)
+    const response = await createPost({
+      media, mediaType: 'image', description: item.caption, postType: item.audience,
+    })
+    if (response.status !== true) throw new Error('confirmation-pending')
+    record.status = 'saved'
+  }
+
+  async function saveContentPhotos() {
+    for (const item of content) {
+      if (!mounted.current) return
+      await saveContent(item)
+    }
+  }
+
   async function submit(event) {
     event.preventDefault()
     if (busy.current || !profile) return
@@ -82,10 +117,11 @@ function MediaSetup({ context }) {
       await savePhoto()
       if (!mounted.current) return
       await saveBanner()
+      await saveContentPhotos()
       if (mounted.current) navigate('/home')
     } catch {
       if (mounted.current)
-        setError('Unable to save all photos. Your selections are kept. Continue to retry.')
+        setError('Unable to finish saving. Your selections are kept. Continue to retry safely. If a post cannot be confirmed, check your profile before trying to publish it again.')
     } finally {
       busy.current = false
       if (mounted.current) setSaving(false)
@@ -137,11 +173,8 @@ function MediaSetup({ context }) {
             />
           </div>
           <h2>Add Content</h2>
-          <UploadBox label="Content photos" disabled />
-          <p className="media-content-status">
-            Content upload is not available during setup yet. You can continue with your profile
-            picture and banner.
-          </p>
+          <ContentPhotos items={content} onChange={setContent} profile={profile}
+            disabled={saving} locked={published.current} onError={setError} />
           {error && <p role="alert">{error}</p>}
           <button className="media-continue" type="submit" disabled={saving || !profile}>
             {saving ? 'Saving…' : 'Continue'}

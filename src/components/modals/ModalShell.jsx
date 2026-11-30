@@ -13,6 +13,8 @@ export function ModalShell({ title, onClose, className = '', children }) {
     dialog?.querySelector('button')?.focus()
     const onKey = (event) => {
       if (event.key === 'Escape') {
+        // Let an expanded dropdown consume Escape before closing its parent dialog.
+        if (event.target.closest('[role="combobox"][aria-expanded="true"]')) return
         event.stopPropagation()
         closeRef.current()
         return

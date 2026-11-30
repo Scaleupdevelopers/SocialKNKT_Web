@@ -2,10 +2,12 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { AddMedia } from './AddMedia'
-import { updateBannerImage, updateProfile, uploadFile } from '../../action/action'
+import { createPost, getAllMyFeed, updateBannerImage, updateProfile, uploadFile } from '../../action/action'
 import { useProfile } from '../../context/ProfileContext'
 
 vi.mock('../../action/action', () => ({
+  createPost: vi.fn(),
+  getAllMyFeed: vi.fn(),
   updateBannerImage: vi.fn(),
   updateProfile: vi.fn(),
   uploadFile: vi.fn(),
@@ -34,7 +36,7 @@ beforeEach(() => {
   vi.stubGlobal(
     'URL',
     Object.assign(URL, {
-      createObjectURL: vi.fn(() => 'blob:preview'),
+      createObjectURL: vi.fn((file) => 'blob:' + file.name),
       revokeObjectURL: vi.fn(),
     }),
   )
@@ -43,6 +45,8 @@ beforeEach(() => {
     status: true,
     data: { ...profile, image: 'https://example.com/photo.png' },
   })
+  createPost.mockResolvedValue({ status: true })
+  getAllMyFeed.mockResolvedValue({ data: [] })
   updateBannerImage.mockResolvedValue({ status: true })
 })
 it('saves profile and banner through existing actions preserving unrelated fields', async () => {
@@ -96,12 +100,12 @@ it('locks repeated submissions and skips safely without writes', async () => {
   await screen.findByText('Home destination')
   expect(updateProfile).not.toHaveBeenCalled()
 })
-it('rejects unsupported files and keeps content upload unavailable until its mapping is decided', () => {
+it('rejects unsupported files without uploading', () => {
   setup()
   choose('Profile Picture', new File(['x'], 'script.svg', { type: 'image/svg+xml' }))
   expect(screen.getByRole('alert').textContent).toContain('PNG or JPG')
   expect(uploadFile).not.toHaveBeenCalled()
-  expect(screen.getByLabelText('Content photos').disabled).toBe(true)
+  expect(screen.getByLabelText('Content photos').disabled).toBe(false)
 })
 
 it('uses a media shimmer for initial load and preserves the selected photo during refresh', () => {
@@ -135,4 +139,101 @@ it('uses a media shimmer for initial load and preserves the selected photo durin
   expect(screen.getByRole('status', { name: 'Refreshing profile…' })).toHaveClass(
     'loading-skeleton-field',
   )
+})
+
+function contentFiles(...files) {
+  fireEvent.change(screen.getByLabelText('Content photos'), { target: { files } })
+}
+function savePreview() {
+  fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
+}
+it('previews separate captions and audiences; Cancel discards edits and remove excludes a post', async () => {
+  setup()
+  contentFiles(photo, banner)
+  fireEvent.change(screen.getByLabelText('Caption'), { target: { value: 'First caption' } })
+  fireEvent.click(screen.getByRole('combobox', { name: 'Audience' }))
+  fireEvent.click(screen.getByRole('option', { name: 'Professional', exact: true }))
+  fireEvent.click(screen.getByLabelText('Next photo'))
+  fireEvent.change(screen.getByLabelText('Caption'), { target: { value: 'Second caption' } })
+  savePreview()
+  expect(createPost).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByLabelText('Preview photo 1'))
+  expect(screen.getByLabelText('Caption')).toHaveValue('First caption')
+  fireEvent.change(screen.getByLabelText('Caption'), { target: { value: 'Discard' } })
+  fireEvent.click(screen.getByText('Cancel'))
+  fireEvent.click(screen.getByLabelText('Remove photo 2'))
+  fireEvent.click(screen.getByText('Continue'))
+  await screen.findByText('Home destination')
+  expect(createPost).toHaveBeenCalledExactlyOnceWith({ media: 'https://example.com/photo.png', mediaType: 'image', description: 'First caption', postType: 1 })
+})
+it('retries a failed upload without republishing completed posts', async () => {
+  uploadFile.mockResolvedValueOnce('https://example.com/photo.png').mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce('https://example.com/banner.jpg')
+  setup()
+  contentFiles(photo, banner)
+  savePreview()
+  fireEvent.click(screen.getByText('Continue'))
+  await screen.findByRole('alert')
+  expect(createPost).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByText('Continue'))
+  await screen.findByText('Home destination')
+  expect(createPost).toHaveBeenCalledTimes(2)
+  expect(uploadFile).toHaveBeenCalledTimes(3)
+})
+it('reconciles a lost post response without ever repeating the create request', async () => {
+  createPost.mockRejectedValueOnce(new Error('timeout'))
+  setup()
+  contentFiles(photo)
+  savePreview()
+  fireEvent.click(screen.getByText('Continue'))
+  await screen.findByRole('alert')
+  fireEvent.click(screen.getByText('Continue'))
+  await waitFor(() => expect(getAllMyFeed).toHaveBeenCalledTimes(1))
+  await screen.findByRole('alert')
+  expect(createPost).toHaveBeenCalledTimes(1)
+  getAllMyFeed.mockResolvedValue({ data: [{ media: 'https://example.com/photo.png' }] })
+  fireEvent.click(screen.getByText('Continue'))
+  await screen.findByText('Home destination')
+  expect(createPost).toHaveBeenCalledTimes(1)
+  expect(uploadFile).toHaveBeenCalledTimes(1)
+})
+it('cancels new selections and blocks invalid batches without writes', () => {
+  setup()
+  contentFiles(photo)
+  fireEvent.click(screen.getByText('Cancel'))
+  expect(screen.queryByLabelText('Preview photo 1')).not.toBeInTheDocument()
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:photo.png')
+  contentFiles(photo, new File(['x'], 'bad.svg', { type: 'image/svg+xml' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('PNG or JPG')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(uploadFile).not.toHaveBeenCalled()
+})
+
+it('locks double Continue while publishing and stops subsequent posts after unmount', async () => {
+  let finish
+  createPost.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  const view = setup()
+  contentFiles(photo, banner)
+  savePreview()
+  fireEvent.click(screen.getByText('Continue'))
+  await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1))
+  fireEvent.submit(screen.getByText('Saving…').closest('form'))
+  expect(createPost).toHaveBeenCalledTimes(1)
+  expect(screen.getByLabelText('Content photos')).toBeDisabled()
+  view.unmount()
+  await act(async () => finish({ status: true }))
+  expect(createPost).toHaveBeenCalledTimes(1)
+  expect(uploadFile).toHaveBeenCalledTimes(1)
+})
+it('Escape closes Audience first and preserves the draft until the editor itself is cancelled', () => {
+  setup()
+  contentFiles(photo)
+  fireEvent.change(screen.getByLabelText('Caption'), { target: { value: 'Keep draft' } })
+  const audience = screen.getByRole('combobox', { name: 'Audience' })
+  fireEvent.click(audience)
+  fireEvent.keyDown(audience, { key: 'Escape' })
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  expect(screen.getByLabelText('Caption')).toHaveValue('Keep draft')
+  expect(audience).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.keyDown(audience, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })

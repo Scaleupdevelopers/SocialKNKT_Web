@@ -493,3 +493,32 @@ Do not simulate server pagination with repeated requests to this endpoint.
 The list has a keyboard-focusable internal scroll area capped at 430px / 60dvh.
 Run `npm run test:e2e -- --grep 'long block list scrolls'` to verify 35 users,
 last-row access, search/reset, and no extra API calls on desktop/mobile.
+
+## Signup Add Content — 2026-11-30
+
+Add Media now accepts multiple PNG/JPG content photos (10 MB each). Preview keeps
+per-photo captions and Personal/Professional/Both audience; Save commits local
+selection, Cancel discards editor changes, and thumbnails can be removed before
+publishing. Continue uses existing uploadFile/createPost actions to create one
+image post per photo. Profile picture and banner behavior remains unchanged.
+Figma reference: Add Media 563:518 and 536:1015, inspected read-only in Chrome;
+MCP design context remains unavailable due to View-seat call limit.
+
+Within the mounted setup session, successful uploads/posts are remembered and
+submission is synchronously locked. A failed/lost create response is uncertain:
+Continue checks the current user's feed for that exact uploaded URL, and never
+blindly repeats that create. If not found in the returned feed, publishing stays
+blocked with recovery feedback. Existing backend has no idempotency key; this is
+not a durable exactly-once guarantee across reloads/new selections. Draft files
+and progress are session-local. Backend/mobile/Figma unchanged; no live writes.
+
+Acceptance: npm test -- src/pages/onboarding/AddMedia.test.jsx tests/action.test.js
+and npm test -- src/pages/onboarding/AddMedia.test.jsx src/components/modals.
+Browser: npm run test:e2e -- --grep 'onboarding (content preview|media saves)'.
+Controlled API cases run Chrome desktop and mobile emulation, covering captions,
+audiences, local cancel/remove, separate posts and upload failure retry without
+repeating completed posts. Unit checks additionally cover lost create responses,
+double submit, unmount, and Escape closing Audience before the parent preview.
+Synthetic screenshots: ignored test-results/integration-onboarding-con-*/content-*.png.
+Build/lint pass with existing warnings. Physical mobile and live publishing are
+not tested. Independent review found an Escape handling issue, fixed with regression.

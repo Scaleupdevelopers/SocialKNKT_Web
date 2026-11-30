@@ -411,7 +411,7 @@ test('onboarding media saves profile photo and banner without publishing feed co
   await page
     .getByLabel('Banner', { exact: true })
     .setInputFiles({ ...file, name: 'banner.png' })
-  await expect(page.getByLabel('Content photos')).toBeDisabled()
+  await expect(page.getByLabel('Content photos')).toBeEnabled()
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBeTruthy()
@@ -1649,3 +1649,64 @@ for (const routePath of ['/work-experience', '/education', '/location']) {
     await expect(page.getByRole('listbox')).toHaveCount(0)
   })
 }
+
+test('onboarding content preview publishes separate photos and safely retries uploads', async ({ page }, info) => {
+  await mockApi(page)
+  let signCalls = 0
+  let failed = false
+  const posts = []
+  await page.route('**/upload/sign?*', route => {
+    signCalls++
+    if (signCalls === 2 && !failed) {
+      failed = true
+      return route.fulfill({ status: 503, json: { status: false } })
+    }
+    return route.fulfill({ json: { status: true, data: `http://127.0.0.1:5175/synthetic-upload/${signCalls}.png?signature=test` } })
+  })
+  await page.route('**/synthetic-upload/**', route => route.fulfill({ status: 200, body: '' }))
+  await page.route('**/user/post', route => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    posts.push(route.request().postDataJSON())
+    return route.fulfill({ json: { status: true, data: { id: String(posts.length) } } })
+  })
+  await page.goto('/add-media')
+  await page.screenshot({ path: info.outputPath('content-before.png'), fullPage: true })
+  const buffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')
+  await page.getByLabel('Content photos').setInputFiles(['first', 'second', 'removed'].map(name => ({ name: `${name}.png`, mimeType: 'image/png', buffer })))
+  const dialog = page.getByRole('dialog', { name: 'Content preview' })
+  await expect(dialog).toBeVisible()
+  await page.getByLabel('Caption').fill('First caption')
+  await page.getByRole('combobox', { name: 'Audience' }).click()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeVisible()
+  await expect(page.getByLabel('Caption')).toHaveValue('First caption')
+  await expect(page.getByRole('combobox', { name: 'Audience' })).toHaveAttribute('aria-expanded', 'false')
+  await page.getByRole('combobox', { name: 'Audience' }).click()
+  await page.getByRole('option', { name: 'Professional', exact: true }).click()
+  await page.getByLabel('Next photo').click()
+  await page.getByLabel('Caption').fill('Second caption')
+  await page.getByRole('combobox', { name: 'Audience' }).click()
+  await page.getByRole('option', { name: 'Personal', exact: true }).click()
+  const bounds = await dialog.boundingBox()
+  expect(bounds.x).toBeGreaterThanOrEqual(0)
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize().width)
+  await page.screenshot({ path: info.outputPath('content-preview.png'), fullPage: true })
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  expect(posts).toHaveLength(0)
+  await page.getByLabel('Preview photo 1').click()
+  await expect(page.getByLabel('Caption')).toHaveValue('First caption')
+  await page.getByLabel('Caption').fill('Discard this change')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByLabel('Remove photo 3').click()
+  await expect(page.locator('.content-photo')).toHaveCount(2)
+  await page.screenshot({ path: info.outputPath('content-selected.png'), fullPage: true })
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  expect(posts).toHaveLength(1)
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page).toHaveURL(/\/home$/)
+  expect(posts).toHaveLength(2)
+  expect(posts[0]).toMatchObject({ description: 'First caption', postType: 1, mediaType: 'image' })
+  expect(posts[1]).toMatchObject({ description: 'Second caption', postType: 2, mediaType: 'image' })
+  expect(new Set(posts.map(post => post.media)).size).toBe(2)
+})
