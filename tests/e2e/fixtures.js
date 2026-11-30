@@ -58,6 +58,9 @@ export async function mockApi(page, profileOverrides = {}) {
       (path === 'user/complete-profile' && method === 'POST')
     ) {
       profile = { ...profile, ...body }
+      for (const [input, output] of [['workExperience', 'workExperiences'], ['education', 'educations'], ['placesLived', 'places']]) {
+        if (Object.hasOwn(body, input)) profile[output] = body[input]
+      }
       data = profile
     } else if (path === 'user/profile/get-other-user-profile')
       data = {

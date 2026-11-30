@@ -245,7 +245,7 @@ it('starts collapsed, preserves edits when collapsed, and Cancel restores saved 
   expect(screen.getByText('March 2022, Present')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Edit entry 1' }))
   fireEvent.change(screen.getByLabelText('Job Title'), { target: { value: 'Lead Designer' } })
-  fireEvent.click(screen.getByText('Done editing'))
+  fireEvent.click(screen.getByRole('button', { name: /Collapse entry/ }))
   expect(screen.getByText('Lead Designer')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Edit entry 1' }))
   expect(screen.getByLabelText('Job Title').value).toBe('Lead Designer')
@@ -268,7 +268,7 @@ it('expands Add, keeps siblings, and Cancel removes the new draft', () => {
   fireEvent.change(screen.getByLabelText('School / College'), {
     target: { value: 'Draft college' },
   })
-  fireEvent.click(screen.getByText('Done editing'))
+  fireEvent.click(screen.getByRole('button', { name: /Collapse entry/ }))
   fireEvent.click(screen.getByText('Save'))
   expect(screen.getByRole('alert').textContent).toContain('required details')
   expect(updateProfile).not.toHaveBeenCalled()
@@ -330,4 +330,113 @@ it('displays a legacy national phone without rewriting it on an unrelated save',
   await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Profile saved.'))
   expect(screen.queryByText('Profile saved.')).not.toBeInTheDocument()
   expect(updateProfile).toHaveBeenCalledWith({ bio: 'Original', website: '', fname: 'Alex' })
+})
+
+
+it.each([
+  ['Headshots', 'headshot'],
+  ['Certificates or licences', 'certificates_or_licences'],
+])('adds and removes %s while preserving existing attachments', async (label, key) => {
+  const source = { ...profile, [key]: ['https://example.org/old.png'] }
+  useProfile.mockReturnValue({ profile: source, setProfile })
+  uploadFile.mockResolvedValue('https://example.org/new.png')
+  updateProfile.mockResolvedValue({ status: true, data: source })
+  render(<EditProfileContent />)
+  fireEvent.click(screen.getByRole('button', { name: 'Media', exact: true }))
+  fireEvent.change(screen.getByLabelText(label, { exact: true }), {
+    target: { files: [new File(['image'], 'new.png', { type: 'image/png' })] },
+  })
+  await screen.findByText(`${label} 2`)
+  fireEvent.click(screen.getByRole('button', { name: `Remove ${label} 1` }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
+  await waitFor(() => expect(updateProfile).toHaveBeenCalledWith({
+    bio: 'Original', website: '', [key]: ['https://example.org/new.png'],
+  }))
+})
+
+it('retains a media draft after failed upload and permits retry', async () => {
+  uploadFile.mockRejectedValueOnce(new Error('Upload failed')).mockResolvedValueOnce('https://example.org/retry.pdf')
+  render(<EditProfileContent />)
+  fireEvent.click(screen.getByRole('button', { name: 'Media', exact: true }))
+  const file = new File(['pdf'], 'retry.pdf', { type: 'application/pdf' })
+  fireEvent.change(screen.getByLabelText('Resume'), { target: { files: [file] } })
+  expect(await screen.findByRole('alert')).toHaveTextContent('Unable to upload')
+  fireEvent.change(screen.getByLabelText('Resume'), { target: { files: [file] } })
+  await screen.findByText('Resume 1')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(updateProfile).not.toHaveBeenCalled()
+})
+
+
+it('removes saved pronunciation audio without changing its phonetic spelling', async () => {
+  const source = { ...profile, phonetic_spelling: 'Sam', record_name: 'https://example.org/name.m4a' }
+  useProfile.mockReturnValue({ profile: source, setProfile })
+  completeProfile.mockResolvedValue({ status: true, data: { ...source, record_name: '' } })
+  render(<EditProfileContent />)
+  fireEvent.click(screen.getByRole('button', { name: 'Name Pronunciation' }))
+  expect(screen.getByLabelText('Pronunciation preview')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove recording' }))
+  expect(screen.queryByLabelText('Pronunciation preview')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
+  await waitFor(() => expect(completeProfile).toHaveBeenCalledWith({ phonetic_spelling: 'Sam', record_name: '' }))
+})
+
+it('accepts a resume up to the mobile 15 MB limit and rejects larger files', async () => {
+  uploadFile.mockResolvedValue('https://example.org/resume.pdf')
+  render(<EditProfileContent />)
+  fireEvent.click(screen.getByRole('button', { name: 'Media' }))
+  const file = new File(['pdf'], 'resume.pdf', { type: 'application/pdf' })
+  Object.defineProperty(file, 'size', { value: 15 * 1024 * 1024 })
+  fireEvent.change(screen.getByLabelText('Resume'), { target: { files: [file] } })
+  await screen.findByText('Resume 1')
+  const tooLarge = new File(['pdf'], 'large.pdf', { type: 'application/pdf' })
+  Object.defineProperty(tooLarge, 'size', { value: 15 * 1024 * 1024 + 1 })
+  fireEvent.change(screen.getByLabelText('Resume'), { target: { files: [tooLarge] } })
+  expect(screen.getByRole('alert')).toHaveTextContent('15 MB')
+  expect(uploadFile).toHaveBeenCalledTimes(1)
+})
+
+it('removes a newly recorded preview and revokes its URL before saving', async () => {
+  const devices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
+  const createURL = URL.createObjectURL
+  const revokeURL = URL.revokeObjectURL
+  class Recorder {
+    static isTypeSupported() { return true }
+    constructor() { this.mimeType = 'audio/webm'; this.state = 'inactive' }
+    start() { this.state = 'recording' }
+    stop() {
+      this.state = 'inactive'
+      this.ondataavailable?.({ data: new Blob(['audio'], { type: 'audio/webm' }) })
+      this.onstop?.()
+    }
+  }
+  vi.stubGlobal('MediaRecorder', Recorder)
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }) },
+  })
+  URL.createObjectURL = vi.fn().mockReturnValue('blob:new-audio')
+  URL.revokeObjectURL = vi.fn()
+  uploadFile.mockResolvedValue('https://example.org/new-audio.webm')
+  completeProfile.mockResolvedValue({ status: true, data: profile })
+  try {
+    render(<EditProfileContent />)
+    fireEvent.click(screen.getByRole('button', { name: 'Name Pronunciation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record name' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop recording' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove recording' })).toBeEnabled())
+    expect(screen.getByLabelText('Pronunciation preview')).toHaveAttribute('src', 'blob:new-audio')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove recording' }))
+    expect(screen.queryByLabelText('Pronunciation preview')).not.toBeInTheDocument()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:new-audio')
+    fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
+    await waitFor(() => expect(completeProfile).toHaveBeenCalledWith({ phonetic_spelling: '', record_name: '' }))
+  } finally {
+    cleanup()
+    vi.unstubAllGlobals()
+    if (devices) Object.defineProperty(navigator, 'mediaDevices', devices)
+    else delete navigator.mediaDevices
+    URL.createObjectURL = createURL
+    URL.revokeObjectURL = revokeURL
+  }
 })

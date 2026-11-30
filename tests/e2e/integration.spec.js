@@ -838,3 +838,75 @@ for (const section of ['Basic Details', 'Work Experience', 'Education', 'Locatio
     await page.screenshot({ path: info.outputPath('top-success-toast.png') })
   })
 }
+
+
+for (const [section, addLabel, payloadKey] of [
+  ['Work Experience', 'Add work experience', 'workExperience'],
+  ['Education', 'Add education', 'education'],
+  ['Location', 'Add location', 'placesLived'],
+]) {
+  test(`profile ${section} adds edits and removes entries with dependent geography`, async ({ page }, info) => {
+    const { calls } = await mockApi(page)
+    const geography = []
+    await page.route(/\/user\/get-(country|states|cities)$/, async route => {
+      const path = new URL(route.request().url()).pathname
+      geography.push({ path, body: route.request().postDataJSON() })
+      const data = path.endsWith('country')
+        ? [{ id: 'c', name: 'India' }, { id: 'c2', name: 'Canada' }]
+        : path.endsWith('states') ? [{ id: 's', name: 'State' }] : [{ id: 't', name: 'City' }]
+      await route.fulfill({ json: { status: true, data } })
+    })
+    await page.goto('/edit-profile')
+    await page.getByRole('button', { name: section, exact: true }).click()
+    for (const number of [1, 2]) {
+      await page.getByRole('button', { name: new RegExp(addLabel, 'i') }).click()
+      if (section === 'Work Experience') {
+        await page.getByLabel('Job Title', { exact: true }).fill(`Engineer ${number}`)
+        await page.getByLabel('Company Name', { exact: true }).fill('Example')
+        await page.getByLabel('Employment Type', { exact: true }).selectOption('Full Time')
+        await page.getByLabel('Start Date', { exact: true }).fill('2020-01-01')
+      } else if (section === 'Education') {
+        await page.getByLabel('School / College', { exact: true }).fill(`School ${number}`)
+        await page.getByLabel('Degree', { exact: true }).fill('Degree')
+        await page.getByLabel('Start Year', { exact: true }).selectOption('2020')
+      } else {
+        await page.getByLabel('Start Year', { exact: true }).selectOption('2020')
+      }
+      await page.getByLabel('Country', { exact: true }).selectOption('c')
+      await page.getByLabel('State', { exact: true }).selectOption('s')
+      await page.getByLabel('City', { exact: true }).selectOption('t')
+      await page.getByLabel('Country', { exact: true }).selectOption('c2')
+      await expect(page.getByLabel('State', { exact: true })).toHaveValue('')
+      await expect(page.getByLabel('City', { exact: true })).toHaveValue('')
+      await page.getByLabel('State', { exact: true }).selectOption('s')
+      await page.getByLabel('City', { exact: true }).selectOption('t')
+      await page.getByRole('checkbox').check()
+      await expect(page.getByLabel(section === 'Work Experience' ? 'End Date' : 'End Year', { exact: true })).toHaveCount(0)
+    }
+    await expect(page.getByText('Done editing', { exact: true })).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.screenshot({ path: info.outputPath('collection-form.png'), fullPage: true })
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.locator('.Toastify__toast-container--top-center')).toContainText('Profile saved.')
+    const writes = () => calls.filter(call => call.path === 'user/profile' && call.method === 'PUT')
+    expect(writes()).toHaveLength(1)
+    expect(writes()[0].body[payloadKey]).toHaveLength(2)
+    expect(writes()[0].body[payloadKey][0]).toMatchObject({ countryId: 'c2', stateId: 's', cityId: 't' })
+    expect(geography.some(call => call.path.endsWith('states') && call.body.countryId === 'c2')).toBe(true)
+    expect(geography.some(call => call.path.endsWith('cities') && call.body.countryId === 'c2' && call.body.stateId === 's')).toBe(true)
+    await page.reload()
+    await page.getByRole('button', { name: section, exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Edit entry 2' })).toBeVisible()
+    await page.getByRole('button', { name: 'Edit entry 1' }).click()
+    await page.getByRole('checkbox').uncheck()
+    if (section === 'Work Experience') await page.getByLabel('End Date', { exact: true }).fill('2024-01-01')
+    else await page.getByLabel('End Year', { exact: true }).selectOption('2024')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect.poll(() => writes().length).toBe(2)
+    expect(writes()[1].body[payloadKey]).toHaveLength(2)
+    await page.getByRole('button', { name: 'Remove entry 2' }).click()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect.poll(() => writes().length).toBe(3)
+    expect(writes()[2].body[payloadKey]).toHaveLength(1)
+  })
+}

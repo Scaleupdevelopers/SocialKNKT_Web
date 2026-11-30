@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import PhoneInput, { parsePhoneNumber } from 'react-phone-number-input'
 import 'react-phone-number-input/style.css'
-import { collections, sections } from './profileDraft'
+import { collections } from './profileDraft'
 import { LocationFields } from './LocationFields'
 import { MediaFields } from './MediaFields'
 import { PronunciationRecorder } from '../../onboarding/Pronunciation'
@@ -105,9 +105,16 @@ function BasicFields({ draft, onChange }) {
   )
 }
 
+const collectionCopy = {
+  work: { title: 'Work Experience', add: 'Add work experience', hint: 'Share your current role and past experience.', current: 'I currently work here' },
+  education: { title: 'Education', add: 'Add education', hint: 'Add your schools, degrees and qualifications.', current: 'I currently study here' },
+  location: { title: 'Location', add: 'Add location', hint: 'Add the places you have lived and where you live now.', current: 'I currently live here' },
+}
+
 function CollectionFields({ section, draft, onChange }) {
   const [editing, setEditing] = useState(null)
   const config = collections[section]
+  const copy = collectionCopy[section]
   const update = (index, next) =>
     onChange(draft.map((item, position) => (position === index ? next : item)))
   const add = () => {
@@ -120,109 +127,100 @@ function CollectionFields({ section, draft, onChange }) {
   }
   return (
     <>
-      {!draft.length && (
-        <>
-          <h3>{sections.find(([key]) => key === section)[1]}</h3>
-          <p>No entries added yet.</p>
-        </>
-      )}
+      <div className="profile-section-heading">
+        <div><h3>{copy.title}</h3><p>{copy.hint}</p></div>
+        <button className="profile-add-entry" type="button" onClick={add}>
+          <span aria-hidden="true">+</span> {copy.add}
+        </button>
+      </div>
+      {!draft.length && <p className="profile-empty-entries">No entries added yet. Use “{copy.add}” to get started.</p>}
       {draft.map((item, index) => (
         <div className="profile-collection-item" key={index}>
           <div className="profile-summary-heading">
-            <h3>
-              {sections.find(([key]) => key === section)[1]}
-              {index > 0 ? ` ${index + 1}` : ''}
-            </h3>
+            <h4>{copy.title} <span>{index + 1}</span></h4>
             <div className="profile-summary-actions">
               <button
                 type="button"
-                aria-label={`Edit entry ${index + 1}`}
+                aria-label={`${editing === index ? 'Collapse' : 'Edit'} entry ${index + 1}`}
                 aria-expanded={editing === index}
                 onClick={() => setEditing(editing === index ? null : index)}
               >
-                <img src={editIcon} alt="" />
+                {editing === index ? <span aria-hidden="true">⌃</span> : <img src={editIcon} alt="" />}
               </button>
-              <button
-                type="button"
-                aria-label={`Remove entry ${index + 1}`}
-                onClick={() => remove(index)}
-              >
+              <button type="button" aria-label={`Remove entry ${index + 1}`} onClick={() => remove(index)}>
                 <img src={deleteIcon} alt="" />
               </button>
             </div>
           </div>
-          {editing !== index ? (
-            <CollectionSummary section={section} item={item} />
-          ) : (
-            <fieldset className="profile-entry">
-              <legend>Entry {index + 1}</legend>
-              <div className="edit-profile-grid">
-                {config.fields.map((key) => (
-                  <Field
-                    key={key}
-                    name={key}
-                    value={item[key]}
-                    required={key !== 'employmentType'}
-                    onChange={(value) => update(index, { ...item, [key]: value })}
-                  />
-                ))}
-                <LocationFields value={item} onChange={(next) => update(index, next)} />
-                <Field
-                  name={section === 'work' ? 'Start Date' : 'Start Year'}
-                  type={section === 'work' ? 'date' : 'number'}
-                  min={section === 'work' ? undefined : 1900}
-                  max={section === 'work' ? undefined : 2200}
-                  value={item[config.start]?.slice(0, section === 'work' ? 10 : 4)}
-                  onChange={(value) => update(index, { ...item, [config.start]: value })}
-                />
-                {!item[config.current] && (
-                  <Field
-                    name={section === 'work' ? 'End Date' : 'End Year'}
-                    type={section === 'work' ? 'date' : 'number'}
-                    min={section === 'work' ? undefined : 1900}
-                    max={section === 'work' ? undefined : 2200}
-                    value={item[config.end]?.slice(0, section === 'work' ? 10 : 4)}
-                    onChange={(value) => update(index, { ...item, [config.end]: value })}
-                  />
-                )}
-              </div>
-              <label className="profile-current">
-                <input
-                  type="checkbox"
-                  checked={Boolean(item[config.current])}
-                  onChange={(event) =>
-                    update(index, {
-                      ...item,
-                      [config.current]: event.target.checked,
-                      [config.end]: event.target.checked ? '' : item[config.end],
-                    })
-                  }
-                />
-                {
-                  {
-                    work: 'I currently work here',
-                    education: 'I currently study here',
-                    location: 'I currently live here',
-                  }[section]
-                }
-              </label>
-              <button type="button" onClick={() => setEditing(null)}>
-                Done editing
-              </button>
-            </fieldset>
-          )}
+          {editing === index ? (
+            <CollectionEntry section={section} item={item} onChange={(next) => update(index, next)} />
+          ) : <CollectionSummary section={section} item={item} />}
         </div>
       ))}
-      <button className="profile-add-entry" type="button" onClick={add}>
-        Add {section === 'work' ? 'work experience' : section}
-      </button>
+      {draft.length > 0 && <p className="profile-editor-hint">Your changes are applied when you Save.</p>}
     </>
   )
 }
 
+function CollectionEntry({ section, item, onChange }) {
+  const config = collections[section]
+  const change = (key, value) => onChange({ ...item, [key]: value })
+  return (
+    <fieldset className="profile-entry">
+      <legend className="profile-sr-only">{collectionCopy[section].title} details</legend>
+      <div className="edit-profile-grid">
+        {config.fields.filter((key) => key !== 'employmentType').map((key) => (
+          <Field key={key} name={key} value={item[key]} required onChange={(value) => change(key, value)} />
+        ))}
+        {section === 'work' && (
+          <ProfileSelect label="Employment Type" value={item.employmentType}
+            options={['Full Time', 'Part Time', 'Flex/Hybrid', 'Seasonal']}
+            onChange={(value) => change('employmentType', value)} />
+        )}
+      </div>
+      <div className="edit-profile-grid profile-location-grid">
+        <LocationFields value={item} onChange={onChange} />
+      </div>
+      <div className="edit-profile-grid">
+        <EntryDate section={section} label={section === 'work' ? 'Start Date' : 'Start Year'}
+          value={item[config.start]} onChange={(value) => change(config.start, value)} />
+        {!item[config.current] && (
+          <EntryDate section={section} label={section === 'work' ? 'End Date' : 'End Year'}
+            value={item[config.end]} onChange={(value) => change(config.end, value)} />
+        )}
+      </div>
+      <label className="profile-current">
+        <input type="checkbox" checked={Boolean(item[config.current])}
+          onChange={(event) => onChange({ ...item, [config.current]: event.target.checked, [config.end]: event.target.checked ? '' : item[config.end] })} />
+        {collectionCopy[section].current}
+      </label>
+    </fieldset>
+  )
+}
+
+function ProfileSelect({ label, value, options, onChange }) {
+  return (
+    <label>{label}
+      <select aria-label={label} value={value || ''} onChange={(event) => onChange(event.target.value)}>
+        <option value="">Select {label.toLowerCase()}</option>
+        {value && !options.includes(value) && <option value={value}>{value}</option>}
+        {options.map((option) => <option key={option} value={option}>{option}</option>)}
+      </select>
+    </label>
+  )
+}
+
+function EntryDate({ section, label, value, onChange }) {
+  if (section === 'work') return <Field name={label} type="date" value={value?.slice(0, 10)} onChange={onChange} />
+  const year = String(value || '').slice(0, 4)
+  const currentYear = new Date().getFullYear()
+  const years = Array.from({ length: 76 }, (_, index) => String(currentYear - index))
+  return <ProfileSelect label={label} value={year} options={years} onChange={onChange} />
+}
+
 function CollectionSummary({ section, item }) {
   const config = collections[section]
-  const location = [item.cityName, item.countryName].filter(Boolean).join(', ')
+  const location = [item.cityName, item.stateName, item.countryName].filter(Boolean).join(', ')
   const date = (value) => {
     if (!value) return ''
     if (section !== 'work') return String(value).slice(0, 4)
@@ -248,6 +246,7 @@ function CollectionSummary({ section, item }) {
       : [item.school, item.degree, location, dates]
   return (
     <div className={`profile-summary-card profile-summary-${section}`}>
+      {!lines.some(Boolean) && <p>New entry — add your details.</p>}
       {lines.filter(Boolean).map((line, index) => (
         <p key={index}>{line}</p>
       ))}
@@ -256,6 +255,8 @@ function CollectionSummary({ section, item }) {
 }
 
 export function ProfileFields({ section, draft, onChange, onBusy, onError }) {
+  const [recordingRevision, setRecordingRevision] = useState(0)
+  const [recordingPending, setRecordingPending] = useState(false)
   const latestDraft = useRef(draft)
   useLayoutEffect(() => {
     latestDraft.current = draft
@@ -266,17 +267,29 @@ export function ProfileFields({ section, draft, onChange, onBusy, onError }) {
   if (section === 'media')
     return <MediaFields draft={draft} onChange={onChange} onBusy={onBusy} onError={onError} />
   return (
-    <>
+    <div className="profile-pronunciation-panel">
+      <p className="profile-editor-hint">Help people say your name. Add a phonetic spelling or record it in your voice.</p>
       <Field
         name="phonetic_spelling"
         value={draft.phonetic_spelling}
         onChange={(value) => onChange({ ...draft, phonetic_spelling: value })}
       />
       <PronunciationRecorder
+        key={recordingRevision}
         value={draft.record_name}
         onChange={(value) => onChange({ ...latestDraft.current, record_name: value })}
         onBusy={onBusy}
+        onPending={setRecordingPending}
       />
-    </>
+      {draft.record_name && (
+        <button className="profile-add-entry" type="button" disabled={recordingPending}
+          onClick={() => {
+            onChange({ ...latestDraft.current, record_name: '' })
+            setRecordingRevision((value) => value + 1)
+          }}>
+          Remove recording
+        </button>
+      )}
+    </div>
   )
 }

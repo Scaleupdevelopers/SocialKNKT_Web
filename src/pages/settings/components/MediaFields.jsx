@@ -13,8 +13,9 @@ export function MediaFields({ draft, onChange, onBusy, onError }) {
     const allowed = imageOnly
       ? ['image/jpeg', 'image/png', 'image/webp']
       : ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
-    if (!allowed.includes(file.type) || file.size > 10 * 1024 * 1024) {
-      onError('Choose a supported image or PDF up to 10 MB. Photos must be JPEG, PNG or WebP.')
+    const maxMB = key === 'resume' ? 15 : 10
+    if (!allowed.includes(file.type) || file.size > maxMB * 1024 * 1024) {
+      onError(`Choose a supported image or PDF up to ${maxMB} MB. Photos must be JPEG, PNG or WebP.`)
       return
     }
     onBusy(true)
@@ -37,11 +38,13 @@ export function MediaFields({ draft, onChange, onBusy, onError }) {
     })
   return (
     <>
+      <p className="profile-editor-hint">Add a profile photo, headshots and supporting documents. Images or PDFs, up to 10 MB per file (15 MB for a resume).</p>
       {media.map(([key, label]) => (
         <div className="profile-media" key={key}>
           <label>
             {label}
             <input
+              aria-label={label}
               type="file"
               accept={
                 key === 'image' || key === 'headshot'
@@ -59,7 +62,7 @@ export function MediaFields({ draft, onChange, onBusy, onError }) {
             .filter(Boolean)
             .map((url, index) => (
               <div className="profile-media-item" key={`${key}-${index}`}>
-                {key === 'image' && <img src={url} alt="Profile photo preview" />}
+                {['image', 'headshot'].includes(key) && <img src={url} alt={`${label} preview`} />}
                 <span>
                   {label} {index + 1}
                 </span>
