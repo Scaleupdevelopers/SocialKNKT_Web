@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import {
   getSavedPosts,
   recordPostShare,
@@ -206,7 +206,6 @@ function FlickFeed({ saved }) {
   return (
     <main className="flicks-page">
       <Header />
-      {saved && <Link to="/flicks">All Flicks</Link>}
       <section
         ref={feedRef}
         className="flicks-feed"
