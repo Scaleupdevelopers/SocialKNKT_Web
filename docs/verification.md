@@ -468,3 +468,17 @@ Flicks missing/uploaded-photo verification therefore uses controlled API fixture
 emulated mobile), checking exact sources, visibility, decoded images, and no sample
 portrait. Screenshot: ignored test-results flick-avatar-photos.png. No product
 changes needed; independent test review found no blockers.
+
+KNKT See All topics correction (2026-11-30): the overview intentionally calls
+GET user/popular/topics (backend limits this list to eight). See All must call
+GET user/topics for the complete alphabetically sorted catalog. Mobile reference:
+SocialKNKT_Mobile_App lib/controllers/topics_controller.dart, fetchPopularTopics
+versus getAllTopicsParticular, and lib/core/services/api_urls.dart at bd262ab.
+Backend reference: api/controllers/user/topics/get-popular.js ($limit: 8) and
+get.js (all topics sorted by topic) at d2a984e. Only the web See All caller changed;
+existing actions, retry handling, deduplication and topic navigation are reused.
+Live signed-in Chrome: eight overview topics, 74 See All topics; Youth Topics opens
+its topic filter and correctly reports no threads. Unit regressions cover a
+75-topic catalog, retry/empty results and unmount. Topic suites: 26 passed; build
+passed with the existing bundle warning. Browser regression runs both desktop and
+mobile: `npm run test:e2e -- --grep 'topics See All loads'`.

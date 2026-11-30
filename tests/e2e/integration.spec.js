@@ -1442,3 +1442,27 @@ test('flick avatars preserve uploaded photos and use neutral missing-photo icons
   await expect(page.locator('img[src*="profile_avatar.png"]')).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('flick-avatar-photos.png') })
 })
+
+test('topics See All loads the full catalog instead of the popular eight', async ({ page }) => {
+  await mockApi(page)
+  const topics = Array.from({ length: 74 }, (_, i) => ({ _id: `topic-${i}`, topic: `Topic ${i + 1}` }))
+  let catalogRequests = 0
+  let popularRequests = 0
+  await page.route('**/user/topics', route => {
+    catalogRequests++
+    return route.fulfill({ json: { status: true, data: topics } })
+  })
+  await page.route('**/user/popular/topics', route => {
+    popularRequests++
+    return route.fulfill({ json: { status: true, data: topics.slice(0, 8) } })
+  })
+  await page.goto('/knkt')
+  await expect(page.locator('button.knkt-topic')).toHaveCount(8)
+  await page.getByRole('button', { name: 'See All', exact: true }).click()
+  await expect(page.locator('button.popular-topic')).toHaveCount(74)
+  expect(catalogRequests).toBe(4) // Development StrictMode runs each page effect twice.
+  expect(popularRequests).toBe(2)
+  await page.getByRole('button', { name: 'Topic 74 Topic 74', exact: true }).click()
+  await expect(page).toHaveURL(/\/knkt\?topicId=topic-73$/)
+  await expect(page.getByText('There are no threads available for this topic yet.')).toBeVisible()
+})

@@ -24,11 +24,11 @@ function setup() {
 
 beforeEach(() => {
   vi.resetAllMocks()
-  getPopularTopics.mockResolvedValue({ data: [] })
+  getTopics.mockResolvedValue({ data: [] })
 })
 
-it('uses the ranked endpoint, deduplicates mixed IDs and navigates to the selected topic', async () => {
-  getPopularTopics.mockResolvedValue({
+it('uses the full catalog, deduplicates mixed IDs and navigates to the selected topic', async () => {
+  getTopics.mockResolvedValue({
     data: [
       { _id: 'ranked', topic: 'Ranked topic' },
       { id: 'ranked', topic: 'Ranked topic' },
@@ -38,21 +38,21 @@ it('uses the ranked endpoint, deduplicates mixed IDs and navigates to the select
   expect(await screen.findAllByText('Ranked topic')).toHaveLength(1)
   fireEvent.click(screen.getByText('Ranked topic'))
   expect(await screen.findByText('?topicId=ranked')).toBeVisible()
-  expect(getTopics).not.toHaveBeenCalled()
+  expect(getPopularTopics).not.toHaveBeenCalled()
 })
 
 it('offers retry after failure and displays the successful empty state', async () => {
-  getPopularTopics.mockRejectedValueOnce(new Error('private error'))
+  getTopics.mockRejectedValueOnce(new Error('private error'))
   const { container } = setup()
   expect(container.querySelector('.popular-topic-skeleton')).toBeInTheDocument()
   fireEvent.click(await screen.findByRole('button', { name: 'Retry popular topics' }))
   expect(await screen.findByText('No popular topics available.')).toBeVisible()
-  expect(getPopularTopics).toHaveBeenCalledTimes(2)
+  expect(getTopics).toHaveBeenCalledTimes(2)
 })
 
 it('consumes a failure after route unmount', async () => {
   let fail
-  getPopularTopics.mockReturnValueOnce(
+  getTopics.mockReturnValueOnce(
     new Promise((resolve, reject) => {
       fail = reject
     }),
@@ -60,4 +60,15 @@ it('consumes a failure after route unmount', async () => {
   const view = setup()
   view.unmount()
   await act(async () => fail(new Error('late failure')))
+})
+
+
+it('shows the complete catalog beyond the eight popular topics', async () => {
+  getTopics.mockResolvedValue({ data: Array.from({ length: 75 }, (_, index) => ({
+    _id: `topic-${index}`, topic: `Catalog topic ${index + 1}`,
+  })) })
+  const { container } = setup()
+  await screen.findByText('Catalog topic 75')
+  expect(container.querySelectorAll('.popular-topic')).toHaveLength(75)
+  expect(getPopularTopics).not.toHaveBeenCalled()
 })

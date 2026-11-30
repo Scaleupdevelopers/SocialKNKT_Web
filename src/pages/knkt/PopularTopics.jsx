@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Header } from '../../layouts/Header'
-import { getPopularTopics } from '../../action/action'
+import { getTopics } from '../../action/action'
 import { mergeResults } from '../../utils/helper'
 import './PopularTopics.css'
 
@@ -14,7 +14,7 @@ export function PopularTopics() {
 
   useEffect(() => {
     let active = true
-    getPopularTopics()
+    getTopics()
       .then((response) => {
         if (active) setTopics(mergeResults([], response.data || []))
       })
