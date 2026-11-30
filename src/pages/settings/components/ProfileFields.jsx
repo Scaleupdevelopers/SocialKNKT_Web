@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import PhoneInput, { parsePhoneNumber } from 'react-phone-number-input'
 import 'react-phone-number-input/style.css'
 import { collections } from './profileDraft'
-import { LocationFields } from './LocationFields'
+import { LocationFields, ProfileDropdown } from './LocationFields'
 import { MediaFields } from './MediaFields'
 import { PronunciationRecorder } from '../../onboarding/Pronunciation'
 const editIcon = '/assets/logo_icons/profile-edit-outline.svg'
@@ -199,15 +199,8 @@ function CollectionEntry({ section, item, onChange }) {
 }
 
 function ProfileSelect({ label, value, options, onChange }) {
-  return (
-    <label>{label}
-      <select aria-label={label} value={value || ''} onChange={(event) => onChange(event.target.value)}>
-        <option value="">Select {label.toLowerCase()}</option>
-        {value && !options.includes(value) && <option value={value}>{value}</option>}
-        {options.map((option) => <option key={option} value={option}>{option}</option>)}
-      </select>
-    </label>
-  )
+  return <ProfileDropdown label={label} value={value}
+    options={options.map((option) => ({ value: option, label: option }))} onChange={onChange} />
 }
 
 function EntryDate({ section, label, value, onChange }) {

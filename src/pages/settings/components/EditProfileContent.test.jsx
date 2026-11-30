@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { toast } from 'react-toastify'
 import { EditProfileContent } from './EditProfileContent'
-import { LocationFields } from './LocationFields'
+import { LocationFields, ProfileDropdown } from './LocationFields'
 import { useProfile } from '../../../context/ProfileContext'
 import {
   completeProfile,
@@ -285,19 +285,25 @@ it('keeps a saved selection and shows loading inside the openable dropdown witho
     }),
   )
   const value = { countryId: 'ca', countryName: 'Canada' }
-  render(<LocationFields value={value} onChange={vi.fn()} />)
+  const onChange = vi.fn()
+  render(<LocationFields value={value} onChange={onChange} />)
   const country = screen.getByRole('combobox', { name: 'Country' })
   expect(country).toBeEnabled()
   expect(country).toHaveAttribute('aria-busy', 'true')
-  expect(country).toHaveValue('ca')
-  expect(screen.getByRole('option', { name: 'Select country' })).toBeInTheDocument()
-  expect(screen.getByRole('option', { name: 'Loading country…' })).toBeDisabled()
+  expect(country).toHaveTextContent('Canada')
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  fireEvent.click(country)
+  expect(screen.getByRole('listbox')).toHaveTextContent('Loading country…')
   expect(document.querySelector('.loading-skeleton')).toBeNull()
-  await act(async () => resolveCountries({ data: [{ id: 'ca', name: 'Canada' }] }))
+  fireEvent.keyDown(country, { key: 's' })
+  await act(async () => resolveCountries({ data: [{ id: 'af', name: 'Afghanistan' }, { id: 'ca', name: 'Canada' }] }))
   expect(country).toBeEnabled()
-  expect(country).toHaveValue('ca')
+  expect(country).toHaveTextContent('Canada')
   expect(country).toHaveAttribute('aria-busy', 'false')
-  expect(screen.queryByRole('option', { name: 'Loading country…' })).not.toBeInTheDocument()
+  expect(screen.queryByText('Loading country…')).not.toBeInTheDocument()
+  fireEvent.keyDown(country, { key: 'Enter' })
+  expect(onChange).not.toHaveBeenCalled()
+  expect(country).toHaveTextContent('Canada')
 })
 
 
@@ -440,4 +446,22 @@ it('removes a newly recorded preview and revokes its URL before saving', async (
     URL.createObjectURL = createURL
     URL.revokeObjectURL = revokeURL
   }
+})
+
+
+it('supports keyboard selection and escape in the styled dropdown', () => {
+  const onChange = vi.fn()
+  render(<ProfileDropdown label="Country" value="ca" options={[
+    { value: 'ca', label: 'Canada' }, { value: 'in', label: 'India' },
+  ]} onChange={onChange} />)
+  const trigger = screen.getByRole('combobox', { name: 'Country' })
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+  expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+  fireEvent.keyDown(trigger, { key: 'Enter' })
+  expect(onChange).toHaveBeenCalledWith('in')
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  fireEvent.click(trigger)
+  fireEvent.keyDown(trigger, { key: 'Escape' })
+  expect(trigger).toHaveAttribute('aria-expanded', 'false')
 })

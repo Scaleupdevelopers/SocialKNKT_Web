@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { getCountries, getStates, getCities } from '../../../action/action'
 
 function useOptions(load, dependencies) {
@@ -24,36 +24,121 @@ function useOptions(load, dependencies) {
 }
 
 function LocationSelect({ label, value, name, options, disabled, onChange }) {
+  const items = options.data.map((item) => ({ value: String(item.id), label: item.name }))
   return (
-    <label>
-      {label}
-      <select
-        aria-label={label}
-        value={value || ''}
-        disabled={disabled}
-        aria-busy={options.loading}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <option value="">{`Select ${label.toLowerCase()}`}</option>
-        {value && !options.data.some((item) => String(item.id) === String(value)) && (
-          <option value={value}>{name || 'Saved location'}</option>
-        )}
-        {options.loading && <option disabled value="__loading">Loading {label.toLowerCase()}…</option>}
-        {options.data.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.name}
-          </option>
-        ))}
-      </select>
+    <div className="profile-location-field">
+      <ProfileDropdown label={label} value={value} savedLabel={name} options={items}
+        disabled={disabled} loading={options.loading} onChange={onChange} />
       {options.error && (
         <span role="alert">
           Unable to load {label.toLowerCase()}.{' '}
-          <button type="button" onClick={options.retry}>
-            Retry {label.toLowerCase()}
-          </button>
+          <button type="button" onClick={options.retry}>Retry {label.toLowerCase()}</button>
         </span>
       )}
-    </label>
+    </div>
+  )
+}
+
+export function ProfileDropdown({ label, value, savedLabel, options, disabled, loading = false, onChange }) {
+  const id = useId()
+  const root = useRef(null)
+  const trigger = useRef(null)
+  const [open, setOpen] = useState(false)
+  const [activeValue, setActiveValue] = useState('')
+  const { items, display } = dropdownChoices(label, value, savedLabel, options)
+  const active = Math.max(0, items.findIndex((item) => String(item.value) === String(activeValue)))
+  const setActive = (index) => setActiveValue(items[index].value)
+
+  useEffect(() => {
+    const close = (event) => {
+      if (!root.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [])
+  useEffect(() => {
+    if (disabled) setOpen(false)
+  }, [disabled])
+  useEffect(() => {
+    if (open) root.current?.querySelector('[data-active="true"]')?.scrollIntoView?.({ block: 'nearest' })
+  }, [open, active, loading])
+
+  const choose = (option) => {
+    if (String(option.value) !== String(value || '')) onChange(option.value)
+    setOpen(false)
+    trigger.current?.focus()
+  }
+  const show = () => {
+    setActiveValue(String(value || ''))
+    setOpen(true)
+  }
+  const keyDown = (event) => {
+    if (['Escape', 'Tab'].includes(event.key)) {
+      setOpen(false)
+      if (event.key === 'Escape') event.preventDefault()
+      return
+    }
+    const positions = { ArrowDown: Math.min(active + 1, items.length - 1), ArrowUp: Math.max(active - 1, 0), Home: 0, End: items.length - 1 }
+    if (event.key in positions) {
+      event.preventDefault()
+      if (!open) show()
+      else if (!loading) setActive(positions[event.key])
+      return
+    }
+    if (['Enter', ' '].includes(event.key)) {
+      event.preventDefault()
+      if (!open) show()
+      else if (!loading) choose(items[Math.min(active, items.length - 1)])
+      return
+    }
+    focusMatchingOption(event.key, items, setActive, setOpen, loading)
+  }
+  return (
+    <div className="profile-dropdown" ref={root}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}>
+      <span id={`${id}-label`} className="profile-dropdown-label">{label}</span>
+      <button ref={trigger} type="button" role="combobox" aria-labelledby={`${id}-label`}
+        aria-expanded={open && !disabled} aria-controls={`${id}-list`} aria-haspopup="listbox"
+        aria-busy={loading} aria-activedescendant={open && !loading ? `${id}-option-${Math.min(active, items.length - 1)}` : undefined}
+        disabled={disabled} className="profile-dropdown-trigger"
+        onClick={() => open ? setOpen(false) : show()} onKeyDown={keyDown}>
+        <span>{display}</span><img src="/assets/logo_icons/dropdownHeader.svg" alt="" />
+      </button>
+      <DropdownMenu open={open} disabled={disabled} loading={loading} id={id} label={label}
+        items={items} active={active} value={value} choose={choose} setActive={setActive} />
+    </div>
+  )
+}
+
+function dropdownChoices(label, value, savedLabel, options) {
+  const selected = options.find((option) => String(option.value) === String(value))
+  const placeholder = `Select ${label.toLowerCase()}`
+  const items = [{ value: '', label: placeholder }, ...options]
+  if (value && !selected) items.push({ value: String(value), label: savedLabel || String(value) })
+  const display = value ? selected?.label || savedLabel || String(value) : placeholder
+  return { items, display }
+}
+
+function focusMatchingOption(key, items, setActive, setOpen, loading) {
+  if (loading || key.length !== 1) return
+  const index = items.findIndex((item) => item.label.toLowerCase().startsWith(key.toLowerCase()))
+  if (index >= 0) {
+    setActive(index)
+    setOpen(true)
+  }
+}
+
+function DropdownMenu({ open, disabled, loading, id, label, items, active, value, choose, setActive }) {
+  if (!open || disabled) return null
+  return (
+    <div id={`${id}-list`} role="listbox" aria-labelledby={`${id}-label`} className="profile-dropdown-menu">
+      {loading ? <div role="status" className="profile-dropdown-loading">Loading {label.toLowerCase()}…</div> : items.map((option, index) => (
+        <button key={option.value} id={`${id}-option-${index}`} type="button" role="option" tabIndex={-1}
+          aria-selected={String(option.value) === String(value || '')} data-active={index === active}
+          onPointerDown={(event) => event.preventDefault()} onMouseEnter={() => setActive(index)}
+          onClick={() => choose(option)}>{option.label}</button>
+      ))}
+    </div>
   )
 }
 
