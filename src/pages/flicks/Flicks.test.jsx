@@ -238,7 +238,7 @@ it('reads saved records without calling the ordinary feed or inventing an unsave
   )
   await waitFor(() => expect(getSavedPosts).toHaveBeenCalledWith(0, 10))
   expect(getFlicks).not.toHaveBeenCalled()
-  expect(await screen.findByText('No saved flicks on this page.')).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'No saved flicks yet' })).toBeTruthy()
 })
 
 it('passes flick ownership to comment moderation while preserving reporting', async () => {
@@ -357,4 +357,13 @@ it('shows the neutral user icon when a flick author has no photo', async () => {
   const { container } = render(<MemoryRouter><Flicks /></MemoryRouter>)
   await screen.findByText('No photo flick')
   expect(container.querySelector('.flick-feed-user img')).toHaveAttribute('src', '/assets/logo_icons/profile_alt.avif')
+})
+
+
+it('shows a clear empty-feed heading and supporting message', async () => {
+  getFlicks.mockResolvedValue({ data: [] })
+  render(<MemoryRouter><Flicks /></MemoryRouter>)
+  expect(await screen.findByRole('heading', { name: 'No flicks available yet' })).toBeVisible()
+  expect(screen.getByText('Check back soon for new moments from your connections.')).toBeVisible()
+  expect(screen.queryByLabelText('Loading flick')).toBeNull()
 })

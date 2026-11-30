@@ -283,9 +283,12 @@ function FlickFeedStart({ isLoading, loadError, count, saved }) {
   }
   if (loadError || count > 0) return null
   return (
-    <p className="flicks-status">
-      {saved ? 'No saved flicks on this page.' : 'No flicks available yet.'}
-    </p>
+    <div className="flicks-empty-state" role="status">
+      <h2>{saved ? 'No saved flicks yet' : 'No flicks available yet'}</h2>
+      <p>{saved
+        ? 'Save flicks you love and find them here.'
+        : 'Check back soon for new moments from your connections.'}</p>
+    </div>
   )
 }
 
