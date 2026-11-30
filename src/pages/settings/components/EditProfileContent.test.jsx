@@ -465,3 +465,22 @@ it('supports keyboard selection and escape in the styled dropdown', () => {
   fireEvent.keyDown(trigger, { key: 'Escape' })
   expect(trigger).toHaveAttribute('aria-expanded', 'false')
 })
+
+
+it.each([
+  ['Work Experience', 'workExperiences', 'Add work experience'],
+  ['Education', 'educations', 'Add education'],
+  ['Location', 'places', 'Add location'],
+])('shows an empty state for metadata-only %s records', (section, source, addLabel) => {
+  useProfile.mockReturnValue({ profile: { ...profile, [source]: [{ id: 'blank', countryName: '  ', countryId: null }] }, setProfile })
+  render(<EditProfileContent />)
+  fireEvent.click(screen.getByRole('button', { name: section, exact: true }))
+  expect(screen.getByText(`No ${section.toLowerCase()} added yet`)).toBeVisible()
+  expect(screen.queryByText('New entry — add your details.')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Edit entry 1' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(addLabel, 'i') }))
+  expect(screen.getByRole('button', { name: 'Collapse entry 1' })).toBeVisible()
+  expect(document.querySelectorAll('.profile-collection-item')).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse entry 1' }))
+  expect(screen.getByText(`No ${section.toLowerCase()} added yet`)).toBeVisible()
+})

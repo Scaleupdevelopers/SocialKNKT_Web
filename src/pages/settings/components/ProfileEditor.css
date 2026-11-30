@@ -321,3 +321,6 @@
     box-shadow: 0 3px 14px #ff19d733;
   }
 }
+
+.profile-editor .profile-empty-entries strong { display: block; color: #eee; font-size: 15px; font-weight: 500; }
+.profile-editor .profile-empty-entries p { margin: 8px 0 0; }

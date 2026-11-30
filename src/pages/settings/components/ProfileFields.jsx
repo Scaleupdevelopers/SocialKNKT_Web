@@ -117,13 +117,29 @@ function CollectionFields({ section, draft, onChange }) {
   const copy = collectionCopy[section]
   const update = (index, next) =>
     onChange(draft.map((item, position) => (position === index ? next : item)))
+  const hasDetails = (item) => [
+    ...config.fields, 'countryId', 'stateId', 'cityId',
+    'countryName', 'stateName', 'cityName', config.start, config.end,
+  ].some((key) => String(item[key] ?? '').trim() !== '')
+  const entries = draft.map((item, index) => ({ item, index }))
+    .filter(({ item, index }) => index === editing || hasDetails(item))
   const add = () => {
+    const emptyIndex = draft.findIndex((item) => !hasDetails(item))
+    if (emptyIndex >= 0) {
+      setEditing(emptyIndex)
+      return
+    }
     setEditing(draft.length)
     onChange([...draft, { [config.current]: false }])
   }
   const remove = (index) => {
     setEditing(null)
     onChange(draft.filter((_, position) => position !== index))
+  }
+  const toggle = (index) => {
+    if (editing !== index) return setEditing(index)
+    if (!hasDetails(draft[index])) return remove(index)
+    setEditing(null)
   }
   return (
     <>
@@ -133,17 +149,20 @@ function CollectionFields({ section, draft, onChange }) {
           <span aria-hidden="true">+</span> {copy.add}
         </button>
       </div>
-      {!draft.length && <p className="profile-empty-entries">No entries added yet. Use “{copy.add}” to get started.</p>}
-      {draft.map((item, index) => (
+      {!entries.length && <div className="profile-empty-entries">
+        <strong>No {copy.title.toLowerCase()} added yet</strong>
+        <p>Select “{copy.add}” to add your details.</p>
+      </div>}
+      {entries.map(({ item, index }, position) => (
         <div className="profile-collection-item" key={index}>
           <div className="profile-summary-heading">
-            <h4>{copy.title} <span>{index + 1}</span></h4>
+            <h4>{copy.title} <span>{position + 1}</span></h4>
             <div className="profile-summary-actions">
               <button
                 type="button"
                 aria-label={`${editing === index ? 'Collapse' : 'Edit'} entry ${index + 1}`}
                 aria-expanded={editing === index}
-                onClick={() => setEditing(editing === index ? null : index)}
+                onClick={() => toggle(index)}
               >
                 {editing === index ? <span aria-hidden="true">⌃</span> : <img src={editIcon} alt="" />}
               </button>
