@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { toast } from 'react-toastify'
 import { EditProfileContent } from './EditProfileContent'
 import { LocationFields } from './LocationFields'
 import { useProfile } from '../../../context/ProfileContext'
@@ -10,6 +11,8 @@ import {
   uploadFile,
   getCountries,
 } from '../../../action/action'
+
+vi.mock('react-toastify', () => ({ toast: { success: vi.fn() } }))
 
 vi.mock('../../../context/ProfileContext', () => ({
   useProfile: vi.fn(),
@@ -64,7 +67,8 @@ it('saves and clears pronunciation through the mobile complete-profile contract'
   fireEvent.click(screen.getByRole('button', { name: 'Name Pronunciation' }))
   fireEvent.change(screen.getByLabelText(/Phonetic spelling/i), { target: { value: '' } })
   fireEvent.click(screen.getByText('Save'))
-  await screen.findByText('Profile saved.')
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Profile saved.'))
+  expect(screen.queryByText('Profile saved.')).not.toBeInTheDocument()
   expect(completeProfile).toHaveBeenCalledWith({
     phonetic_spelling: '',
     record_name: source.record_name,
@@ -124,7 +128,8 @@ it('retains draft on failure and retries a save with normalized context update',
   expect(screen.getByLabelText('First Name').value).toBe('Alex')
   expect(screen.getByRole('alert').textContent).not.toContain('private server details')
   fireEvent.click(screen.getByText('Save'))
-  await screen.findByText('Profile saved.')
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Profile saved.'))
+  expect(screen.queryByText('Profile saved.')).not.toBeInTheDocument()
   expect(updateProfile).toHaveBeenLastCalledWith({
     bio: 'Original',
     website: '',
@@ -173,7 +178,8 @@ it('uploads media to a draft and saves only changed fields', async () => {
   await screen.findByText('Resume 1')
   expect(updateProfile).not.toHaveBeenCalled()
   fireEvent.click(screen.getByText('Save'))
-  await screen.findByText('Profile saved.')
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Profile saved.'))
+  expect(screen.queryByText('Profile saved.')).not.toBeInTheDocument()
   expect(updateProfile).toHaveBeenCalledWith({
     bio: 'Original',
     website: '',
@@ -208,7 +214,8 @@ it('removes an entry without losing its siblings on save', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Work Experience' }))
   fireEvent.click(screen.getByRole('button', { name: 'Remove entry 1' }))
   fireEvent.click(screen.getByText('Save'))
-  await screen.findByText('Profile saved.')
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Profile saved.'))
+  expect(screen.queryByText('Profile saved.')).not.toBeInTheDocument()
   expect(updateProfile).toHaveBeenCalledWith({
     bio: 'Original',
     website: '',
@@ -304,7 +311,8 @@ it('selects the saved phone country and saves a changed international number', a
   })
   fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '+919876543210' } })
   fireEvent.click(screen.getByText('Save'))
-  await screen.findByText('Profile saved.')
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Profile saved.'))
+  expect(screen.queryByText('Profile saved.')).not.toBeInTheDocument()
   expect(updateProfile).toHaveBeenCalledWith({
     bio: 'Original', website: '', phone: '+919876543210',
   })
@@ -319,6 +327,7 @@ it('displays a legacy national phone without rewriting it on an unrelated save',
   expect(screen.getByLabelText('Phone').value.replace(/\D/g, '')).toBe('12133734253')
   fireEvent.change(screen.getByLabelText('First Name'), { target: { value: 'Alex' } })
   fireEvent.click(screen.getByText('Save'))
-  await screen.findByText('Profile saved.')
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Profile saved.'))
+  expect(screen.queryByText('Profile saved.')).not.toBeInTheDocument()
   expect(updateProfile).toHaveBeenCalledWith({ bio: 'Original', website: '', fname: 'Alex' })
 })

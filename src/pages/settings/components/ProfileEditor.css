@@ -61,7 +61,7 @@
 }
 .profile-editor button:disabled {
   opacity: 0.5;
-  cursor: wait;
+  cursor: default;
 }
 .profile-editor :focus-visible {
   outline: 2px solid #ff633f;
@@ -90,6 +90,7 @@
   border-radius: 50%;
 }
 .profile-editor .edit-profile-actions button {
+  margin: 0;
   flex: 1;
   height: 52px;
   border-radius: 48px;

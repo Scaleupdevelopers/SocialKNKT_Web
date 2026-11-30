@@ -1,5 +1,6 @@
 import { LoadingSkeleton } from '../../../components/common/RequestState'
 import { useRef, useState } from 'react'
+import { toast } from 'react-toastify'
 import { normalizeProfile, useProfile } from '../../../context/ProfileContext'
 import { completeProfile, updateProfile } from '../../../action/action'
 import { sections, collections, createDraft, buildPayload, validateDraft } from './profileDraft'
@@ -67,7 +68,6 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const disabled = saving || uploading
-  const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
   const changed = JSON.stringify(draft) !== JSON.stringify(createDraft(profile, section))
@@ -84,7 +84,6 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
     setSaving(true)
     onBusy(true)
     setError('')
-    setMessage('')
     try {
       const saveProfile = section === 'pronunciation' ? completeProfile : updateProfile
       const response = await saveProfile(buildPayload(section, draft, profile))
@@ -93,7 +92,7 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
       onSaved(next)
       setDraft(createDraft(next, section))
       setRevision((value) => value + 1)
-      setMessage('Profile saved.')
+      toast.success('Profile saved.')
     } catch {
       setError('Unable to save profile. Check your details and try Save again.')
     } finally {
@@ -106,7 +105,6 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
     setDraft(createDraft(profile, section))
     setRevision((value) => value + 1)
     setError('')
-    setMessage('')
   }
   return (
     <section className="privacy-settings edit-profile-details">
@@ -126,7 +124,6 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
           />
         </fieldset>
         {error && <p role="alert">{error}</p>}
-        {message && <p role="status">{message}</p>}
         {uploading && <p role="status">Uploading file…</p>}
         {(!collections[section] || changed) && (
           <div className="edit-profile-actions">

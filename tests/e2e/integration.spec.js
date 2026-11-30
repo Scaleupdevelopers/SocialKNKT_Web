@@ -78,11 +78,29 @@ test('edit profile loads real values, saves and preserves unrelated data', async
   page,
 }, info) => {
   const { calls } = await mockApi(page)
+  let releaseSave
+  const saveGate = new Promise(resolve => { releaseSave = resolve })
+  await page.route('**/user/profile', async route => {
+    if (route.request().method() === 'PUT') await saveGate
+    await route.fallback()
+  })
   await page.goto('/edit-profile')
   await expect(page.getByLabel('First Name', { exact: true })).toHaveValue('Test')
   await page.getByLabel('First Name', { exact: true }).fill('Updated')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Profile saved.')).toBeVisible()
+  const cancel = page.getByRole('button', { name: 'Cancel', exact: true })
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  const cancelBox = await cancel.boundingBox()
+  const saveBox = await save.boundingBox()
+  expect(Math.abs(cancelBox.y - saveBox.y)).toBeLessThan(1)
+  expect(cancelBox.height).toBe(saveBox.height)
+  await save.click()
+  const saving = page.getByRole('button', { name: 'Saving…', exact: true })
+  await expect(saving).toBeDisabled()
+  await expect(saving).toHaveCSS('cursor', 'default')
+  await expect(cancel).toBeDisabled()
+  releaseSave()
+  await expect(page.locator('.Toastify__toast-container--top-center')).toContainText('Profile saved.')
+  await expect(page.locator('.edit-profile-details')).not.toContainText('Profile saved.')
   const payload = calls.find((c) => c.path === 'user/profile' && c.method === 'PUT').body
   expect(payload).toMatchObject({
     fname: 'Updated',
