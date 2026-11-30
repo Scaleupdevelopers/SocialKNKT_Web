@@ -767,3 +767,74 @@ test('search pending request remains locked across tab and query navigation', as
   await expect(page.getByRole('button', { name: 'Request sent', exact: true })).toBeDisabled()
   expect(submissions).toEqual([{ connectUserId: other, connectionType: 'initial' }])
 })
+
+
+for (const section of ['Basic Details', 'Work Experience', 'Education', 'Location', 'Name Pronunciation', 'Media']) {
+  test(`edit profile ${section} actions align and save feedback stays at top`, async ({ page }, info) => {
+    const { calls } = await mockApi(page, {
+      workExperiences: [{ jobTitle: 'Engineer', companyName: 'Example', currentlyWorking: true }],
+      educations: [{ school: 'Example School', degree: 'Degree', currentlyStudying: true }],
+      places: [{ countryId: 'country', stateId: 'state', cityId: 'city', currentlyLiving: true }],
+      resume: 'https://example.com/resume.pdf',
+    })
+    let releaseSave
+    const gate = new Promise(resolve => { releaseSave = resolve })
+    await page.route(/\/user\/(profile|complete-profile)$/, async route => {
+      if (['PUT', 'POST'].includes(route.request().method())) await gate
+      await route.fallback()
+    })
+    await page.goto('/edit-profile')
+    if (section !== 'Basic Details') {
+      await page.getByRole('button', { name: section, exact: true }).click()
+    }
+    const collections = ['Work Experience', 'Education', 'Location']
+    const edit = async () => {
+      if (collections.includes(section)) {
+        await page.getByRole('button', { name: 'Remove entry 1', exact: true }).click()
+      } else if (section === 'Media') {
+        await page.getByRole('button', { name: 'Remove Resume 1', exact: true }).click()
+      } else {
+        const label = section === 'Basic Details' ? 'First Name' : 'Phonetic spelling'
+        await page.getByLabel(label, { exact: true }).fill('Updated')
+      }
+    }
+    await edit()
+    const cancel = page.getByRole('button', { name: 'Cancel', exact: true })
+    const save = page.getByRole('button', { name: 'Save', exact: true })
+    await cancel.click()
+    expect(calls.filter(call => call.path === 'user/profile' || call.path === 'user/complete-profile')).toHaveLength(0)
+    if (collections.includes(section)) {
+      await expect(page.getByRole('button', { name: 'Remove entry 1' })).toBeVisible()
+    } else if (section === 'Media') {
+      await expect(page.getByRole('button', { name: 'Remove Resume 1' })).toBeVisible()
+    } else {
+      await expect(page.getByLabel(section === 'Basic Details' ? 'First Name' : 'Phonetic spelling', { exact: true })).not.toHaveValue('Updated')
+    }
+    await edit()
+    await save.scrollIntoViewIfNeeded()
+    const cancelBox = await cancel.boundingBox()
+    const saveBox = await save.boundingBox()
+    expect(Math.abs(cancelBox.y - saveBox.y)).toBeLessThan(1)
+    expect(cancelBox.height).toBe(saveBox.height)
+    expect(cancelBox.x).toBeGreaterThanOrEqual(0)
+    expect(saveBox.x + saveBox.width).toBeLessThanOrEqual(page.viewportSize().width)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.screenshot({ path: info.outputPath('actions-before-save.png') })
+    await save.click()
+    const saving = page.getByRole('button', { name: 'Saving…', exact: true })
+    await expect(saving).toBeDisabled()
+    await expect(cancel).toBeDisabled()
+    await expect(saving).toHaveCSS('cursor', 'default')
+    releaseSave()
+    const toast = page.locator('.Toastify__toast-container--top-center .Toastify__toast--success')
+    await expect(toast).toHaveText('Profile saved.')
+    await expect(toast).toBeVisible()
+    await expect.poll(async () => {
+      const box = await toast.boundingBox()
+      return box && box.y >= 0 && box.y < 100
+    }).toBeTruthy()
+    await expect(page.locator('.edit-profile-details')).not.toContainText('Profile saved.')
+    expect(calls.filter(call => call.path === 'user/profile' || call.path === 'user/complete-profile')).toHaveLength(1)
+    await page.screenshot({ path: info.outputPath('top-success-toast.png') })
+  })
+}

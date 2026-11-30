@@ -313,3 +313,12 @@ Checks: 25 focused Search/ConnectionManager unit tests pass; 4 new desktop/mobil
 Supersedes the Search dropdown above; baseline 0528d06. Connect now directly calls sendConnection(userId, 'initial') through the existing action. No request-type dropdown or modal opens. Initial is a generic first request, not an accepted Both relationship; the recipient chooses the acceptance type. Existing accepted-profile Manage Connection behavior is unchanged. Removed unused request-only dropdown mode. Search preserves pending/sent guards across category/query navigation, retry after failure, backend-message top toast and stale completion suppression.
 
 Verification: 22 focused tests passed (`npm test -- src/pages/search/Search.test.jsx src/components/modals/ConnectionManager.test.jsx`); 8 desktop/mobile Chrome checks passed (`npm run test:e2e -- --grep 'search Connect|search pending request|profile manage connection|pending profile connection'`). Build, Search complexity and diff checks passed; existing bundle-size warning remains. Independent read-only review found no blockers. Browser API responses were controlled fixtures; no live connection was created. Private before evidence: outputs/search-connect-dropdown; after: outputs/search-direct-connect. Backend/mobile unchanged.
+
+
+## Edit Profile action verification (2026-11-30)
+
+Product revision 918e181. Parameterized Chrome coverage exercises Basic Details, Work Experience, Education, Location, Name Pronunciation and Media on desktop (1440px) and mobile (390px). Each changes a draft, cancels without a write, edits again, checks same-row/equal-height buttons within viewport bounds, defers saving to check disabled buttons and normal cursor, then verifies one write and visible top-center success feedback without inline success copy.
+
+Command: `npm run test:e2e -- --grep 'actions align and save feedback'`. Uses synthetic profile data and intercepted API responses; does not establish live backend persistence. Screenshots in private task workspace outputs/profile-actions-verification. No product changes or live profile writes. Independent review found no blocking issues.
+
+Final result: all 12 Chrome cases passed. Initial Basic Details cases timed out on an exact active-tab label selector; corrected the test to use the initially active section, then reran all cases. No application defect found.
