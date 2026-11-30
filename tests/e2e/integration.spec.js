@@ -1504,6 +1504,7 @@ test('profile block actions require confirmation and can be cancelled', async ({
   const { calls } = await mockApi(page)
   await page.goto(`/profile?userId=${other}`)
   await page.getByRole('button', { name: 'More profile actions' }).click()
+  await page.locator('.profile-more-menu').screenshot({ path: info.outputPath('block-menu-icon.png') })
   await page.getByRole('button', { name: 'Block', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()

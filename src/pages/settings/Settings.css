@@ -234,14 +234,14 @@
 }
 .profile-block-icon::after {
   position: absolute;
-  top: 7px;
-  left: 1px;
-  width: 12px;
+  top: 50%;
+  left: 50%;
+  width: 16px;
   height: 2px;
   border-radius: 2px;
   background: currentColor;
   content: '';
-  transform: rotate(-45deg);
+  transform: translate(-50%, -50%) rotate(-45deg);
 }
 
 .settings-content { margin: 26px 18px 0; }
