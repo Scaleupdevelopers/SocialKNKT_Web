@@ -1419,3 +1419,26 @@ for (const scenario of [
     await expect(page.getByRole('complementary', { name: 'Profile documents' })).toHaveCount(0)
   })
 }
+
+test('flick avatars preserve uploaded photos and use neutral missing-photo icons', async ({ page }, info) => {
+  await mockApi(page)
+  const photo = 'https://media.example.test/avatar.svg'
+  await page.route('**/user/flick?*', route => route.fulfill({ json: { status: true, data: [
+    { id: 'missing-avatar', username: 'Without photo', description: 'Blank avatar example' },
+    { id: 'uploaded-avatar', username: 'With photo', userImage: photo, description: 'Uploaded avatar example' },
+  ] } }))
+  await page.route(photo, route => route.fulfill({ contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#9652a5"/><circle cx="32" cy="24" r="12" fill="#eead82"/></svg>' }))
+  await page.goto('/flicks')
+  const missing = page.locator('.flick-feed-user').filter({ hasText: 'Without photo' }).locator('img')
+  const uploaded = page.locator('.flick-feed-user').filter({ hasText: 'With photo' }).locator('img')
+  await expect(missing).toHaveAttribute('src', '/assets/logo_icons/profile_alt.avif')
+  await expect(uploaded).toHaveAttribute('src', photo)
+  for (const avatar of [missing, uploaded]) {
+    await avatar.scrollIntoViewIfNeeded()
+    await expect(avatar).toBeVisible()
+    await expect.poll(() => avatar.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true)
+  }
+  await expect(page.locator('img[src*="profile_avatar.png"]')).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('flick-avatar-photos.png') })
+})

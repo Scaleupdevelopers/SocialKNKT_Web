@@ -458,3 +458,13 @@ the affected surfaces; all 65 tests across PostCard, Knkt, Flicks and CommentsMo
 pass. Build passes with the existing bundle-size warning. Live signed-in Chrome
 confirmed the reported Abhay home post now uses the neutral icon matching the
 header/sidebar. Independent review found no blockers. No backend changes.
+
+Avatar browser follow-up: live signed-in Chrome KNKT showed the neutral icon for
+Narendra's missing photo and the composer, while Nancy and other uploaded author
+photos loaded. The thread Comments modal showed the neutral post-author icon and
+loaded commenter photos (including Aman). Current live Flicks feed was empty;
+Flicks missing/uploaded-photo verification therefore uses controlled API fixtures.
+`npm run test:e2e -- --grep 'flick avatars preserve'`: 2 passed (Chrome desktop and
+emulated mobile), checking exact sources, visibility, decoded images, and no sample
+portrait. Screenshot: ignored test-results flick-avatar-photos.png. No product
+changes needed; independent test review found no blockers.
