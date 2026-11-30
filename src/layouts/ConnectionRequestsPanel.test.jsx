@@ -13,7 +13,8 @@ vi.mock('../context/ProfileContext', () => ({
 }))
 let intersect
 beforeEach(() => {
-  vi.clearAllMocks()
+  vi.resetAllMocks()
+  intersect = undefined
   vi.stubGlobal(
     'IntersectionObserver',
     class {
@@ -47,6 +48,7 @@ it('automatically pages requests without retrying failures in a loop', async () 
     .mockResolvedValueOnce({ data: [{ _id: 'last', fname: 'Final' }] })
   mount()
   await screen.findByText('Member 0 sent a connection request')
+  await waitFor(() => expect(intersect).toBeTypeOf('function'))
   expect(screen.queryByRole('button', { name: /Load more/i })).toBeNull()
   act(() => {
     intersect([{ isIntersecting: true }])
