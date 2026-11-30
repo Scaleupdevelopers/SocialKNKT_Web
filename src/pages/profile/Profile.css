@@ -135,6 +135,7 @@
 
 .profile-posts-sidebar {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 28px;
 }
@@ -171,6 +172,7 @@
 }
 
 .profile-sidebar-scroll > * {
+  min-width: 0;
   flex: 0 0 100%;
   scroll-snap-align: start;
 }

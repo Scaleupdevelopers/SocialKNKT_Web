@@ -1258,6 +1258,17 @@ test('profile media viewer browses all images and scrolls multipage documents', 
   })
   await page.goto('/profile')
   await page.getByRole('button', { name: 'Posts', exact: true }).click()
+  await page.locator('.profile-headshot-image').first().waitFor()
+  await page.locator('.profile-headshot-image').evaluateAll(images => Promise.all(images.map(image => image.decode())))
+  await page.screenshot({ path: info.outputPath('profile-sidebar.png') })
+  const layoutBounds = await page.locator('.profile-posts-layout').boundingBox()
+  const tabBounds = await page.locator('.profile-tabs').boundingBox()
+  for (const card of await page.locator('.profile-sidebar-card').all()) {
+    const bounds = await card.boundingBox()
+    expect(bounds.x).toBeGreaterThanOrEqual(layoutBounds.x)
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(layoutBounds.x + layoutBounds.width + 1)
+    expect(Math.abs(bounds.x + bounds.width - tabBounds.x - tabBounds.width)).toBeLessThanOrEqual(1)
+  }
   await page.getByRole('button', { name: 'Headshot', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Headshot', exact: true })
   await expect(dialog.getByRole('img', { name: 'Headshot 1', exact: true })).toBeVisible()

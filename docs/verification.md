@@ -428,3 +428,12 @@ feedback waits 180ms to avoid flashing for cached files. Six desktop/mobile gall
 checks pass, including a delayed portrait-to-landscape switch with identical modal
 bounds before/during/after loading. Live Chrome also retained 667×672 bounds and the
 same top position across headshots. Independent review found no blockers; build passed.
+
+Profile Posts sidebar alignment: the implicit grid track expanded the 270px sidebar
+to 311px in live Chrome, placing cards 41px beyond the tabs/divider. The sidebar now
+uses a shrinkable explicit track and carousel items can shrink within it. Live Chrome
+confirmed all three card right edges match the layout at 1359.5px after the fix.
+Desktop/mobile gallery checks (6) and production build pass (existing bundle warning).
+The media-viewer test also checks card bounds against the layout and tabs after image
+decoding; synthetic screenshots are in its ignored test-results profile-sidebar.png.
+Independent review found no blockers. No API or profile data changes.
