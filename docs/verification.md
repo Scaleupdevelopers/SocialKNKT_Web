@@ -285,3 +285,10 @@ Verification: six focused Search tests and six Chrome desktop/mobile cases pass,
 Search backend does not accept an audience filter, so tabs filter returned postType values while pagination follows raw pages. Existing search uses media=true for feed posts; text-only post search is still a backend contract limitation. Backend/mobile were not changed.
 
 Search color follow-up (2026-11-30, baseline 253f92b): selected categories, audience tabs, See All, and focus use the existing Profile accent #f72b8f; inactive text stays neutral and selected chip background is transparent. Hover feedback is scoped to hover-capable devices. Two Chrome desktop/mobile cases pass for computed colors and See All keyboard navigation; build passes with the existing bundle-size warning. Independent read-only review found no blockers. Synthetic after evidence: private task workspace outputs/search-colors; before evidence: outputs/search-figma. API behavior unchanged.
+
+
+## Search second-page pagination verification (2026-11-30)
+
+Product baseline 3b782b0; no application changes. Added parameterized Chrome tests through All → See All → Posts/Media using intercepted synthetic search API responses (10 rows, 10 rows including one overlap, then 3 rows). Each renders 22 unique results, retains page-one results while page two is pending, sends no duplicate page-two request under repeated scrolling, and removes the pagination sentinel/stops requests after the short final page. Asserts q, type, media, limit and exact page request sequence. Posts reuses All preview page zero; Media mounts independently, so its initial page-zero fetch follows All's preview fetch. Neither pagination sequence repeats pages one or two.
+
+Command: `npm run test:e2e -- --grep 'pagination deduplicates pages'` — 4 passed (desktop and mobile Chrome, both categories). `git diff --check` passed. This verifies browser pagination against controlled API contracts, not live backend pagination. No backend data created, backend/mobile edits, UI changes, or push. Visual screenshots are not needed for this network/data-only acceptance check.

@@ -595,3 +595,67 @@ test('search See All and selected categories use the profile accent', async ({ p
   await expect(all).toHaveCSS('color', 'rgb(208, 208, 208)')
   await page.screenshot({ path: info.outputPath('search-colors-people.png'), fullPage: true })
 })
+
+for (const kind of ['posts', 'media']) {
+  test(`search ${kind} pagination deduplicates pages and stops after the last page`, async ({ page }) => {
+    await mockApi(page)
+    const rows = Array.from({ length: 22 }, (_, index) => ({
+      _id: (index + 100).toString(16).padStart(24, '0'),
+      userId: other,
+      fname: 'Pagination',
+      lname: 'Fixture',
+      postType: 2,
+      description: `Pagination item ${index}`,
+      mediaType: 'image',
+      media: '/assets/logo_icons/profile_alt.avif',
+      likeCount: 0,
+      commentCount: 0,
+    }))
+    const batches = [rows.slice(0, 10), rows.slice(9, 19), rows.slice(19)]
+    const requests = []
+    // Media mounts its own result list; All's feed preview and Media each load page 0.
+    const initialPages = kind === 'media' ? ['0', '0'] : ['0']
+    let releaseSecondPage
+    const secondPage = new Promise(resolve => { releaseSecondPage = resolve })
+    await page.route('**/user/search?**', async route => {
+      const query = Object.fromEntries(new URL(route.request().url()).searchParams)
+      if (query.type === 'people') return route.fulfill({ json: { status: true, data: [] } })
+      requests.push(query)
+      if (query.page === '1') await secondPage
+      return route.fulfill({ json: { status: true, data: batches[Number(query.page)] || [] } })
+    })
+    await page.goto('/search?q=Pagination&type=all')
+    const heading = kind === 'posts' ? 'Posts' : 'Media'
+    await page.getByRole('heading', { name: heading, exact: true })
+      .locator('..').getByRole('button', { name: 'See All', exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`type=${kind}$`))
+    const items = page.locator(kind === 'posts' ? '.search-items > .feed-post' : '.search-media > a')
+    await expect(items).toHaveCount(10)
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await expect.poll(() => requests.map(query => query.page)).toEqual([...initialPages, '1'])
+    for (let i = 0; i < 3; i++) {
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      await page.waitForTimeout(100)
+    }
+    expect(requests.map(query => query.page)).toEqual([...initialPages, '1'])
+    await expect(items).toHaveCount(10)
+    releaseSecondPage()
+    await expect.poll(() => items.count()).toBeGreaterThanOrEqual(19)
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await expect(items).toHaveCount(22)
+    await expect(page.locator('[data-pagination-sentinel]')).toHaveCount(0)
+    const identities = kind === 'posts'
+      ? await items.locator('.post-copy').allTextContents()
+      : await items.evaluateAll(elements => elements.map(element => element.getAttribute('href')))
+    expect(identities).toHaveLength(22)
+    expect(new Set(identities).size).toBe(22)
+    for (let i = 0; i < 3; i++) {
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      await page.waitForTimeout(100)
+    }
+    expect(requests.map(query => query.page)).toEqual([...initialPages, '1', '2'])
+    expect(requests.every(query => query.q === 'Pagination' && query.limit === '10' && query.media === 'true' && query.type === 'feeds')).toBe(true)
+  })
+}
