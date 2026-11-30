@@ -27,6 +27,7 @@ it('uploads to the signed URL without forwarding API credentials', async () => {
   expect(getRequest).toHaveBeenCalledWith('upload/sign', { ext: 'png' })
   expect(fetch).toHaveBeenCalledWith('https://storage.example.org/photo.png?signature=test', {
     method: 'PUT',
+    signal: expect.any(AbortSignal),
     headers: { 'Content-Type': 'image/png' },
     body: file,
   })
@@ -50,6 +51,7 @@ it('uploads generated thumbnail blobs with the requested extension and content t
   expect(getRequest).toHaveBeenCalledWith('upload/sign', { ext: 'png' })
   expect(fetch).toHaveBeenCalledWith('https://storage.example.org/preview.png?signature=test', {
     method: 'PUT',
+    signal: expect.any(AbortSignal),
     headers: { 'Content-Type': 'image/png' },
     body: thumbnail,
   })

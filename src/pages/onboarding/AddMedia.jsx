@@ -36,8 +36,8 @@ function MediaSetup({ context }) {
 
   function selectFile(file, change) {
     if (!file || busy.current) return
-    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 10 * 1024 * 1024) {
-      setError('Choose a PNG or JPG image up to 10 MB.')
+    if (!['image/jpeg', 'image/png'].includes(file.type)) {
+      setError('Choose a PNG or JPG image.')
       return
     }
     setError('')

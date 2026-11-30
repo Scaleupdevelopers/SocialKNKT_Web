@@ -1144,7 +1144,7 @@
 .post-composer-modal .post-modal-user > div { min-width: 0; }
 .post-composer-modal .post-modal-user h3 { overflow-wrap: anywhere; }
 .post-profile-selector .post-modal-caret { width: 10px; height: 6px; }
-.post-composer-modal :is(button, textarea):focus-visible {
+.post-composer-modal button:focus-visible {
   outline: 2px solid #ff3ca4;
   outline-offset: 2px;
 }

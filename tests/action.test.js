@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import {
+  uploadFile,
   answerConnection,
   getConnectedProfileContent,
   getIncomingConnection,
@@ -198,4 +199,22 @@ it.each([
 it('makes no connected-profile requests without an accepted audience', async () => {
   expect(await getConnectedProfileContent('user-a', 0, [])).toEqual({ data: [], hasMore: false })
   expect(fetch).not.toHaveBeenCalled()
+})
+
+it('aborts a stalled image upload and retries with a fresh signed URL', async () => {
+  vi.useFakeTimers()
+  try {
+    fetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ data: 'https://example.com/image.png?signature=test' }) })
+    fetch.mockImplementationOnce((_url, { signal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+    }))
+    const file = new File(['image'], 'image.png', { type: 'image/png' })
+    const result = expect(uploadFile(file)).rejects.toThrow('Aborted')
+    await vi.advanceTimersByTimeAsync(120000)
+    await result
+    expect(fetch.mock.calls[1][1].signal.aborted).toBe(true)
+    fetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ data: 'https://example.com/image.png?signature=retry' }) })
+    fetch.mockResolvedValueOnce({ ok: true })
+    await expect(uploadFile(file)).resolves.toBe('https://example.com/image.png')
+  } finally { vi.useRealTimers() }
 })

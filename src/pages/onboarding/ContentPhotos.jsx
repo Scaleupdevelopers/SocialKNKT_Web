@@ -16,8 +16,8 @@ export function ContentPhotos({ items, onChange, profile, disabled, locked, onEr
     const files = [...event.target.files]
     event.target.value = ''
     if (disabled || !files.length) return
-    if (files.some((file) => !['image/jpeg', 'image/png'].includes(file.type) || file.size > 10 * 1024 * 1024)) {
-      onError('Choose PNG or JPG images up to 10 MB each.')
+    if (files.some((file) => !['image/jpeg', 'image/png'].includes(file.type))) {
+      onError('Choose PNG or JPG images.')
       return
     }
     const next = files.map((file) => {
@@ -97,7 +97,7 @@ function ContentPreview({ editing, setEditing, profile, locked, onCancel, onSave
   }, [])
   return (
     <PostComposerDialog onClose={onCancel} mediaPreview>
-      <PostComposerUser showAudienceIcon={false} profile={profile} value={audienceNames[item.audience]} disabled={readOnly}
+      <PostComposerUser profile={profile} value={audienceNames[item.audience]} disabled={readOnly}
         onChange={(type) => update({ audience: audienceValues[type] })} />
       <PostComposerEditor label="Caption" placeholder="Add caption to this media" value={item.caption} disabled={readOnly}
         onChange={(caption) => update({ caption })} />

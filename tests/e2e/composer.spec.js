@@ -98,26 +98,71 @@ test('signup preview reuses Header controls in a compact non-scrolling layout', 
   await expect(dialog.getByRole('heading', { name: 'Post', exact: true })).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: 'Close Post' })).toHaveCount(0)
   await expect(dialog.getByLabel('Caption')).toHaveAttribute('placeholder', 'Add caption to this media')
-  await expect(dialog.locator('.post-profile-selector > button .profile-type-icon')).toHaveCount(0)
-  await expect(dialog.locator('.content-preview-image > img')).toHaveCSS('object-fit', 'contain')
+  await expect(dialog.locator('.post-profile-selector > button .profile-type-icon')).toHaveAttribute('src', '/assets/logo_icons/User and Briefcase Icon.png')
+  const previewBounds = await dialog.boundingBox()
+  expect(previewBounds.width).toBeLessThanOrEqual(600)
+  expect(previewBounds.height).toBeLessThanOrEqual(600)
+  await expect(dialog.locator('.content-preview-image > img')).toHaveCSS('object-fit', 'cover')
+  await expect(dialog.locator('.content-preview-image')).toHaveCSS('border-top-width', '0px')
+  await expect(dialog.locator('.content-preview-image')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect.poll(() => dialog.locator('.content-preview-image > img').evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true)
   async function checkFit() {
     const fits = await dialog.evaluate(element => {
       const bounds = element.getBoundingClientRect()
       const actions = element.querySelector('.content-preview-actions').getBoundingClientRect()
       const image = element.querySelector('.content-preview-image').getBoundingClientRect()
-      return element.scrollHeight <= element.clientHeight + 1 && bounds.top >= 0 &&
+      const caption = element.querySelector('.post-modal-editor').getBoundingClientRect()
+      const aligned = [image, actions].every(rect =>
+        Math.abs(rect.left - caption.left) < 1 && Math.abs(rect.right - caption.right) < 1)
+      const buttons = [...element.querySelectorAll('.content-preview-actions button')].map(button => button.getBoundingClientRect())
+      const equalButtons = Math.abs(buttons[0].width - buttons[1].width) < 1
+      return aligned && equalButtons && element.scrollHeight <= element.clientHeight + 1 && bounds.top >= 0 &&
         bounds.bottom <= innerHeight && actions.bottom <= bounds.bottom && image.height > 40
     })
     expect(fits).toBe(true)
   }
   await checkFit()
+  await dialog.getByLabel('Caption').click()
+  await expect(dialog.getByLabel('Caption')).toHaveCSS('outline-style', 'none')
+  await expect(dialog.locator('.post-modal-editor')).toHaveCSS('border-top-color', 'rgb(119, 119, 119)')
+  await dialog.getByLabel('Caption').fill('Caption focus check')
+  await expect(dialog.getByLabel('Caption')).toHaveValue('Caption focus check')
+  await page.screenshot({ path: info.outputPath('caption-focus.png') })
   await page.getByRole('button', { name: 'Audience: Both' }).click()
   await expect(page.getByRole('menuitem', { name: 'Professional' }).locator('img')).toHaveAttribute('src', '/assets/logo_icons/Professional.svg')
   await page.screenshot({ path: info.outputPath('signup-shared-composer.png'), fullPage: true })
   await page.getByRole('menuitem', { name: 'Personal' }).click()
   await expect(page.getByRole('button', { name: 'Audience: Personal' })).toBeVisible()
+  await expect(dialog.locator('.post-profile-selector > button .profile-type-icon')).toHaveAttribute('src', '/assets/logo_icons/personal.svg')
   await page.setViewportSize({ width: 844, height: 390 })
   await checkFit()
   await page.screenshot({ path: info.outputPath('compact-landscape.png') })
+})
+
+test('stalled signup upload releases Saving and keeps the selected image for retry', async ({ page }) => {
+  await mockApi(page)
+  await page.clock.install()
+  await page.route('**/upload/sign?*', route => route.fulfill({ json: {
+    status: true, data: 'http://127.0.0.1:5175/stalled-upload.png?signature=test',
+  } }))
+  let uploads = 0
+  await page.route('**/stalled-upload.png?*', route => {
+    uploads++
+    if (uploads > 1) return route.fulfill({ status: 200, body: '' })
+  })
+  await page.goto('/add-media')
+  await page.getByLabel('Profile Picture', { exact: true }).setInputFiles({
+    name: 'avatar.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64'),
+  })
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect.poll(() => uploads).toBe(1)
+  await expect(page.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+  await page.clock.fastForward(120001)
+  await expect(page.getByRole('alert')).toContainText('Your selections are kept')
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled()
+  await expect(page.locator('.media-preview')).toBeVisible()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect.poll(() => uploads).toBe(2)
+  await expect(page).toHaveURL(/\/home$/)
 })

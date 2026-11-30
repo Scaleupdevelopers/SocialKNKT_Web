@@ -383,3 +383,13 @@ describe('shared paged list identity', () => {
     expect(result.current.hasMore).toBe(true)
   })
 })
+
+it('uses the combined user and briefcase icon for Both in the inline post composer', () => {
+  render(<MemoryRouter><CreatePost /></MemoryRouter>)
+  fireEvent.click(screen.getByRole('button', { name: 'Professional', exact: true }))
+  const both = screen.getByRole('button', { name: 'Both', exact: true })
+  expect(both.querySelector('img')).toHaveAttribute('src', '/assets/logo_icons/User and Briefcase Icon.png')
+  fireEvent.click(both)
+  expect(screen.getByRole('button', { name: 'Both', exact: true }).querySelector('img'))
+    .toHaveAttribute('src', '/assets/logo_icons/User and Briefcase Icon.png')
+})

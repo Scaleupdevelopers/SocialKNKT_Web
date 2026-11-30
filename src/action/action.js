@@ -446,13 +446,18 @@ export async function uploadFile(
   contentType = file.type || 'application/octet-stream',
 ) {
   const response = await getUploadUrl(extension)
-  const upload = await fetch(response.data, {
-    method: 'PUT',
-    headers: { 'Content-Type': contentType },
-    body: file,
-  })
-  if (!upload.ok) {
-    throw new Error('Unable to upload file. Please try again.')
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 120000)
+  try {
+    const upload = await fetch(response.data, {
+      method: 'PUT',
+      headers: { 'Content-Type': contentType },
+      body: file,
+      signal: controller.signal,
+    })
+    if (!upload.ok) throw new Error('Unable to upload file. Please try again.')
+  } finally {
+    clearTimeout(timeout)
   }
   return response.data.split('?')[0]
 }

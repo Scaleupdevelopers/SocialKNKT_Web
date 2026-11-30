@@ -18,7 +18,11 @@ const FEED_PAGE_SIZE = 10
 const postIdentity = (post) => post._id || post.id || post
 
 const professionalIcon = '/assets/logo_icons/Professional.svg'
-const connectionIcon = '/assets/logo_icons/connection.svg'
+const profileTypeIcons = {
+  Professional: professionalIcon,
+  Personal: '/assets/logo_icons/personal.svg',
+  Both: '/assets/logo_icons/User and Briefcase Icon.png',
+}
 const dropdownIcon = '/assets/logo_icons/postadddropdown.svg'
 
 async function uploadComposerMedia(file, link) {
@@ -517,7 +521,7 @@ function ProfileTypeSelector({ value, isOpen, onToggle, onSelect }) {
   return (
     <div className="home-profile-selector">
       <button type="button" onClick={onToggle}>
-        <img src={value === 'Professional' ? professionalIcon : connectionIcon} alt="" />
+        <img src={profileTypeIcons[value]} alt="" />
         {value}
         <img className="post-add-dropdown" src={dropdownIcon} alt="" />
       </button>
@@ -525,7 +529,7 @@ function ProfileTypeSelector({ value, isOpen, onToggle, onSelect }) {
         <div className="home-profile-menu">
           {['Both', 'Personal', 'Professional'].map((type) => (
             <button type="button" key={type} onClick={() => onSelect(type)}>
-              <img src={type === 'Professional' ? professionalIcon : connectionIcon} alt="" />
+              <img src={profileTypeIcons[type]} alt="" />
               {type}
             </button>
           ))}

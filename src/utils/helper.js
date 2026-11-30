@@ -57,19 +57,24 @@ export const request = async (path, data, method, allowFailure = false) => {
     requestOptions.body = JSON.stringify(data)
   }
 
-  let response
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 30000)
+  requestOptions.signal = controller.signal
   try {
-    response = await fetch(`${serverPath}/${path}`, requestOptions)
-  } catch {
-    throw new Error('Unable to connect. Check your connection and try again.')
+    let response
+    try {
+      response = await fetch(`${serverPath}/${path}`, requestOptions)
+    } catch {
+      throw new Error('Unable to connect. Check your connection and try again.')
+    }
+    const responseData = await response.json().catch(() => ({}))
+    if (controller.signal.aborted) throw new Error('Request timed out. Please try again.')
+    clearUnauthorizedSession(response.status, loginData)
+    validateResponse(response, responseData, allowFailure)
+    return responseData
+  } finally {
+    clearTimeout(timeout)
   }
-
-  const responseData = await response.json().catch(() => ({}))
-
-  clearUnauthorizedSession(response.status, loginData)
-  validateResponse(response, responseData, allowFailure)
-
-  return responseData
 }
 
 function clearUnauthorizedSession(status, loginData) {

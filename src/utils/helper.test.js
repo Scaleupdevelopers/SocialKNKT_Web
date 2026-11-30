@@ -68,3 +68,33 @@ it('does not clear a newer session when an old request returns unauthorized', as
   await expect(pending).rejects.toThrow()
   expect(JSON.parse(localStorage.getItem('socialknkt_auth')).token).toBe('new-token')
 })
+
+it('aborts a stalled API request and allows a later retry', async () => {
+  vi.useFakeTimers()
+  try {
+    vi.stubGlobal('fetch', vi.fn((_url, { signal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+    })))
+    const result = expect(postRequest('user/profile', {})).rejects.toThrow('Unable to connect')
+    await vi.advanceTimersByTimeAsync(30000)
+    await result
+    expect(fetch.mock.calls[0][1].signal.aborted).toBe(true)
+    respond(200, { status: true })
+    await expect(postRequest('user/profile', {})).resolves.toEqual({ status: true })
+  } finally { vi.useRealTimers() }
+})
+
+it('rejects when the response body stalls after headers arrive', async () => {
+  vi.useFakeTimers()
+  try {
+    vi.stubGlobal('fetch', vi.fn(async (_url, { signal }) => ({
+      ok: true, status: 200,
+      json: () => new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+      }),
+    })))
+    const result = expect(postRequest('user/profile', {})).rejects.toThrow('Request timed out')
+    await vi.advanceTimersByTimeAsync(30000)
+    await result
+  } finally { vi.useRealTimers() }
+})

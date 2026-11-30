@@ -561,3 +561,34 @@ contained image; 12px desktop/8px small-screen gaps replace oversized spacing.
 checks verify no internal overflow, decoded image, all actions within viewport,
 and 844x390 landscape fit. Synthetic screenshots inspected; no live publishing.
 Independent review found no blockers.
+
+Saving recovery (2026-11-30): Chrome showed Add Media stuck in Saving with
+all controls disabled. Both the shared API fetch and signed upload PUT lacked
+request deadlines. API requests now abort after 30 seconds (including response
+body consumption); signed uploads abort after 120 seconds. Timers are cleared.
+Add Media retains selections, uploaded-file cache and uncertain-post protection.
+441 unit tests and 4 desktop/mobile browser cases passed, including a stalled
+upload, recovery, successful retry, and partial publication without duplicates.
+Browser tests use controlled API fixtures; the exact cause of the user's pending
+live network request was not established. Existing in-flight requests started
+before this change do not acquire the new deadlines. Independent source review
+found no blockers. Backend and mobile repositories are unchanged.
+
+Live verification (2026-11-30): on localhost:5173 with the live backend,
+selected Downloads profile photo (117 KB), banner (9.6 MB), and one content
+photo (9.6 MB). Published caption “Media upload verification — 30 Nov 2026”.
+Save completed and navigated Home. Reloaded Profile: profile photo, banner,
+and the single new post persisted; checked decoded image dimensions and complete
+loading. Larger images took time to upload/download. Used the native file chooser
+because extension setFiles still reported missing file URL access. Removed the
+Add Media 10 MB client check for profile, banner and content; PNG/JPEG checks
+remain. 14 AddMedia tests pass, including selection/submission of a synthetic
+25 MB image. No backend, mobile, or Figma changes; no Git push.
+
+Delivery gate (2026-11-30): final pending media/UI changes passed 443 unit tests,
+6 Chrome desktop/mobile checks, production build and lint (existing warnings).
+Independent cumulative review against origin b500bd1 found no blockers; no
+workflow/dependency changes. Profile-type selectors reuse User and Briefcase for
+Both. Preview is capped at 600px, caption focus stays grey, image fills without
+border/background, and content tiles are equal-sized. Only the feature branch
+is being pushed; the unchanged deployment workflow triggers on main only.

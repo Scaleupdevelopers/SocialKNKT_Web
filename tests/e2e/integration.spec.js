@@ -1705,6 +1705,11 @@ test('onboarding content preview publishes separate photos and safely retries up
   await page.screenshot({ path: info.outputPath('content-preview.png'), fullPage: true })
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   expect(posts).toHaveLength(0)
+  const tileSizes = await page.locator('.content-photo, .content-add-small').evaluateAll(tiles =>
+    tiles.map(tile => ({ width: tile.getBoundingClientRect().width, height: tile.getBoundingClientRect().height })))
+  expect(tileSizes).toHaveLength(4)
+  for (const size of tileSizes) expect(size).toEqual({ width: 100, height: 100 })
+  await page.screenshot({ path: info.outputPath('content-tiles-aligned.png'), fullPage: true })
   await page.getByLabel('Preview photo 1').click()
   await expect(page.getByLabel('Caption')).toHaveValue('First caption')
   await page.getByLabel('Caption').fill('Discard this change')
