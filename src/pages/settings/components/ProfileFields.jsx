@@ -200,7 +200,7 @@ function CollectionEntry({ section, item, onChange, errors = {} }) {
       <legend className="profile-sr-only">{collectionCopy[section].title} details</legend>
       <div className="edit-profile-grid">
         {config.fields.filter((key) => key !== 'employmentType').map((key) => (
-          <Field key={key} name={key} value={item[key]} aria-invalid={errors[key] || undefined} required onChange={(value) => change(key, value)} />
+          <Field key={key} name={key} value={item[key]} aria-invalid={errors[key] || undefined} onChange={(value) => change(key, value)} />
         ))}
         {section === 'work' && (
           <ProfileSelect label="Employment Type" value={item.employmentType}

@@ -535,3 +535,21 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: 'Edit entry 1' }))
   expect(screen.getByRole('heading', { name: title, level: 4 })).toBeVisible()
 })
+
+
+it.each([
+  ['Work Experience', 'workExperiences', 'Job Title', 'Company Name'],
+  ['Education', 'educations', 'School / College', 'Degree'],
+])('saves a valid sibling while an unchanged legacy %s entry is expanded', async (section, source, first, second) => {
+  const legacy = { countryName: 'India' }
+  useProfile.mockReturnValue({ profile: { ...profile, [source]: [legacy] }, setProfile })
+  updateProfile.mockResolvedValue({ status: true, data: { ...profile, [source]: [legacy] } })
+  render(<EditProfileContent />)
+  fireEvent.click(screen.getByRole('button', { name: section, exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: /Add (work experience|education)/i }))
+  fireEvent.change(screen.getByLabelText(first), { target: { value: 'Example title' } })
+  fireEvent.change(screen.getByLabelText(second), { target: { value: 'Example detail' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Edit entry 1' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
+  await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1))
+})

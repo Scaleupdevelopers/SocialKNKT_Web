@@ -382,3 +382,22 @@ Validation feedback now highlights invalid fields in signup red (#ff5b4d) with a
 Product revision `912d26f` verified in Chrome desktop and mobile emulation with controlled API responses. All six sections show Save/Cancel before any value change (collection editors explicitly opened). Cancel restores original drafts without a write; Save disables actions while pending, makes one write, and displays a top-center success toast. Required fields/date pairs turn red without validation text or PUT; correcting values/current toggles permits saving, and Cancel clears invalid styling.
 
 22 browser cases passed; independent test review found no blockers. No product defect found, no live profile writes, no product code changes. Test coverage strengthened for initial action visibility and Basic validation reset. Private screenshots: `profile-all-section-check`. Physical mobile hardware was not tested.
+
+## Edit Profile final review — 2026-11-30
+
+Reviewed `2e23235` and the follow-up legacy-entry validation fix against
+`origin/feature/web-completion` (`bcb73da`). Opening an unchanged incomplete saved
+Work/Education entry must not block saving a valid sibling. Collection validation
+is owned by `validateDraft`/`collectionFieldErrors`, including required fields and
+paired date rules; native `required` must not bypass the unchanged-record exemption.
+The component regressions cover both collections with the legacy entry expanded.
+
+Verification used synthetic API responses, not fresh writes to the shared backend.
+`npm test -- --maxWorkers=2`: 419 passed. An initial unrestricted parallel run had
+three Chat/Connections timing failures; their isolated 48-test rerun passed.
+`npm run test:e2e -- --grep 'profile|pronunciation'`: 72 Chrome desktop/mobile checks
+passed. Lint and build completed with existing React/lint and bundle-size warnings.
+Real microphone hardware and deployed upload persistence remain separate checks.
+After the fix, 14 targeted desktop/mobile browser checks for collection add/edit/remove,
+paired dates and red required-field feedback also passed. Independent review cleared
+the source fix and its regressions before feature-branch delivery.
