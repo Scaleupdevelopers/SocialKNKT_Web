@@ -120,15 +120,16 @@ export function validateDraft(section, draft, profile) {
   }
   const config = collections[section]
   if (!config) return ''
+  const editedEntries = changedEntries(draft, profile[config.source] || [])
   const required = config.fields.filter((key) => key !== 'employmentType')
-  if (draft.some((item) => required.some((key) => !item[key]?.trim())))
+  if (editedEntries.some((item) => required.some((key) => !item[key]?.trim())))
     return 'Complete the required details for each entry.'
   if (
     section === 'location' &&
-    draft.some((item) => !item.countryId || !item.stateId || !item.cityId)
+    editedEntries.some((item) => !item.countryId || !item.stateId || !item.cityId)
   )
     return 'Choose country, state and city for each location.'
-  const invalidDates = draft.some((item) => hasReversedDates(section, config, item))
+  const invalidDates = editedEntries.some((item) => hasReversedDates(section, config, item))
   return invalidDates ? 'End date must be on or after start date.' : ''
 }
 
@@ -138,4 +139,10 @@ function hasReversedDates(section, config, item) {
   if (!start || !end) return false
   if (section === 'work') return end < start
   return String(end).slice(0, 4) < String(start).slice(0, 4)
+}
+
+
+function changedEntries(draft, savedEntries) {
+  const saved = new Set(savedEntries.map((entry) => JSON.stringify(entry)))
+  return draft.filter((entry) => !saved.has(JSON.stringify(entry)))
 }

@@ -124,3 +124,24 @@ it('keeps work date validation precise within a year', () => {
     startDate: '2024-12-01', endDate: '2024-01-01',
   }], profile)).toContain('End date')
 })
+
+
+it('preserves untouched legacy work entries while validating new and edited entries', () => {
+  const legacy = { id: 'legacy', jobTitle: '', companyName: '', startDate: '2022-01-01', endDate: '2018-05-30' }
+  const source = { ...profile, workExperiences: [legacy] }
+  const added = { jobTitle: 'Engineer', companyName: 'Example', startDate: '2020-01-01', endDate: '2021-01-01' }
+  expect(validateDraft('work', [{ ...legacy }, added], source)).toBe('')
+  expect(buildPayload('work', [{ ...legacy }, added], source).workExperience[0]).toMatchObject({ jobTitle: '', companyName: '', startDate: legacy.startDate, endDate: legacy.endDate })
+  expect(validateDraft('work', [legacy, { ...added, companyName: '' }], source)).toContain('required details')
+  expect(validateDraft('work', [{ ...legacy, jobTitle: 'Edited' }, added], source)).toContain('required details')
+  expect(validateDraft('work', [legacy, { ...added, endDate: '2019-01-01' }], source)).toContain('End date')
+})
+
+it('allows unchanged incomplete locations but validates newly added locations', () => {
+  const legacy = { id: 'legacy', countryId: null, stateId: null, cityId: null }
+  const source = { places: [legacy] }
+  const added = { countryId: 'c', stateId: 's', cityId: 't', startYear: '2020', endYear: '2021' }
+  expect(validateDraft('location', [{ ...legacy }, added], source)).toBe('')
+  expect(validateDraft('location', [legacy, { ...added, stateId: '' }], source)).toContain('Choose country')
+  expect(validateDraft('location', [], source)).toBe('')
+})
