@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import './ModalShell.css'
 
-export function ModalShell({ title, onClose, className = '', children, headingClassName = 'community-modal-heading', backdropClassName = 'community-modal-backdrop', closeIcon }) {
+export function ModalShell({ title, onClose, className = '', children, headingClassName = 'community-modal-heading', backdropClassName = 'community-modal-backdrop', closeIcon, showHeading = true }) {
   const dialogRef = useRef(null)
   const closeRef = useRef(onClose)
   useEffect(() => {
@@ -61,12 +61,12 @@ export function ModalShell({ title, onClose, className = '', children, headingCl
         aria-label={title}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className={headingClassName}>
+        {showHeading && <div className={headingClassName}>
           <h2>{title}</h2>
           <button type="button" aria-label={`Close ${title}`} onClick={onClose}>
             {closeIcon ? <img src={closeIcon} alt="" /> : '×'}
           </button>
-        </div>
+        </div>}
         {children}
       </section>
     </div>

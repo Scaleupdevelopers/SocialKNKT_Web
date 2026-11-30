@@ -96,10 +96,10 @@ function ContentPreview({ editing, setEditing, profile, locked, onCancel, onSave
     return () => { document.body.style.overflow = overflow }
   }, [])
   return (
-    <PostComposerDialog onClose={onCancel}>
-      <PostComposerUser profile={profile} value={audienceNames[item.audience]} disabled={readOnly}
+    <PostComposerDialog onClose={onCancel} mediaPreview>
+      <PostComposerUser showAudienceIcon={false} profile={profile} value={audienceNames[item.audience]} disabled={readOnly}
         onChange={(type) => update({ audience: audienceValues[type] })} />
-      <PostComposerEditor label="Caption" value={item.caption} disabled={readOnly}
+      <PostComposerEditor label="Caption" placeholder="Add caption to this media" value={item.caption} disabled={readOnly}
         onChange={(caption) => update({ caption })} />
       <div className="content-preview-image">
         <img src={item.preview} alt={`Photo ${editing.index + 1} preview`} />

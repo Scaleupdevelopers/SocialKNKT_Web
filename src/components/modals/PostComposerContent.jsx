@@ -4,9 +4,10 @@ import { LoadingSkeleton } from '../common/RequestState'
 import { ModalShell } from './ModalShell'
 import '../../layouts/Header.css'
 
-export function PostComposerDialog({ onClose, children }) {
+export function PostComposerDialog({ onClose, children, mediaPreview = false }) {
   return createPortal(
-    <ModalShell title="Post" className="post-composer-modal" onClose={onClose}
+    <ModalShell title="Post" className={`post-composer-modal${mediaPreview ? ' content-preview-modal' : ''}`} onClose={onClose}
+      showHeading={!mediaPreview}
       headingClassName="post-modal-heading" backdropClassName="post-modal-backdrop"
       closeIcon="/assets/logo_icons/ci_close-big.svg">
       {children}
@@ -15,7 +16,7 @@ export function PostComposerDialog({ onClose, children }) {
   )
 }
 
-export function PostComposerUser({ profile, isLoading, value, onChange, disabled = false }) {
+export function PostComposerUser({ profile, isLoading, value, onChange, disabled = false, showAudienceIcon = true }) {
   const [open, setOpen] = useState(false)
   const root = useRef(null)
   useEffect(() => {
@@ -46,7 +47,7 @@ export function PostComposerUser({ profile, isLoading, value, onChange, disabled
         }}>
           <button type="button" aria-label={`Audience: ${value}`} aria-haspopup="menu"
             aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>
-            <ProfileTypeIcon type={value} />{value}
+            {showAudienceIcon && <ProfileTypeIcon type={value} />}{value}
             <img className="post-modal-caret" src="/assets/logo_icons/postadddropdown.svg" alt="" />
           </button>
           {open && <div className="post-profile-menu" role="menu" aria-label="Audience">
@@ -64,11 +65,11 @@ export function PostComposerUser({ profile, isLoading, value, onChange, disabled
   )
 }
 
-export function PostComposerEditor({ value, onChange, disabled = false, label = 'Post content' }) {
+export function PostComposerEditor({ value, onChange, disabled = false, label = 'Post content', placeholder = 'What new with you?' }) {
   const [focused, setFocused] = useState(false)
   return (
     <div className="post-modal-editor">
-      <textarea placeholder={focused ? '' : 'What new with you?'} aria-label={label}
+      <textarea placeholder={focused ? '' : placeholder} aria-label={label}
         value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} />
       {!focused && !value && <img src="/assets/logo_icons/editPost.svg" alt="" />}

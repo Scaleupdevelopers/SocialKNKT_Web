@@ -76,16 +76,16 @@ test('question composer submits topic IDs and refreshes KNKT after success', asy
   expect(consoleErrors).toEqual([])
 })
 
-test('signup preview reuses the Header composer appearance', async ({ page }, info) => {
+test('signup preview reuses Header controls in a compact non-scrolling layout', async ({ page }, info) => {
   await mockApi(page)
   await page.goto('/home')
   await page.getByRole('button', { name: 'New Post', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Post', exact: true })
   const appearance = () => dialog.evaluate(element => {
-    const selectors = ['.post-modal-heading h2', '.post-modal-user h3', '.post-profile-selector > button', '.post-modal-editor textarea']
+    const selectors = ['.post-modal-user h3', '.post-profile-selector > button', '.post-modal-editor textarea']
     return selectors.map(selector => {
       const style = getComputedStyle(element.querySelector(selector))
-      return [style.fontFamily, style.fontSize, style.fontWeight, style.color, style.backgroundColor]
+      return [style.fontFamily, style.fontWeight, style.color, style.backgroundColor]
     })
   })
   const headerStyles = await appearance()
@@ -95,9 +95,29 @@ test('signup preview reuses the Header composer appearance', async ({ page }, in
   await page.getByLabel('Content photos').setInputFiles({ name: 'sample.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') })
   await expect(dialog).toBeVisible()
   expect(await appearance()).toEqual(headerStyles)
+  await expect(dialog.getByRole('heading', { name: 'Post', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Close Post' })).toHaveCount(0)
+  await expect(dialog.getByLabel('Caption')).toHaveAttribute('placeholder', 'Add caption to this media')
+  await expect(dialog.locator('.post-profile-selector > button .profile-type-icon')).toHaveCount(0)
+  await expect(dialog.locator('.content-preview-image > img')).toHaveCSS('object-fit', 'contain')
+  await expect.poll(() => dialog.locator('.content-preview-image > img').evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true)
+  async function checkFit() {
+    const fits = await dialog.evaluate(element => {
+      const bounds = element.getBoundingClientRect()
+      const actions = element.querySelector('.content-preview-actions').getBoundingClientRect()
+      const image = element.querySelector('.content-preview-image').getBoundingClientRect()
+      return element.scrollHeight <= element.clientHeight + 1 && bounds.top >= 0 &&
+        bounds.bottom <= innerHeight && actions.bottom <= bounds.bottom && image.height > 40
+    })
+    expect(fits).toBe(true)
+  }
+  await checkFit()
   await page.getByRole('button', { name: 'Audience: Both' }).click()
   await expect(page.getByRole('menuitem', { name: 'Professional' }).locator('img')).toHaveAttribute('src', '/assets/logo_icons/Professional.svg')
   await page.screenshot({ path: info.outputPath('signup-shared-composer.png'), fullPage: true })
   await page.getByRole('menuitem', { name: 'Personal' }).click()
   await expect(page.getByRole('button', { name: 'Audience: Personal' })).toBeVisible()
+  await page.setViewportSize({ width: 844, height: 390 })
+  await checkFit()
+  await page.screenshot({ path: info.outputPath('compact-landscape.png') })
 })

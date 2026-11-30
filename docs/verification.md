@@ -550,3 +550,14 @@ concurrent run hit a Comments timing failure, cleared on the controlled rerun.
 Eight desktop/mobile browser cases passed before the final focus/portal isolation;
 the four affected signup/parity cases passed again afterward. Build/lint passed
 with existing warnings. Independent review cleared focus-leave Escape handling.
+
+Compact signup media preview (2026-11-30): read-only Figma review confirmed no
+Post heading/close control and no leading icon on the selected Both audience.
+The shared composer exposes opt-in preview presentation, leaving Header defaults
+unchanged. Caption placeholder is Add caption to this media. A viewport-bounded
+680px-max grid reserves caption/actions and gives the remaining height to the
+contained image; 12px desktop/8px small-screen gaps replace oversized spacing.
+30 focused unit tests, 4 Chrome desktop/mobile cases and build pass. Browser
+checks verify no internal overflow, decoded image, all actions within viewport,
+and 844x390 landscape fit. Synthetic screenshots inspected; no live publishing.
+Independent review found no blockers.
