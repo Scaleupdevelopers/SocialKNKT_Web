@@ -1081,3 +1081,18 @@ test('profile work summary shows current status and past dates', async ({ page }
   await expect(summary.getByText('No work experience to show')).toHaveCount(0)
   await summary.screenshot({ path: info.outputPath('work-periods.png') })
 })
+
+
+test('profile education summary shows current status and completed years', async ({ page }, info) => {
+  await mockApi(page, { educations: [
+    { school: 'Current College', currentlyStudying: true, startYear: '2024' },
+    { school: 'Past College', currentlyStudying: false, startYear: '2018', endYear: '2022' },
+  ] })
+  await page.goto('/profile')
+  const summary = page.locator('.profile-summary')
+  await summary.scrollIntoViewIfNeeded()
+  await expect(summary.getByText('Currently studying')).toBeVisible()
+  await expect(summary.getByText('2018 – 2022')).toBeVisible()
+  await expect(summary.getByText('No education to show')).toHaveCount(0)
+  await summary.screenshot({ path: info.outputPath('education-periods.png') })
+})

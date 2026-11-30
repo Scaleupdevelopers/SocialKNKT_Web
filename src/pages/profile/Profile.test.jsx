@@ -530,3 +530,18 @@ it('shows current work status and the saved date range for past work', async () 
   expect(screen.queryByText(/Invalid Date|January 2025/)).not.toBeInTheDocument()
   await screen.findByText('No posts yet')
 })
+
+
+it('shows current education status and saved years for completed education', async () => {
+  useProfile.mockReturnValue({ profile: { ...own, educations: [
+    { school: 'Current College', currentlyStudying: true, startYear: '2024', endYear: '2025' },
+    { school: 'Past College', currentlyStudying: false, startYear: 2018, endYear: '2022' },
+    { degree: 'Legacy Degree', startYear: 'invalid', endYear: null },
+  ] }, isLoading: false })
+  mount()
+  expect(screen.getByText('Currently studying')).toBeVisible()
+  expect(screen.getByText('2018 – 2022')).toBeVisible()
+  expect(screen.getByText('Legacy Degree')).toBeVisible()
+  expect(screen.queryByText(/invalid|2024 – 2025/)).not.toBeInTheDocument()
+  await screen.findByText('No posts yet')
+})

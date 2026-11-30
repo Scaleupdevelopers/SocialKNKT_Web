@@ -831,10 +831,23 @@ function WorkSummary({ profile }) {
   )
 }
 
+function educationYear(value) {
+  return String(value ?? '').match(/^\d{4}/)?.[0] || ''
+}
+
+function educationPeriod(item) {
+  if (item.currentlyStudying) return 'Currently studying'
+  const start = educationYear(item.startYear)
+  const end = educationYear(item.endYear)
+  if (start && end) return `${start} – ${end}`
+  if (start) return `Started ${start}`
+  return end ? `Ended ${end}` : ''
+}
+
 function EducationSummary({ profile }) {
   const education = (profile?.educations || [])
-    .map((item) => summaryText(item?.school, item?.degree))
-    .filter(Boolean)
+    .map((item) => ({ ...item, label: summaryText(item?.school, item?.degree) }))
+    .filter((item) => item.label)
   return (
     <>
       {' '}
@@ -843,7 +856,7 @@ function EducationSummary({ profile }) {
         education.map((item, index) => (
           <p className="profile-summary-item" key={`education-${index}`}>
             <img src="/assets/logo_icons/education.svg" alt="" />{' '}
-            <span>{item}</span>
+            <span>{item.label}{educationPeriod(item) && <small>{educationPeriod(item)}</small>}</span>
           </p>
         ))
       ) : (
