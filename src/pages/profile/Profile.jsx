@@ -907,7 +907,7 @@ function PronunciationSummary({ profile }) {
           preload="none"
           aria-label="Name pronunciation recording"
           src={profile.record_name}
-          style={{ maxWidth: '100%' }}
+          className="profile-pronunciation-audio"
         />
       )}
       <p className="profile-summary-item">

@@ -958,3 +958,25 @@ async function selectProfileDropdown(page, label, option) {
   await page.getByRole('combobox', { name: label, exact: true }).click()
   await page.getByRole('option', { name: option, exact: true }).click()
 }
+
+
+test('profile pronunciation player fits the summary card', async ({ page }, info) => {
+  await mockApi(page, { record_name: '/test-recording.wav', phonetic_spelling: 'al-eks MOR-gun' })
+  await page.goto('/profile')
+  const audio = page.getByLabel('Name pronunciation recording')
+  await audio.scrollIntoViewIfNeeded()
+  await expect(audio).toBeVisible()
+  await expect(audio).toHaveCSS('color-scheme', 'dark')
+  const layout = await audio.evaluate(element => {
+    const player = element.getBoundingClientRect()
+    const card = element.closest('.profile-summary').getBoundingClientRect()
+    const spelling = element.nextElementSibling.getBoundingClientRect()
+    return { fits: player.left >= card.left && player.right <= card.right,
+      height: player.height, gap: spelling.top - player.bottom, controls: element.controls }
+  })
+  expect(layout.fits).toBe(true)
+  expect(layout.height).toBe(40)
+  expect(layout.gap).toBeGreaterThanOrEqual(16)
+  expect(layout.controls).toBe(true)
+  await page.locator('.profile-summary').screenshot({ path: info.outputPath('pronunciation-card-after.png') })
+})
