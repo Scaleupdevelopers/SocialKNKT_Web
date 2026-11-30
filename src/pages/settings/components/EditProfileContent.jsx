@@ -47,7 +47,7 @@ export function EditProfileContent() {
               onClick={() => setActive(key)}
             >
               {label}
-              {active === key && <span>‹</span>}
+              {active === key && <span aria-hidden="true">‹</span>}
             </button>
           ))}
         </nav>

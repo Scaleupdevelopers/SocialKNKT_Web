@@ -106,9 +106,9 @@ function BasicFields({ draft, onChange }) {
 }
 
 const collectionCopy = {
-  work: { title: 'Work Experience', add: 'Add work experience', hint: 'Share your current role and past experience.', current: 'I currently work here' },
-  education: { title: 'Education', add: 'Add education', hint: 'Add your schools, degrees and qualifications.', current: 'I currently study here' },
-  location: { title: 'Location', add: 'Add location', hint: 'Add the places you have lived and where you live now.', current: 'I currently live here' },
+  work: { title: 'Work Experience', add: 'Add work experience', current: 'I currently work here' },
+  education: { title: 'Education', add: 'Add education', current: 'I currently study here' },
+  location: { title: 'Location', add: 'Add location', current: 'I currently live here' },
 }
 
 function CollectionFields({ section, draft, onChange }) {
@@ -128,7 +128,7 @@ function CollectionFields({ section, draft, onChange }) {
   return (
     <>
       <div className="profile-section-heading">
-        <div><h3>{copy.title}</h3><p>{copy.hint}</p></div>
+        <h3>{copy.title}</h3>
         <button className="profile-add-entry" type="button" onClick={add}>
           <span aria-hidden="true">+</span> {copy.add}
         </button>
@@ -157,7 +157,6 @@ function CollectionFields({ section, draft, onChange }) {
           ) : <CollectionSummary section={section} item={item} />}
         </div>
       ))}
-      {draft.length > 0 && <p className="profile-editor-hint">Your changes are applied when you Save.</p>}
     </>
   )
 }
@@ -261,7 +260,6 @@ export function ProfileFields({ section, draft, onChange, onBusy, onError }) {
     return <MediaFields draft={draft} onChange={onChange} onBusy={onBusy} onError={onError} />
   return (
     <div className="profile-pronunciation-panel">
-      <p className="profile-editor-hint">Help people say your name. Add a phonetic spelling or record it in your voice.</p>
       <Field
         name="phonetic_spelling"
         value={draft.phonetic_spelling}

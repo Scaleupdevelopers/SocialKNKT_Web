@@ -38,7 +38,6 @@ export function MediaFields({ draft, onChange, onBusy, onError }) {
     })
   return (
     <>
-      <p className="profile-editor-hint">Add a profile photo, headshots and supporting documents. Images or PDFs, up to 10 MB per file (15 MB for a resume).</p>
       {media.map(([key, label]) => (
         <div className="profile-media" key={key}>
           <label>
@@ -79,7 +78,6 @@ export function MediaFields({ draft, onChange, onBusy, onError }) {
             ))}
         </div>
       ))}
-      <p className="profile-editor-hint">Uploads are attached to your profile when you Save.</p>
     </>
   )
 }

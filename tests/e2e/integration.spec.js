@@ -858,6 +858,20 @@ for (const [section, addLabel, payloadKey] of [
     })
     await page.goto('/edit-profile')
     await page.getByRole('button', { name: section, exact: true }).click()
+    const selectedTab = page.getByRole('button', { name: section, exact: true })
+    await expect(selectedTab).toHaveCSS('background-image', /linear-gradient/)
+    await expect(selectedTab).toHaveCSS('background-clip', 'text')
+    await expect.poll(() => selectedTab.evaluate(el => getComputedStyle(el, '::before').content)).toBe('none')
+    const addButton = page.getByRole('button', { name: new RegExp(addLabel, 'i') })
+    await expect(addButton).toHaveCSS('background-clip', 'text')
+    if (info.project.name === 'desktop') {
+      await addButton.hover()
+      await expect(addButton).toHaveCSS('color', 'rgb(255, 255, 255)')
+      await expect(addButton).toHaveCSS('background-clip', 'border-box')
+      await page.screenshot({ path: info.outputPath('add-entry-hover.png'), fullPage: true })
+      await page.mouse.move(0, 0)
+    }
+    await expect(page.locator('.profile-editor-hint')).toHaveCount(0)
     for (const number of [1, 2]) {
       await page.getByRole('button', { name: new RegExp(addLabel, 'i') }).click()
       if (section === 'Work Experience') {

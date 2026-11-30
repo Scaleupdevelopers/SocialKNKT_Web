@@ -354,3 +354,10 @@ Verification: 21 editor unit tests pass, including delayed option replacement an
 At product revision `ae7c298`, desktop Chrome and mobile-emulated Chrome play/pause via pointer, seek the native timeline to 10 seconds in a 20-second WAV, and adjust volume down/up via the focused native slider. Timeline and expanded volume are checked in their respective visible states (Chrome may collapse the timeline during volume expansion); screenshots visually checked. Uses synthetic WAV and mocked profile responses, not a live profile mutation or physical phone test. Regression command: `npm run test:e2e -- --grep 'profile pronunciation'`. Native shadow controls are located through Chrome DevTools solely for browser testing. No product fix was required. Private screenshot evidence is in the task workspace `profile-pronunciation-controls`.
 
 Final verification: all four desktop/mobile layout and control cases passed. Independent review cleared the seek assertion; only tests and verification notes changed.
+
+
+## Edit Profile copy and highlights (2026-11-30)
+
+Removed extra section introductions and save reminders from Work Experience, Education, Location, Pronunciation and Media. Kept field labels, empty states and validation. Figma MCP hit its seat limit; the Final UI page was inspected in Chrome at 50% zoom. Its Work Experience selection uses gradient text and a chevron without a pill border/fill. Sidebar follows that presentation. Add-entry buttons retain gradient outlined idle styling and now fill with gradient/white text on desktop hover or keyboard focus. Form/API behavior unchanged.
+
+21 editor unit tests passed; final six desktop/mobile collection browser cases passed, including selected-tab styling and desktop hover assertions. Build passed with existing bundle warning. Independent source review found no blockers. Synthetic evidence: private task workspace `profile-edit-highlights`; previous form evidence remains in `outputs/profile-dynamic-forms`.
