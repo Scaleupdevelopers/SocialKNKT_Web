@@ -533,3 +533,20 @@ cropping and uses the same surface instead of a dark letterbox. Desktop/mobile
 Chrome cases assert field fill, borderless 32px Audience and decoded fallback
 avatar; screenshots inspected. 12 unit and 4 browser checks pass; build passes
 with existing bundle-size warning. Independent review found no blockers.
+
+Shared composer follow-up (2026-11-30): signup preview now reuses Header's Post
+modal, author/audience menu (including existing icons) and text editor through
+PostComposerContent. Removed signup-specific dropdown and editor styling. Shared
+font is explicitly Home's Inter stack to prevent DM Sans inheritance on signup.
+Save/Cancel remain local-draft actions; Continue's publish/retry logic is unchanged.
+Nested thread/video-link dialogs temporarily replace the parent composer to avoid
+backdrop overlap. Audience closes when focus leaves; Escape closes a focused menu
+first and otherwise closes its parent. Browser parity compares computed font,
+weight, color and background on the two entry points (desktop/mobile). Controlled
+API coverage also exercises thread submission and signup retries. No live posts.
+The shared dialog portals to document.body so signup form styles cannot override
+its heading/editor. Final focused unit run: 78 passed (maxWorkers=2); an earlier
+concurrent run hit a Comments timing failure, cleared on the controlled rerun.
+Eight desktop/mobile browser cases passed before the final focus/portal isolation;
+the four affected signup/parity cases passed again afterward. Build/lint passed
+with existing warnings. Independent review cleared focus-leave Escape handling.

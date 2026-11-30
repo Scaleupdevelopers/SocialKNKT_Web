@@ -239,85 +239,6 @@
 .content-add-small {
   flex: 0 0 100px;
 }
-.content-preview-modal {
-  position: relative;
-  width: min(667px, calc(100% - 32px));
-  padding: 48px;
-  border: 0;
-  border-radius: 8px;
-  background: #1c1c1c;
-  box-shadow: 0 0 2px #0002;
-  box-sizing: border-box;
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
-}
-.content-preview-modal .community-modal-heading {
-  margin: 0;
-}
-.content-preview-modal .community-modal-heading h2,
-.content-preview-count {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.content-preview-modal .community-modal-heading button {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  background: transparent;
-  color: #aaa;
-}
-.content-author {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.content-author > img {
-  width: 60px;
-  height: 60px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  object-fit: cover;
-}
-.content-author > div {
-  min-width: 0;
-}
-.content-author strong {
-  font-size: 20px;
-  overflow-wrap: anywhere;
-}
-.content-preview-modal .content-audience .profile-dropdown-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.content-preview-modal .content-audience .profile-dropdown-trigger {
-  min-height: 32px;
-  height: 32px;
-  width: auto;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-size: 14px;
-  box-shadow: none;
-}
-.content-preview-modal .content-audience .profile-dropdown-menu {
-  min-width: 180px;
-}
-.content-preview-modal textarea {
-  height: 102px;
-  min-height: 102px;
-  margin-top: 24px;
-  padding: 16px 24px;
-  background: rgb(133 133 133 / 4%);
-  border: 0.5px solid #777;
-  resize: none;
-}
 .content-preview-image {
   position: relative;
   aspect-ratio: 571 / 468;
@@ -352,10 +273,11 @@
   cursor: default;
 }
 .content-preview-count {
-  text-align: center;
-  color: #aaa;
-  font-size: 12px;
-  margin: 8px 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .content-preview-actions {
   display: flex;
@@ -374,23 +296,4 @@
   border: 1px solid #ddd;
   background: transparent;
   color: #fff;
-}
-.content-preview-modal :is(button, textarea):focus-visible {
-  outline: 2px solid #ff3ca4;
-  outline-offset: 2px;
-}
-@media (max-width: 640px) {
-  .content-preview-modal {
-    padding: 32px 20px 20px;
-  }
-  .content-author > img {
-    width: 44px;
-    height: 44px;
-  }
-  .content-author strong {
-    font-size: 16px;
-  }
-  .content-preview-actions button {
-    height: 46px;
-  }
 }

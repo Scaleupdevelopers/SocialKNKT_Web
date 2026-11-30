@@ -572,7 +572,11 @@
   backdrop-filter: blur(14px);
 }
 
-.post-composer-modal {
+.post-composer-modal,
+.community-modal.post-composer-modal {
+  box-sizing: border-box;
+  overflow-y: auto;
+  font-family: "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   width: min(620px, calc(100% - 32px));
   max-height: calc(100vh - 80px);
   padding: 22px 28px 28px;
@@ -597,6 +601,8 @@
 }
 
 .post-modal-heading button {
+  border: 0;
+  cursor: pointer;
   display: grid;
   width: 42px;
   height: 42px;
@@ -1123,4 +1129,29 @@
   height: 19px;
   background-color: #777;
   mask: url('/assets/logo_icons/ci_close-big.svg') center / contain no-repeat;
+}
+
+/* The same composer dialog is used by Header and signup media previews. */
+.post-composer-modal .post-modal-heading h2 {
+  font-size: 30px;
+  font-weight: 700;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+.post-composer-modal .post-modal-user > img { flex-shrink: 0; }
+.post-composer-modal .post-modal-user > div { min-width: 0; }
+.post-composer-modal .post-modal-user h3 { overflow-wrap: anywhere; }
+.post-profile-selector .post-modal-caret { width: 10px; height: 6px; }
+.post-composer-modal :is(button, textarea):focus-visible {
+  outline: 2px solid #ff3ca4;
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .community-modal.post-composer-modal {
+    padding: 20px;
+    transform: none;
+    max-height: calc(100dvh - 32px);
+  }
 }

@@ -1,10 +1,10 @@
+import { PostComposerDialog, PostComposerUser, PostComposerEditor } from '../components/modals/PostComposerContent'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AskShareModal } from '../components/modals/AskShareModal/AskShareModal'
 import { AUTH_STORAGE_KEY } from '../utils/helper'
 import './Header.css'
 import { useProfile } from '../context/ProfileContext'
-import { LoadingSkeleton } from '../components/common/RequestState'
 import {
   createPost,
   uploadFile,
@@ -250,9 +250,7 @@ function HeaderAction({ label, icon, count, onClick }) {
 function PostComposerModal({ onClose, onQuestionCreated }) {
   const { profile, isLoading } = useProfile()
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false)
-  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false)
   const [profileType, setProfileType] = useState('Professional')
-  const [isEditorFocused, setIsEditorFocused] = useState(false)
   const [postText, setPostText] = useState('')
   const [isAskShareOpen, setIsAskShareOpen] = useState(false)
   const [selectedFile, setSelectedFile] = useState(null)
@@ -315,62 +313,14 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
         return
       }
 
-      setIsProfileMenuOpen(false)
       setIsAddMenuOpen(false)
 
-      if (!postText.trim()) {
-        setIsEditorFocused(false)
-      }
     }
 
     document.addEventListener('mousedown', handleOutsideClick)
 
     return () => document.removeEventListener('mousedown', handleOutsideClick)
   }, [postText])
-
-  function renderComposerUser() {
-    return (
-      <div className="post-modal-user">
-        <img src={profile?.image || '/assets/logo_icons/profile_alt.avif'} alt="" />
-        <div>
-          {isLoading ? (
-            <LoadingSkeleton label="Loading profile…" variant="field" count={1} />
-          ) : (
-            <h3>{profile?.fullName || 'You'}</h3>
-          )}
-          <div className="post-profile-selector">
-            <button type="button" onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}>
-              <ProfileTypeIcon type={profileType} />
-              {profileType}
-              <img
-                className="post-modal-caret"
-                src="/assets/logo_icons/postadddropdown.svg"
-                alt=""
-              />
-            </button>
-
-            {isProfileMenuOpen && (
-              <div className="post-profile-menu">
-                {['Both', 'Personal', 'Professional'].map((type) => (
-                  <button
-                    type="button"
-                    key={type}
-                    onClick={() => {
-                      setProfileType(type)
-                      setIsProfileMenuOpen(false)
-                    }}
-                  >
-                    <ProfileTypeIcon type={type} />
-                    {type}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    )
-  }
 
   function renderVideoLink() {
     return (
@@ -424,33 +374,11 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
   }
 
   return (
-    <div className="post-modal-backdrop" role="presentation" onClick={onClose}>
-      <section
-        ref={modalRef}
-        className="post-composer-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="post-modal-title"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="post-modal-heading">
-          <h2 id="post-modal-title">Post</h2>
-          <button type="button" aria-label="Close post modal" onClick={onClose}>
-            <img src="/assets/logo_icons/ci_close-big.svg" alt="" />
-          </button>
-        </div>
-
-        {renderComposerUser()}
-        <div className="post-modal-editor">
-          <textarea
-            placeholder={isEditorFocused ? '' : 'What new with you?'}
-            aria-label="Post content"
-            value={postText}
-            onChange={(event) => setPostText(event.target.value)}
-            onFocus={() => setIsEditorFocused(true)}
-          />
-          {!isEditorFocused && <img src="/assets/logo_icons/editPost.svg" alt="" />}
-        </div>
+    <>
+      {!isAskShareOpen && !isVideoLinkModalOpen && <PostComposerDialog onClose={onClose}>
+        <div ref={modalRef}>
+          <PostComposerUser profile={profile} isLoading={isLoading} value={profileType} onChange={setProfileType} />
+          <PostComposerEditor value={postText} onChange={setPostText} />
 
         <input
           ref={photoInputRef}
@@ -553,7 +481,8 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
             {isSubmitting ? 'Posting...' : 'Post'}
           </button>
         </div>
-      </section>
+        </div>
+      </PostComposerDialog>}
       {isAskShareOpen && (
         <AskShareModal
           onClose={() => setIsAskShareOpen(false)}
@@ -564,21 +493,8 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
         />
       )}
       {renderVideoLink()}
-    </div>
+    </>
   )
-}
-
-function ProfileTypeIcon({ type }) {
-  if (type === 'Both') {
-    return <img className="profile-type-icon" src="/assets/logo_icons/connection.svg" alt="" />
-  }
-
-  const icon =
-    type === 'Personal'
-      ? '/assets/logo_icons/connection.svg'
-      : '/assets/logo_icons/Professional.svg'
-
-  return <img className="profile-type-icon" src={icon} alt="" />
 }
 
 function useHeaderCounts() {

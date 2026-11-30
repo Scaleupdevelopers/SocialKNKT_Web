@@ -1,13 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { ModalShell } from '../../components/modals/ModalShell'
-import { ProfileDropdown } from '../settings/components/LocationFields'
-import '../settings/components/ProfileEditor.css'
+import { PostComposerDialog, PostComposerUser, PostComposerEditor } from '../../components/modals/PostComposerContent'
 
-const audiences = [
-  { value: 3, label: 'Both' },
-  { value: 1, label: 'Professional' },
-  { value: 2, label: 'Personal' },
-]
+const audienceNames = { 1: 'Professional', 2: 'Personal', 3: 'Both' }
+const audienceValues = { Professional: 1, Personal: 2, Both: 3 }
 
 export function ContentPhotos({ items, onChange, profile, disabled, locked, onError }) {
   const [editing, setEditing] = useState(null)
@@ -101,22 +96,11 @@ function ContentPreview({ editing, setEditing, profile, locked, onCancel, onSave
     return () => { document.body.style.overflow = overflow }
   }, [])
   return (
-    <ModalShell title="Content preview" className="content-preview-modal" onClose={onCancel}>
-      <div className="content-author">
-        <img src={profile?.image || '/assets/logo_icons/profile_alt.avif'} alt="" onError={(event) => {
-          const fallback = '/assets/logo_icons/profile_alt.avif'
-          if (event.currentTarget.getAttribute('src') !== fallback) event.currentTarget.src = fallback
-        }} />
-        <div>
-          <strong>{[profile?.fname, profile?.lname].filter(Boolean).join(' ') || profile?.username}</strong>
-          <div className="onboarding-dropdown content-audience">
-            <ProfileDropdown label="Audience" value={item.audience} options={audiences}
-              disabled={readOnly} onChange={(audience) => { if (audience) update({ audience: Number(audience) }) }} />
-          </div>
-        </div>
-      </div>
-      <textarea className="community-modal-input" aria-label="Caption" placeholder="Add captions to this media"
-        value={item.caption} disabled={readOnly} onChange={(event) => update({ caption: event.target.value })} />
+    <PostComposerDialog onClose={onCancel}>
+      <PostComposerUser profile={profile} value={audienceNames[item.audience]} disabled={readOnly}
+        onChange={(type) => update({ audience: audienceValues[type] })} />
+      <PostComposerEditor label="Caption" value={item.caption} disabled={readOnly}
+        onChange={(caption) => update({ caption })} />
       <div className="content-preview-image">
         <img src={item.preview} alt={`Photo ${editing.index + 1} preview`} />
         {editing.items.length > 1 && <>
@@ -129,6 +113,6 @@ function ContentPreview({ editing, setEditing, profile, locked, onCancel, onSave
         <button type="button" className="community-gradient-button" onClick={onSave}>Save</button>
         <button type="button" onClick={onCancel}>Cancel</button>
       </div>
-    </ModalShell>
+    </PostComposerDialog>
   )
 }

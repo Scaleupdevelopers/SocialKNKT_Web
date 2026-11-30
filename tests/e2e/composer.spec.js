@@ -75,3 +75,29 @@ test('question composer submits topic IDs and refreshes KNKT after success', asy
   expect(runtimeErrors).toEqual([])
   expect(consoleErrors).toEqual([])
 })
+
+test('signup preview reuses the Header composer appearance', async ({ page }, info) => {
+  await mockApi(page)
+  await page.goto('/home')
+  await page.getByRole('button', { name: 'New Post', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Post', exact: true })
+  const appearance = () => dialog.evaluate(element => {
+    const selectors = ['.post-modal-heading h2', '.post-modal-user h3', '.post-profile-selector > button', '.post-modal-editor textarea']
+    return selectors.map(selector => {
+      const style = getComputedStyle(element.querySelector(selector))
+      return [style.fontFamily, style.fontSize, style.fontWeight, style.color, style.backgroundColor]
+    })
+  })
+  const headerStyles = await appearance()
+  await page.screenshot({ path: info.outputPath('header-composer.png'), fullPage: true })
+  await page.getByRole('button', { name: 'Close Post' }).click()
+  await page.goto('/add-media')
+  await page.getByLabel('Content photos').setInputFiles({ name: 'sample.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') })
+  await expect(dialog).toBeVisible()
+  expect(await appearance()).toEqual(headerStyles)
+  await page.getByRole('button', { name: 'Audience: Both' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Professional' }).locator('img')).toHaveAttribute('src', '/assets/logo_icons/Professional.svg')
+  await page.screenshot({ path: info.outputPath('signup-shared-composer.png'), fullPage: true })
+  await page.getByRole('menuitem', { name: 'Personal' }).click()
+  await expect(page.getByRole('button', { name: 'Audience: Personal' })).toBeVisible()
+})
