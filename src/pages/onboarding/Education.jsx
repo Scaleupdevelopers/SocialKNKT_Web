@@ -1,3 +1,5 @@
+import { ProfileDropdown } from '../settings/components/LocationFields'
+import '../settings/components/ProfileEditor.css'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getCities, getCountries, getStates } from '../../action/action'
@@ -491,8 +493,12 @@ function YearDropdown({ label, value, onChange, disabled = false, loading = fals
   )
 }
 
-function OptionDropdown({ label, value, options, onChange, loading }) {
-  return <YearDropdown label={label} value={value} options={options} onChange={onChange} loading={loading} />
+function OptionDropdown({ label, value, options, onChange, hasError = false, loading }) {
+  return (
+    <div className="onboarding-dropdown">
+      <ProfileDropdown label={label} value={value} options={options} onChange={onChange} invalid={hasError} loading={loading} />
+    </div>
+  )
 }
 
 // Each effect owns its request; obsolete responses must not change options or feedback.

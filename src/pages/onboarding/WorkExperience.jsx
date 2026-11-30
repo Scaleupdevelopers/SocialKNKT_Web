@@ -1,3 +1,5 @@
+import { ProfileDropdown } from '../settings/components/LocationFields'
+import '../settings/components/ProfileEditor.css'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
@@ -287,10 +289,9 @@ export function WorkExperience() {
                 hasError={fieldErrors.company}
                 onChange={(value) => updateExperience('company', value)}
               />
-              <label className="work-field">
-                <span>Country</span>
-                <DateDropdown
-                  label="Select country"
+              <div className="work-field onboarding-dropdown">
+                <ProfileDropdown
+                  label="Country"
                   loading={isLoadingCountries}
                   value={experience.countryId}
                   options={countries.map((country) => ({
@@ -312,11 +313,10 @@ export function WorkExperience() {
                     setCities([])
                   }}
                 />
-              </label>
-              <label className="work-field">
-                <span>State</span>
-                <DateDropdown
-                  label="Select state"
+              </div>
+              <div className="work-field onboarding-dropdown">
+                <ProfileDropdown
+                  label="State"
                   loading={isLoadingStates}
                   value={experience.stateId}
                   options={states.map((state) => ({ label: state.name, value: state.id }))}
@@ -332,11 +332,10 @@ export function WorkExperience() {
                     setCities([])
                   }}
                 />
-              </label>
-              <label className="work-field">
-                <span>City</span>
-                <DateDropdown
-                  label="Select city"
+              </div>
+              <div className="work-field onboarding-dropdown">
+                <ProfileDropdown
+                  label="City"
                   loading={isLoadingCities}
                   value={experience.cityId}
                   options={cities.map((city) => ({ label: city.name, value: city.id }))}
@@ -349,7 +348,7 @@ export function WorkExperience() {
                     }))
                   }}
                 />
-              </label>
+              </div>
               <label className="work-field">
                 <span>Employment Type</span>
                 <DateDropdown

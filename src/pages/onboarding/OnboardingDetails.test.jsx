@@ -31,13 +31,13 @@ function deferred() {
 }
 function open(label) {
   fireEvent.click(
-    within(screen.getByText(label, { exact: true }).parentElement).getByRole('button'),
+    screen.queryByRole('combobox', { name: label, exact: true }) || within(screen.getByText(label, { exact: true }).parentElement).getByRole('button'),
   )
 }
 async function select(label, text) {
   await waitFor(() =>
     expect(
-      within(screen.getByText(label, { exact: true }).parentElement).getByRole('button'),
+      screen.queryByRole('combobox', { name: label, exact: true }) || within(screen.getByText(label, { exact: true }).parentElement).getByRole('button'),
     ).toBeEnabled(),
   )
   open(label)
@@ -137,7 +137,7 @@ it('preserves country identity and name when current location is toggled', async
   expect(screen.getByText('Toronto, Ontario, Canada')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Edit location' }))
   expect(
-    within(screen.getByText('Country').parentElement).getByRole('button'),
+    screen.getByRole('combobox', { name: 'Country' }),
   ).toHaveTextContent('Canada')
   fireEvent.click(screen.getByRole('checkbox'))
   fireEvent.click(screen.getByRole('button', { name: 'Save Location' }))
@@ -173,13 +173,13 @@ describe.each([
       ['City', 'Toronto', 'to'],
     ]
     for (const [index, [label, option, id]] of fields.entries()) {
-      const control = within(screen.getByText(label).parentElement).getByRole('button')
+      const control = screen.getByRole('combobox', { name: label })
       expect(control).toBeEnabled()
       expect(control).toHaveTextContent(`Select ${label.toLowerCase()}`)
       expect(document.querySelector('.loading-skeleton')).toBeNull()
       expect(screen.queryByRole('status')).toBeNull()
       fireEvent.click(control)
-      expect(within(screen.getByRole('listbox')).getByRole('status')).toHaveTextContent('Loading...')
+      expect(within(screen.getByRole('listbox')).getByRole('status')).toHaveTextContent(`Loading ${label.toLowerCase()}…`)
       await act(async () => requests[index].resolve({ data: [{ id, name: option }] }))
       expect(screen.queryByRole('status')).toBeNull()
       fireEvent.click(control)
@@ -215,7 +215,7 @@ describe.each([
       expect(screen.queryByRole('button', { name: `Retry ${kind}` })).not.toBeInTheDocument()
       if (kind !== 'countries') {
         expect(
-          within(screen.getByText('Country').parentElement).getByRole('button'),
+          screen.getByRole('combobox', { name: 'Country' }),
         ).toHaveTextContent('Canada')
         expect(getCountries).toHaveBeenCalledTimes(1)
       }

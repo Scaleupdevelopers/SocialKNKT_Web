@@ -135,7 +135,7 @@ function DropdownMenu({ open, disabled, loading, id, label, items, active, value
       {loading ? <div role="status" className="profile-dropdown-loading">Loading {label.toLowerCase()}…</div> : items.map((option, index) => (
         <button key={option.value} id={`${id}-option-${index}`} type="button" role="option" tabIndex={-1}
           aria-selected={String(option.value) === String(value || '')} data-active={index === active}
-          onPointerDown={(event) => event.preventDefault()} onMouseEnter={() => setActive(index)}
+          onPointerDown={(event) => event.preventDefault()} onMouseMove={() => setActive(index)}
           onClick={() => choose(option)}>{option.label}</button>
       ))}
     </div>

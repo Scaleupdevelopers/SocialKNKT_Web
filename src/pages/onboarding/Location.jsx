@@ -1,3 +1,5 @@
+import { ProfileDropdown } from '../settings/components/LocationFields'
+import '../settings/components/ProfileEditor.css'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getCities, getCountries, getStates } from '../../action/action'
@@ -454,53 +456,9 @@ function YearDropdown({ label, value, onChange, disabled = false }) {
 }
 
 function OptionDropdown({ label, value, options, onChange, hasError = false, loading }) {
-  const dropdownRef = useRef(null)
-  const [isOpen, setIsOpen] = useState(false)
-
-  useEffect(() => {
-    const closeDropdown = (event) => {
-      if (!dropdownRef.current?.contains(event.target)) setIsOpen(false)
-    }
-    document.addEventListener('mousedown', closeDropdown)
-    return () => document.removeEventListener('mousedown', closeDropdown)
-  }, [])
-
   return (
-    <div
-      className={`location-field location-year-field${hasError ? ' has-error' : ''}`}
-      ref={dropdownRef}
-    >
-      <span>{label}</span>
-      <button
-        className="location-year-trigger"
-        aria-expanded={isOpen}
-        type="button"
-        onClick={() => setIsOpen((open) => !open)}
-      >
-        <span>
-          {options.find((option) => String(option.value) === String(value))?.label ||
-            `Select ${label.toLowerCase()}`}
-        </span>
-        <span className="location-year-arrow" aria-hidden="true" />
-      </button>
-      {isOpen && (
-        <div className="location-year-menu" role="listbox">
-          {loading ? (
-            <button type="button" disabled><span role="status">Loading...</span></button>
-          ) : options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => {
-                onChange(option.value)
-                setIsOpen(false)
-              }}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      )}
+    <div className="onboarding-dropdown">
+      <ProfileDropdown label={label} value={value} options={options} onChange={onChange} invalid={hasError} loading={loading} />
     </div>
   )
 }
