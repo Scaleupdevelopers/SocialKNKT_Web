@@ -1579,3 +1579,36 @@ test('settings unblock requires confirmation before sending the request', async 
   await expect(page.getByText('No blocked users.', { exact: true })).toBeVisible()
   expect(mutations).toEqual([{ blockedUserId: other, blockStatus: false }])
 })
+
+test('long block list scrolls internally and searches all returned users without pagination calls', async ({ page }, info) => {
+  await mockApi(page)
+  let reads = 0
+  await page.route('**/user/block', route => {
+    reads += 1
+    return route.fulfill({ json: { status: true, data: Array.from({ length: 35 }, (_, index) => ({
+      id: `blocked-${index}`, fname: 'Blocked', lname: `Member ${index + 1}`, username: `member${index + 1}`,
+    })) } })
+  })
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Block List', exact: true }).click()
+  const list = page.getByRole('region', { name: 'Blocked users', exact: true })
+  await expect(list.locator('.blocked-user-row')).toHaveCount(35)
+  const initialReads = reads
+  expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
+  const bounds = await list.boundingBox()
+  expect(bounds.height).toBeLessThanOrEqual(430)
+  await list.focus()
+  await page.keyboard.press('ControlOrMeta+End')
+  await list.locator('.blocked-user-row').last().scrollIntoViewIfNeeded()
+  expect(await list.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  await expect(list.getByText('Blocked Member 35', { exact: true })).toBeInViewport()
+  expect(reads).toBe(initialReads)
+  await page.screenshot({ path: info.outputPath('block-list-scrolled.png') })
+  const search = page.getByRole('searchbox', { name: 'Search blocked users' })
+  await search.fill('member35')
+  await expect(list.locator('.blocked-user-row')).toHaveCount(1)
+  await expect(list.getByText('Blocked Member 35', { exact: true })).toBeVisible()
+  await search.fill('')
+  await expect(list.locator('.blocked-user-row')).toHaveCount(35)
+  expect(reads).toBe(initialReads)
+})

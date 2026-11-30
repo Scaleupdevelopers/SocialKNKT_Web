@@ -216,7 +216,7 @@ function BlockList() {
       ) : visibleUsers.length === 0 ? (
         <p className="block-list-status" role="status">No blocked users match your search.</p>
       ) : (
-        <div className="blocked-users-list">
+        <div className="blocked-users-list" role="region" aria-label="Blocked users" tabIndex={0}>
           {visibleUsers.map((user) => {
             const userId = user.id || user._id
             const name =

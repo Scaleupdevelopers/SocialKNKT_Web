@@ -482,3 +482,14 @@ its topic filter and correctly reports no threads. Unit regressions cover a
 75-topic catalog, retry/empty results and unmount. Topic suites: 26 passed; build
 passed with the existing bundle warning. Browser regression runs both desktop and
 mobile: `npm run test:e2e -- --grep 'topics See All loads'`.
+
+### Block List scrolling
+
+`GET user/block` returns the complete list; it does not accept page/limit or return
+pagination metadata (backend `api/controllers/user/blockuser/get.js`, revision
+`d2a984e1f5688e3782237b9b72cec5652255403e`). Keep a single list read per mount
+(subject to development StrictMode), with local search across all returned users.
+Do not simulate server pagination with repeated requests to this endpoint.
+The list has a keyboard-focusable internal scroll area capped at 430px / 60dvh.
+Run `npm run test:e2e -- --grep 'long block list scrolls'` to verify 35 users,
+last-row access, search/reset, and no extra API calls on desktop/mobile.
