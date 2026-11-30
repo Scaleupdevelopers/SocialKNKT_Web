@@ -2,7 +2,8 @@
   min-height: 100vh;
   background: #1c1c1c;
   color: #fff;
-  --search-accent: #f72b8f;
+  --search-accent: #ff19d7;
+  --search-gradient: linear-gradient(110deg, #ff6736 0%, #ff19d7 50%, #735dd0 100%);
 }
 .search-layout {
   max-width: 676px;
@@ -55,9 +56,7 @@
   padding: 4px 16px;
 }
 .search-tabs button[aria-pressed='true'] {
-  color: var(--search-accent);
-  border-color: var(--search-accent);
-  background: transparent;
+  border-color: transparent;
 }
 .search-results {
   margin-bottom: 32px;
@@ -78,8 +77,8 @@
 .search-heading button {
   border: 0;
   padding: 4px 0;
-  color: var(--search-accent);
   font: inherit;
+  font-weight: 500;
   font-size: 14px;
 }
 .search-items {
@@ -173,8 +172,7 @@
   font-size: 14px;
 }
 .search-audience-tabs button[aria-pressed='true'] {
-  color: var(--search-accent);
-  border-bottom-color: var(--search-accent);
+  border-bottom-color: transparent;
 }
 .search-person small {
   display: block;
@@ -189,15 +187,54 @@
 
 @media (hover: hover) {
   .search-tabs button:hover {
-    color: var(--search-accent);
     border-color: var(--search-accent);
   }
   .search-heading button:hover {
     text-decoration: underline;
     text-underline-offset: 4px;
   }
-  .search-audience-tabs button:hover,
   .search-sidebar button:hover {
     color: var(--search-accent);
   }
+}
+
+.search-tabs button[aria-pressed='true'],
+.search-heading button,
+.search-audience-tabs button[aria-pressed='true'] {
+  position: relative;
+  isolation: isolate;
+  background: var(--search-gradient);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+.search-tabs button[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--search-gradient);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.search-tabs button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--search-gradient);
+  opacity: 0.08;
+  pointer-events: none;
+}
+.search-audience-tabs button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -2px;
+  left: 0;
+  height: 2px;
+  background: var(--search-gradient);
 }

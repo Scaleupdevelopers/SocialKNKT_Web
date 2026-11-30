@@ -1074,8 +1074,11 @@
   font-size: 14px;
 }
 .header-search-form:focus-within {
-  outline: 2px solid #f715a8;
-  outline-offset: 2px;
+  border-color: transparent;
+  background: linear-gradient(#1c1c1c, #1c1c1c) padding-box,
+    var(--search-gradient) border-box;
+  box-shadow: 0 0 0 1px #ff19d733;
+
 }
 @media (max-width: 1200px) and (min-width: 821px) {
   .site-header-searching {
@@ -1101,4 +1104,23 @@
     margin-left: 0;
     gap: 4px;
   }
+}
+
+.header-search-form input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.header-search-form .header-search-clear {
+  flex: 0 0 36px;
+  height: 36px;
+  padding: 8px;
+  border: 0;
+  border-radius: 4px;
+}
+.header-search-clear span {
+  display: block;
+  width: 19px;
+  height: 19px;
+  background-color: #777;
+  mask: url('/assets/logo_icons/ci_close-big.svg') center / contain no-repeat;
 }

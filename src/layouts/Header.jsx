@@ -627,6 +627,7 @@ function HeaderSearch({ search }) {
   const navigate = useNavigate()
   const params = new URLSearchParams(search)
   const [value, setValue] = useState(params.get('q') || '')
+  const inputRef = useRef(null)
   function submit(event) {
     event.preventDefault()
     const type = params.get('type') || 'all'
@@ -638,6 +639,7 @@ function HeaderSearch({ search }) {
         <img src="/assets/logo_icons/search.svg" alt="" />
       </button>
       <input
+        ref={inputRef}
         type="search"
         aria-label="Search people, posts and media"
         placeholder="Search"
@@ -645,6 +647,19 @@ function HeaderSearch({ search }) {
         onChange={(event) => setValue(event.target.value)}
         maxLength={200}
       />
+      {value && (
+        <button
+          type="button"
+          className="header-search-clear"
+          aria-label="Clear search"
+          onClick={() => {
+            setValue('')
+            inputRef.current?.focus()
+          }}
+        >
+          <span aria-hidden="true" />
+        </button>
+      )}
     </form>
   )
 }
