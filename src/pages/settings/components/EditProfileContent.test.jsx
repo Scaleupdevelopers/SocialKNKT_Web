@@ -501,3 +501,20 @@ it('reveals an invalid blank draft after switching to another entry', () => {
   expect(screen.getByLabelText('Company Name')).toHaveAttribute('aria-invalid', 'true')
   expect(updateProfile).not.toHaveBeenCalled()
 })
+
+
+it.each([
+  ['Work Experience', 'workExperiences', { jobTitle: 'Engineer', companyName: 'Example' }],
+  ['Education', 'educations', { school: 'College', degree: 'BA' }],
+  ['Location', 'places', { countryId: 'c', stateId: 's', cityId: 't', cityName: 'City' }],
+])('keeps Save and Cancel visible before editing %s values', (section, source, entry) => {
+  useProfile.mockReturnValue({ profile: { ...profile, [source]: [entry] }, setProfile })
+  render(<EditProfileContent />)
+  fireEvent.click(screen.getByRole('button', { name: section, exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit entry 1' }))
+  expect(screen.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
+  expect(screen.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+  expect(updateProfile).not.toHaveBeenCalled()
+})

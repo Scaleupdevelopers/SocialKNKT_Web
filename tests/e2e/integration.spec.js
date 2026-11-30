@@ -1107,6 +1107,8 @@ for (const [section, source, currentLabel, entry] of [
     await page.goto('/edit-profile')
     await page.getByRole('button', { name: section, exact: true }).click()
     await page.getByRole('button', { name: 'Edit entry 1' }).click()
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible()
     if (section === 'Work Experience') await page.getByLabel('Start Date', { exact: true }).fill('2020-01-01')
     else await selectProfileDropdown(page, 'Start Year', '2020')
     await page.getByRole('button', { name: 'Save', exact: true }).click()

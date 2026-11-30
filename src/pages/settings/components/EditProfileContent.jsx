@@ -71,7 +71,6 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
   const [error, setError] = useState('')
   const [attempted, setAttempted] = useState(false)
   const [revision, setRevision] = useState(0)
-  const changed = JSON.stringify(draft) !== JSON.stringify(createDraft(profile, section))
   const pending = useRef(false)
   const save = async (event) => {
     event.preventDefault()
@@ -131,16 +130,14 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
         </fieldset>
         {error && <p role="alert">{error}</p>}
         {uploading && <p role="status">Uploading file…</p>}
-        {(!collections[section] || changed) && (
-          <div className="edit-profile-actions">
-            <button type="button" disabled={disabled} onClick={cancel}>
-              Cancel
-            </button>
-            <button className="community-gradient-button" type="submit" disabled={disabled}>
-              {saving ? 'Saving…' : 'Save'}
-            </button>
-          </div>
-        )}
+        <div className="edit-profile-actions">
+          <button type="button" disabled={disabled} onClick={cancel}>
+            Cancel
+          </button>
+          <button className="community-gradient-button" type="submit" disabled={disabled}>
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+        </div>
       </form>
     </section>
   )
