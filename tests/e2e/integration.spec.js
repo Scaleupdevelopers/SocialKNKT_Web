@@ -1549,3 +1549,33 @@ test('block list matches the searchable responsive settings layout', async ({ pa
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize().width)
   await page.screenshot({ path: info.outputPath('block-list.png') })
 })
+
+test('settings unblock requires confirmation before sending the request', async ({ page }, info) => {
+  await mockApi(page)
+  const mutations = []
+  await page.route('**/user/block', route => {
+    if (route.request().method() === 'POST') {
+      mutations.push(route.request().postDataJSON())
+      return route.fulfill({ json: { status: true } })
+    }
+    return route.fulfill({ json: { data: [{ id: other, fname: 'Sample', lname: 'Member' }] } })
+  })
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Block List', exact: true }).click()
+  await page.getByRole('button', { name: 'Unblock', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Unblock Account' })
+  await expect(dialog).toBeVisible()
+  expect(mutations).toHaveLength(0)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(mutations).toHaveLength(0)
+  await page.getByRole('button', { name: 'Unblock', exact: true }).click()
+  const bounds = await dialog.boundingBox()
+  expect(bounds.x).toBeGreaterThanOrEqual(0)
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize().width)
+  await page.screenshot({ path: info.outputPath('settings-unblock-confirmation.png') })
+  await dialog.getByRole('button', { name: 'Unblock', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('No blocked users.', { exact: true })).toBeVisible()
+  expect(mutations).toEqual([{ blockedUserId: other, blockStatus: false }])
+})

@@ -1,5 +1,6 @@
 import { LoadingSkeleton } from '../../../components/common/RequestState'
-import { useEffect, useState } from 'react'
+import { ModalShell } from '../../../components/modals/ModalShell'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import {
@@ -132,6 +133,8 @@ function BlockList() {
   const [search, setSearch] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [unblockingId, setUnblockingId] = useState(null)
+  const [selectedUser, setSelectedUser] = useState(null)
+  const unblockLock = useRef(false)
   const [loadError, setLoadError] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
 
@@ -154,17 +157,24 @@ function BlockList() {
     }
   }, [retryCount])
 
-  const handleUnblock = async (user) => {
-    const userId = user.id || user._id
-    if (!userId || unblockingId) return
+  const closeConfirmation = () => {
+    if (!unblockLock.current) setSelectedUser(null)
+  }
+
+  const handleUnblock = async () => {
+    const userId = selectedUser?.id || selectedUser?._id
+    if (!userId || unblockLock.current) return
+    unblockLock.current = true
     setUnblockingId(userId)
     try {
       await blockUser(userId, false)
       setBlockedUsers((current) => current.filter((item) => (item.id || item._id) !== userId))
+      setSelectedUser(null)
       toast.success('User unblocked successfully.')
     } catch (error) {
       toast.error(error.message || 'Unable to unblock user.')
     } finally {
+      unblockLock.current = false
       setUnblockingId(null)
     }
   }
@@ -222,15 +232,26 @@ function BlockList() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleUnblock(user)}
+                  onClick={() => setSelectedUser(user)}
                   disabled={unblockingId === userId}
                 >
-                  {unblockingId === userId ? 'Unblocking...' : 'Unblock'}
+                  Unblock
                 </button>
               </div>
             )
           })}
         </div>
+      )}
+      {selectedUser && (
+        <ModalShell title="Unblock Account" onClose={closeConfirmation} className="profile-block-confirmation">
+          <p>Are you sure you want to unblock this account? They may be able to find your profile, view your content, and interact with you again.</p>
+          <div className="profile-block-confirmation-actions">
+            <button type="button" disabled={!!unblockingId} onClick={closeConfirmation}>Cancel</button>
+            <button type="button" className="profile-block-confirm" disabled={!!unblockingId} onClick={handleUnblock}>
+              {unblockingId ? 'Unblocking...' : 'Unblock'}
+            </button>
+          </div>
+        </ModalShell>
       )}
     </section>
   )

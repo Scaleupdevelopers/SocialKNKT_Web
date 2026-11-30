@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { SettingsContent } from './SettingsContent'
 import { getBlockedUsers, blockUser, deleteAccount } from '../../../action/action'
@@ -38,6 +38,8 @@ it('filters orphan block records and unblocks a valid user with the existing con
   await screen.findByText('Sample Member')
   expect(screen.getAllByRole('button', { name: 'Unblock' })).toHaveLength(1)
   fireEvent.click(screen.getByRole('button', { name: 'Unblock' }))
+  expect(blockUser).not.toHaveBeenCalled()
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Unblock' }))
   await screen.findByText('No blocked users.')
   expect(blockUser).toHaveBeenCalledWith('blocked', false)
 })
@@ -83,6 +85,8 @@ it('shows a row shimmer while reading the block list and keeps write feedback in
   await act(async () => resolveList({ data: [{ id: 'blocked', fname: 'Sample' }] }))
   expect(skeleton).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Unblock' }))
+  expect(blockUser).not.toHaveBeenCalled()
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Unblock' }))
   expect(screen.getByRole('button', { name: 'Unblocking...' })).toBeDisabled()
 })
 
@@ -105,4 +109,25 @@ it('filters blocked users by name or username without additional API calls', asy
   fireEvent.change(search, { target: { value: '' } })
   expect(screen.getAllByRole('button', { name: 'Unblock' })).toHaveLength(2)
   expect(getBlockedUsers).toHaveBeenCalledOnce()
+})
+
+ it('cancels confirmation and keeps the user listed on failure before retrying', async () => {
+  getBlockedUsers.mockResolvedValue({ data: [{ id: 'blocked', fname: 'Alex' }] })
+  blockUser.mockRejectedValueOnce(new Error('Unable to unblock user.')).mockResolvedValueOnce({ status: true })
+  renderSettings()
+  fireEvent.click(screen.getByRole('button', { name: 'Block List', exact: true }))
+  await screen.findByText('Alex')
+  fireEvent.click(screen.getByRole('button', { name: 'Unblock' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(blockUser).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Unblock' }))
+  const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Unblock' })
+  fireEvent.click(confirm)
+  await waitFor(() => expect(confirm).toBeEnabled())
+  expect(screen.getByText('Alex')).toBeVisible()
+  fireEvent.click(confirm)
+  await screen.findByText('No blocked users.')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(blockUser).toHaveBeenCalledTimes(2)
 })
