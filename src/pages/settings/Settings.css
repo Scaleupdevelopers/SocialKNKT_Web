@@ -371,7 +371,12 @@
 .block-list-search { display: flex; align-items: center; gap: 12px; padding: 0 16px; min-height: 44px; margin-bottom: 24px; border: 1px solid #333; border-radius: 4px; background: #1c1c1c; }
 .block-list-search img { width: 18px; height: 18px; object-fit: contain; }
 .block-list-search input { width: 100%; min-width: 0; padding: 12px 0; border: 0; outline: 0; background: transparent; color: #fff; font: inherit; font-size: 14px; }
-.block-list-search:focus-within { border-color: #a444d3; }
+.block-list-search:focus-within {
+  border-color: transparent;
+  background: linear-gradient(#1c1c1c, #1c1c1c) padding-box,
+    var(--search-gradient, linear-gradient(110deg, #ff6736 0%, #ff19d7 50%, #735dd0 100%)) border-box;
+  box-shadow: 0 0 0 1px #ff19d733;
+}
 .block-list-status { margin: 0; padding: 26px; border-radius: 8px; background: #1c1c1c; color: #aaa; }
 .blocked-users-list { max-height: min(430px, 60dvh); overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 16px; border-radius: 4px; background: #1c1c1c; scrollbar-color: #666 #1c1c1c; }
 .blocked-users-list:focus-visible { outline: 2px solid #a444d3; outline-offset: 2px; }
