@@ -515,3 +515,18 @@ it('shows one empty message per summary section for blank-only records', async (
   expect(document.querySelectorAll('.profile-summary-item')).toHaveLength(5)
   await screen.findByText('No posts yet')
 })
+
+
+it('shows current work status and the saved date range for past work', async () => {
+  useProfile.mockReturnValue({ profile: { ...own, workExperiences: [
+    { jobTitle: 'Current Engineer', currentlyWorking: true, startDate: '2024-01-01', endDate: '2025-01-01' },
+    { jobTitle: 'Past Engineer', currentlyWorking: false, startDate: '2020-03-01', endDate: '2023-06-30' },
+    { jobTitle: 'Undated role', startDate: 'invalid', endDate: null },
+  ] }, isLoading: false })
+  mount()
+  expect(screen.getByText('Currently working')).toBeVisible()
+  expect(screen.getByText('March 2020 – June 2023')).toBeVisible()
+  expect(screen.getByText('Undated role')).toBeVisible()
+  expect(screen.queryByText(/Invalid Date|January 2025/)).not.toBeInTheDocument()
+  await screen.findByText('No posts yet')
+})

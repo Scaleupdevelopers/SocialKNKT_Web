@@ -782,10 +782,26 @@ function summaryText(...values) {
   return values.find((value) => typeof value === 'string' && value.trim())?.trim() || ''
 }
 
+function workDate(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+}
+
+function workPeriod(item) {
+  if (item.currentlyWorking) return 'Currently working'
+  const start = workDate(item.startDate)
+  const end = workDate(item.endDate)
+  if (start && end) return `${start} – ${end}`
+  if (start) return `Started ${start}`
+  return end ? `Ended ${end}` : ''
+}
+
 function WorkSummary({ profile }) {
   const work = (profile?.workExperiences || [])
-    .map((item) => summaryText(item?.jobTitle, item?.companyName))
-    .filter(Boolean)
+    .map((item) => ({ ...item, label: summaryText(item?.jobTitle, item?.companyName) }))
+    .filter((item) => item.label)
   return (
     <>
       {' '}
@@ -798,7 +814,7 @@ function WorkSummary({ profile }) {
               src="/assets/logo_icons/bag_exp.svg"
               alt=""
             />{' '}
-            <span>{item}</span>
+            <span>{item.label}{workPeriod(item) && <small>{workPeriod(item)}</small>}</span>
           </p>
         ))
       ) : (

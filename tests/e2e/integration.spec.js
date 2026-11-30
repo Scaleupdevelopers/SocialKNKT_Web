@@ -1067,3 +1067,17 @@ for (const populated of [true, false]) {
     await summary.screenshot({ path: info.outputPath('profile-summary.png') })
   })
 }
+
+test('profile work summary shows current status and past dates', async ({ page }, info) => {
+  await mockApi(page, { workExperiences: [
+    { jobTitle: 'Software Engineer', currentlyWorking: true, startDate: '2024-01-01' },
+    { jobTitle: 'Developer', currentlyWorking: false, startDate: '2020-03-01', endDate: '2023-06-30' },
+  ] })
+  await page.goto('/profile')
+  const summary = page.locator('.profile-summary')
+  await summary.scrollIntoViewIfNeeded()
+  await expect(summary.getByText('Currently working')).toBeVisible()
+  await expect(summary.getByText('March 2020 – June 2023')).toBeVisible()
+  await expect(summary.getByText('No work experience to show')).toHaveCount(0)
+  await summary.screenshot({ path: info.outputPath('work-periods.png') })
+})
