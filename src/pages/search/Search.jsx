@@ -9,9 +9,10 @@ import {
 import { Link, useSearchParams } from 'react-router-dom'
 import { Header } from '../../layouts/Header'
 import { PostCard } from '../home/components/PostCard'
-import { ConnectionDropdown } from '../../components/modals/ConnectionManager'
+import { toast } from 'react-toastify'
+import { useProfile } from '../../context/ProfileContext'
 import { searchContent, sendConnection, SEARCH_PAGE_SIZE } from '../../action/action'
-import { entityId, mergeResults, readAuth } from '../../utils/helper'
+import { entityId, mergeResults, readAuth, connectionsChanged } from '../../utils/helper'
 import { AutoLoadMore, LoadingSkeleton } from '../../components/common/RequestState'
 import '../home/Home.css'
 import './Search.css'
@@ -90,24 +91,36 @@ function connectionRequestKey(userId) {
 }
 
 function useSearchConnections() {
+  const { refreshProfile } = useProfile()
   const states = useRef(new Map())
+  const active = useRef(false)
   const [, setRevision] = useState(0)
+  useEffect(() => {
+    active.current = true
+    return () => { active.current = false }
+  }, [])
   function publish(key, value) {
     states.current.set(key, value)
-    setRevision((revision) => revision + 1)
+    setRevision(revision => revision + 1)
   }
-  async function sendRequest(userId, type) {
+  async function sendRequest(userId) {
     const key = connectionRequestKey(userId)
-    if (states.current.get(key)) throw new Error('Request already sent or in progress.')
+    if (states.current.get(key)) return
+    const current = () => active.current && key === connectionRequestKey(userId)
     publish(key, 'pending')
     try {
-      const result = await sendConnection(userId, type)
-      publish(key, 'sent')
-      return result
+      await sendConnection(userId, 'initial')
     } catch (error) {
+      if (!current()) return
       publish(key, null)
-      throw error
+      toast.error(error.message || 'Unable to send request. Please try again.')
+      return
     }
+    if (!current()) return
+    publish(key, 'sent')
+    toast.success('Connection request sent successfully.')
+    connectionsChanged()
+    Promise.resolve(refreshProfile()).catch(() => {})
   }
   return { states: states.current, sendRequest }
 }
@@ -272,63 +285,18 @@ function SearchPerson({ item }) {
   )
 }
 function SearchConnectionButton({ userId }) {
-  const [open, setOpen] = useState(false)
-  const [pending, setPending] = useState(false)
   const { states, sendRequest } = useContext(SearchConnections)
   const requestState = states.get(connectionRequestKey(userId))
-  const wrap = useRef(null)
-  const trigger = useRef(null)
-  const busy = useRef(false)
-  function close() {
-    setOpen(false)
-    trigger.current?.focus()
-  }
-  useEffect(() => {
-    if (!open) return
-    function outside(event) {
-      if (!busy.current && !wrap.current?.contains(event.target)) setOpen(false)
-    }
-    function escape(event) {
-      if (event.key !== 'Escape' || busy.current) return
-      event.preventDefault()
-      close()
-    }
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('focusin', outside)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('focusin', outside)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [open])
   return (
-    <div className="search-connection-wrap" ref={wrap}>
-      <button
-        ref={trigger}
-        type="button"
-        className="search-profile"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        disabled={pending || !!requestState || !userId}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {requestState === 'sent' ? 'Request sent' : 'Connect'}
-      </button>
-      {open && (
-        <ConnectionDropdown
-          requestOnly
-          profile={{}}
-          userId={userId}
-          onClose={close}
-          onRequest={sendRequest}
-          onPendingChange={(value) => {
-            busy.current = value
-            setPending(value)
-          }}
-        />
-      )}
-    </div>
+    <button
+      type="button"
+      className="search-profile"
+      disabled={!!requestState || !userId}
+      aria-busy={requestState === 'pending'}
+      onClick={() => sendRequest(userId)}
+    >
+      {requestState === 'sent' ? 'Request sent' : 'Connect'}
+    </button>
   )
 }
 

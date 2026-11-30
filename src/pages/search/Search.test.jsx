@@ -2,18 +2,18 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Search } from './Search'
-import { searchContent } from '../../action/action'
+import { searchContent, sendConnection } from '../../action/action'
 vi.mock('../../layouts/Header', () => ({ Header: () => null }))
 vi.mock('../home/components/PostCard', () => ({
   PostCard: ({ post }) => <p>{post.description}</p>,
 }))
-vi.mock('../../components/modals/ConnectionManager', () => ({
-  ConnectionDropdown: ({ userId }) => <div role="menu">Connection for {userId}</div>,
-}))
-vi.mock('../../action/action', () => ({ searchContent: vi.fn(), SEARCH_PAGE_SIZE: 10 }))
+vi.mock('react-toastify', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('../../context/ProfileContext', () => ({ useProfile: () => ({ refreshProfile: vi.fn() }) }))
+vi.mock('../../action/action', () => ({ searchContent: vi.fn(), sendConnection: vi.fn(), SEARCH_PAGE_SIZE: 10 }))
 let intersect
 beforeEach(() => {
-  vi.clearAllMocks()
+  vi.resetAllMocks()
+  sendConnection.mockResolvedValue({ status: true })
   vi.stubGlobal(
     'IntersectionObserver',
     class {
@@ -45,7 +45,10 @@ it('replaces results after the header changes the URL query', async () => {
   expect(screen.queryByText('Result old')).toBeNull()
   expect(searchContent).toHaveBeenLastCalledWith('people', 'new', 0)
   fireEvent.click(screen.getByText('Connect'))
-  expect(screen.getByRole('menu').textContent).toBe('Connection for new')
+  await screen.findByText('Request sent')
+  expect(sendConnection).toHaveBeenCalledExactlyOnceWith('new', 'initial')
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 it('ignores an old query response after navigation', async () => {
   let resolveOld

@@ -242,7 +242,7 @@ function useConnectionMutation(userId, refreshProfile, onChanged, onClose, onPen
   return { pending, mutate, isPending: () => busy.current }
 }
 
-export function ConnectionDropdown({ profile, userId, onClose, onChanged, onPendingChange, requestOnly = false, onRequest }) {
+export function ConnectionDropdown({ profile, userId, onClose, onChanged, onPendingChange }) {
   const { refreshProfile } = useProfile()
   const [confirmation, setConfirmation] = useState(null)
   const menu = useRef(null)
@@ -257,13 +257,9 @@ export function ConnectionDropdown({ profile, userId, onClose, onChanged, onPend
     menu.current?.querySelector('[role="menuitem"]')?.focus()
   }, [])
   const options = [...types]
-  if (requestOnly || (profile.personalConnection && profile.professionalConnection)) options.push('both')
+  if (profile.personalConnection && profile.professionalConnection) options.push('both')
 
   function choose(type) {
-    if (requestOnly) {
-      mutate([() => (onRequest || sendConnection)(userId, type === 'both' ? 'initial' : type)])
-      return
-    }
     if (type === 'both' || profile[type + 'Connection']) setConfirmation(type)
     else mutate([() => sendConnection(userId, type)])
   }
@@ -297,7 +293,7 @@ export function ConnectionDropdown({ profile, userId, onClose, onChanged, onPend
             disabled={pending}
             onClick={() => choose(type)}
           >
-            {!requestOnly && (type === 'both' || profile[type + 'Connection'] ? 'Remove ' : 'Add ')}
+            {type === 'both' || profile[type + 'Connection'] ? 'Remove' : 'Add'}{' '}
             {type[0].toUpperCase() + type.slice(1)}
           </button>
         ))}
