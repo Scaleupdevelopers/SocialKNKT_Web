@@ -911,28 +911,45 @@ for (const [section, addLabel, payloadKey] of [
   })
 }
 
-test('profile location loading stays inside an openable dropdown without shimmer', async ({ page }, info) => {
-  await mockApi(page, { places: [{ countryId: 'ca', countryName: 'Canada' }] })
-  let release
-  const gate = new Promise(resolve => { release = resolve })
-  await page.route('**/user/get-country', async route => {
-    await gate
-    await route.fulfill({ json: { status: true, data: [{ id: 'ca', name: 'Canada' }] } })
+for (const [label, endpoint, value, name] of [
+  ['Country', 'country', 'ca', 'Canada'],
+  ['State', 'states', 'on', 'Ontario'],
+  ['City', 'cities', 'toronto', 'Toronto'],
+]) {
+  test(`profile ${label} slow loading stays inside dropdown and retains selection`, async ({ page }, info) => {
+    await mockApi(page, { places: [{
+      countryId: 'ca', countryName: 'Canada',
+      stateId: 'on', stateName: 'Ontario', cityId: 'toronto', cityName: 'Toronto',
+    }] })
+    let release
+    const gate = new Promise(resolve => { release = resolve })
+    await page.route(`**/user/get-${endpoint}`, async route => {
+      await gate
+      await route.fulfill({ json: { status: true, data: [{ id: value, name }] } })
+    })
+    await page.goto('/edit-profile')
+    await page.getByRole('button', { name: 'Location', exact: true }).click()
+    await page.getByRole('button', { name: 'Edit entry 1', exact: true }).click()
+    const dropdown = page.getByRole('combobox', { name: label, exact: true })
+    const loading = dropdown.getByRole('option', { name: `Loading ${label.toLowerCase()}…` })
+    await expect(dropdown).toBeEnabled()
+    await expect(dropdown).toHaveValue(value)
+    await expect(dropdown).toHaveAttribute('aria-busy', 'true')
+    await expect(loading).toBeDisabled()
+    await expect(dropdown.getByRole('option', { name, exact: true })).toHaveAttribute('value', value)
+    await expect(page.locator('.profile-location-grid .loading-skeleton')).toHaveCount(0)
+    await dropdown.click()
+    await page.keyboard.press('Escape')
+    await expect(dropdown).toHaveValue(value)
+    await expect(dropdown).toHaveAttribute('aria-busy', 'true')
+    await page.screenshot({ path: info.outputPath('dropdown-pending.png') })
+    release()
+    await expect(dropdown).toHaveAttribute('aria-busy', 'false')
+    await expect(dropdown).toHaveValue(value)
+    await expect(loading).toHaveCount(0)
+    await dropdown.click()
+    await page.keyboard.press('Escape')
+    await expect(dropdown).toHaveValue(value)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
-  await page.goto('/edit-profile')
-  await page.getByRole('button', { name: 'Location', exact: true }).click()
-  await page.getByRole('button', { name: 'Edit entry 1', exact: true }).click()
-  const country = page.getByRole('combobox', { name: 'Country', exact: true })
-  await expect(country).toBeEnabled()
-  await expect(country).toHaveValue('ca')
-  await expect(country).toHaveAttribute('aria-busy', 'true')
-  await expect(country.getByRole('option', { name: 'Loading country…' })).toBeDisabled()
-  await expect(page.locator('.profile-location-grid .loading-skeleton')).toHaveCount(0)
-  await country.click()
-  await page.keyboard.press('Escape')
-  await page.screenshot({ path: info.outputPath('location-loading-no-shimmer.png') })
-  release()
-  await expect(country).toHaveAttribute('aria-busy', 'false')
-  await expect(country).toHaveValue('ca')
-  await expect(country.getByRole('option', { name: 'Loading country…' })).toHaveCount(0)
-})
+}
