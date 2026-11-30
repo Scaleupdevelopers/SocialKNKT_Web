@@ -1167,6 +1167,7 @@ test('profile basic invalid fields turn red and Cancel clears validation', async
 test('edit profile title and divider align with profile details', async ({ page }, info) => {
   await mockApi(page)
   await page.goto('/edit-profile')
+  await expect(page.locator('.profile-editor > h2')).toBeVisible()
   const geometry = await page.evaluate(() => {
     const header = document.querySelector('.settings-profile-details')
     const rect = header.getBoundingClientRect()
@@ -1174,11 +1175,32 @@ test('edit profile title and divider align with profile details', async ({ page 
     const title = document.querySelector('.profile-editor > h2').getBoundingClientRect()
     const body = document.querySelector('.profile-editor .settings-content-body').getBoundingClientRect()
     return { left: rect.left + parseFloat(css.paddingLeft), right: rect.right - parseFloat(css.paddingRight),
-      titleLeft: title.left, titleRight: title.right, bodyWidth: body.width, headerWidth: rect.width }
+      titleLeft: title.left, titleRight: title.right, bodyLeft: body.left, bodyRight: body.right }
   })
   expect(Math.abs(geometry.titleLeft - geometry.left)).toBeLessThan(1)
   expect(Math.abs(geometry.titleRight - geometry.right)).toBeLessThan(1)
-  expect(geometry.bodyWidth).toBeCloseTo(Math.min(976, geometry.headerWidth), 0)
+  expect(Math.abs(geometry.bodyLeft - geometry.titleLeft)).toBeLessThan(1)
+  expect(Math.abs(geometry.bodyRight - geometry.titleRight)).toBeLessThan(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.locator('.profile-editor > h2').scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('profile-heading-aligned.png') })
+})
+
+
+test('settings icon stays in place when opening edit profile', async ({ page }, info) => {
+  await mockApi(page)
+  await page.goto('/profile')
+  const settings = page.getByRole('button', { name: 'Settings', exact: true })
+  await expect(settings).toBeVisible()
+  const before = await settings.boundingBox()
+  await page.screenshot({ path: info.outputPath('profile-actions-before.png') })
+  await page.getByRole('button', { name: 'Edit Profile', exact: true }).click()
+  await expect(page).toHaveURL(/edit-profile/)
+  await expect(page.locator('.profile-editor > h2')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit Profile', exact: true })).toHaveCount(0)
+  await expect(settings).toBeVisible()
+  const after = await settings.boundingBox()
+  expect(Math.abs(after.x - before.x)).toBeLessThan(1)
+  expect(Math.abs(after.y - before.y)).toBeLessThan(1)
+  await page.screenshot({ path: info.outputPath('profile-actions-after.png') })
 })

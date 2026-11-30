@@ -149,6 +149,7 @@
   cursor: pointer;
   font: inherit;
 }
+.settings-profile-actions .profile-edit-placeholder { visibility: hidden; }
 .settings-profile-actions .settings-icon-button {
   display: inline-flex;
   width: 48px;

@@ -292,11 +292,16 @@ function ProfileActions({ profile, isLoading, isOtherProfile, editProfile, actio
         {isOtherProfile ? (
           <OtherProfileActions profile={profile} actions={actions} />
         ) : (
-          !editProfile && (
-            <button type="button" onClick={() => navigate('/edit-profile')}>
-              Edit Profile
-            </button>
-          )
+          <button
+            type="button"
+            className={editProfile ? 'profile-edit-placeholder' : undefined}
+            disabled={editProfile}
+            aria-hidden={editProfile || undefined}
+            tabIndex={editProfile ? -1 : undefined}
+            onClick={() => navigate('/edit-profile')}
+          >
+            Edit Profile
+          </button>
         )}
         {!isOtherProfile && (
           <button
