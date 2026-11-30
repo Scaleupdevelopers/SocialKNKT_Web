@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../context/ProfileContext'
 import { blockUser, reportUser, uploadFile, updateBannerImage } from '../../../action/action'
 import { toast } from 'react-toastify'
+import { ModalShell } from '../../../components/modals/ModalShell'
 import { ReportPostModal } from '../../../components/modals/ReportPostModal/ReportPostModal'
 import {
   ConnectionDropdown,
@@ -62,6 +63,7 @@ function useProfileActions({
   const [blockOverride, setBlockOverride] = useState(null)
   const [isBlocking, setIsBlocking] = useState(false)
   const [blockError, setBlockError] = useState('')
+  const [blockConfirmation, setBlockConfirmation] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const blockLock = useRef(false)
   const userId = getUserId(displayedProfile)
@@ -76,6 +78,7 @@ function useProfileActions({
   useEffect(() => {
     currentOwner.current = ownerKey
     setBlockOverride(null)
+    setBlockConfirmation(false)
     setBlockError('')
     setReportOpen(false)
     setManageOpen(false)
@@ -101,8 +104,20 @@ function useProfileActions({
     }
   }
 
+  function openBlockConfirmation() {
+    setBlockError('')
+    setIsMoreMenuOpen(false)
+    setBlockConfirmation(true)
+  }
+
+  function closeBlockConfirmation() {
+    if (blockLock.current) return
+    setBlockConfirmation(false)
+    moreButton.current?.focus()
+  }
+
   async function handleBlockUser() {
-    if (!userId || blockLock.current) return
+    if (!userId || !blockConfirmation || blockLock.current) return
     const nextBlocked = !blockedByMe
     blockLock.current = true
     setIsBlocking(true)
@@ -110,6 +125,8 @@ function useProfileActions({
     try {
       await blockUser(userId, nextBlocked)
       if (currentOwner.current !== ownerKey) return
+      setBlockConfirmation(false)
+      moreButton.current?.focus()
       setBlockOverride({ ownerKey, blocked: nextBlocked })
       setIsMoreMenuOpen(false)
       toast.success(nextBlocked ? 'User blocked successfully.' : 'User unblocked successfully.')
@@ -129,6 +146,9 @@ function useProfileActions({
     setIsMoreMenuOpen,
     isBlocking,
     blockError,
+    blockConfirmation,
+    openBlockConfirmation,
+    closeBlockConfirmation,
     reportOpen,
     setReportOpen,
     userId,
@@ -435,7 +455,7 @@ function ProfileMoreMenu({ actions }) {
         <button
           type="button"
           disabled={actions.isBlocking || !actions.userId}
-          onClick={actions.handleBlockUser}
+          onClick={actions.openBlockConfirmation}
         >
           <span className="profile-block-icon" aria-hidden="true" />
           {actions.blockedByMe ? 'Unblock' : 'Block'}
@@ -450,6 +470,9 @@ function ProfileDialogs({ profile, actions }) {
   const managerId = profile?.id || profile?._id
   return (
     <>
+      {actions.blockConfirmation && (
+        <ProfileBlockConfirmation profile={profile} actions={actions} />
+      )}
       {actions.reportOpen && (
         <ReportPostModal
           key={actions.ownerKey}
@@ -468,6 +491,30 @@ function ProfileDialogs({ profile, actions }) {
         />
       )}
     </>
+  )
+}
+
+function ProfileBlockConfirmation({ profile, actions }) {
+  const unblocking = actions.blockedByMe
+  const action = unblocking ? 'Unblock' : 'Block'
+  const title = unblocking ? 'Unblock Account' : `Block ${profile?.fullName || 'User'}`
+  return (
+    <ModalShell title={title} onClose={actions.closeBlockConfirmation} className="profile-block-confirmation">
+      <p>
+        {unblocking
+          ? 'Are you sure you want to unblock this account? They may be able to find your profile, view your content, and interact with you again.'
+          : 'Are you sure you want to block this user? They won’t be able to message you, find your profile or see your posts on KNKT.'}
+      </p>
+      {actions.blockError && <p role="alert">{actions.blockError}</p>}
+      <div className="profile-block-confirmation-actions">
+        {unblocking && (
+          <button type="button" disabled={actions.isBlocking} onClick={actions.closeBlockConfirmation}>Cancel</button>
+        )}
+        <button type="button" className="profile-block-confirm" disabled={actions.isBlocking} onClick={actions.handleBlockUser}>
+          {actions.isBlocking ? `${action}ing...` : action}
+        </button>
+      </div>
+    </ModalShell>
   )
 }
 

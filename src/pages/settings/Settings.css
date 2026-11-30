@@ -469,3 +469,52 @@
 @media (max-width: 700px) {
   .profile-connection-menu { right: auto; left: 0; }
 }
+
+.profile-block-confirmation {
+  position: relative;
+  width: min(540px, calc(100% - 32px));
+  padding: 56px 46px;
+  text-align: center;
+}
+.profile-block-confirmation .community-modal-heading {
+  justify-content: center;
+  margin-bottom: 18px;
+}
+.profile-block-confirmation .community-modal-heading h2 {
+  font-size: 32px;
+  overflow-wrap: anywhere;
+}
+.profile-block-confirmation .community-modal-heading button {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+}
+.profile-block-confirmation p {
+  color: #aaa;
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 0;
+}
+.profile-block-confirmation p[role='alert'] { color: #ffaaaa; margin-top: 16px; }
+.profile-block-confirmation-actions { display: flex; gap: 12px; margin-top: 32px; }
+.profile-block-confirmation-actions button {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  border: 1px solid #aaa;
+  border-radius: 32px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.profile-block-confirmation-actions .profile-block-confirm {
+  border-color: #ff6544;
+  background: #ff6544;
+}
+.profile-block-confirmation-actions button:disabled { opacity: .6; cursor: default; }
+@media (max-width: 600px) {
+  .profile-block-confirmation { padding: 56px 24px 32px; }
+  .profile-block-confirmation .community-modal-heading h2 { font-size: 26px; }
+}
