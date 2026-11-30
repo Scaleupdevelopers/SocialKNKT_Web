@@ -145,3 +145,21 @@ it('allows unchanged incomplete locations but validates newly added locations', 
   expect(validateDraft('location', [legacy, { ...added, stateId: '' }], source)).toContain('Choose country')
   expect(validateDraft('location', [], source)).toBe('')
 })
+
+
+describe.each([
+  ['work', 'startDate', 'endDate', 'currentlyWorking', { jobTitle: 'Engineer', companyName: 'Example' }, '2020-01-01', '2022-01-01'],
+  ['education', 'startYear', 'endYear', 'currentlyStudying', { school: 'College', degree: 'BA' }, '2020', '2022'],
+  ['location', 'startYear', 'endYear', 'currentlyLiving', { countryId: 'c', stateId: 's', cityId: 't' }, '2020', '2022'],
+])('%s date pairing', (section, startKey, endKey, currentKey, fields, start, end) => {
+  it('requires the missing date and accepts a completed pair', () => {
+    expect(validateDraft(section, [{ ...fields, [startKey]: start }], {})).toContain('Select an end')
+    expect(validateDraft(section, [{ ...fields, [endKey]: end }], {})).toContain('Select a start')
+    expect(validateDraft(section, [{ ...fields, [startKey]: start, [endKey]: end }], {})).toBe('')
+    expect(validateDraft(section, [fields], {})).toBe('')
+  })
+  it('does not require an end for a current entry or validate a stale hidden end', () => {
+    expect(validateDraft(section, [{ ...fields, [startKey]: end, [endKey]: start, [currentKey]: true }], {})).toBe('')
+    expect(validateDraft(section, [{ ...fields, [startKey]: start, [currentKey]: true }], {})).toBe('')
+  })
+})

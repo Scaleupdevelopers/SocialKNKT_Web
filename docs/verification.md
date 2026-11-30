@@ -361,3 +361,10 @@ Final verification: all four desktop/mobile layout and control cases passed. Ind
 Removed extra section introductions and save reminders from Work Experience, Education, Location, Pronunciation and Media. Kept field labels, empty states and validation. Figma MCP hit its seat limit; the Final UI page was inspected in Chrome at 50% zoom. Its Work Experience selection uses gradient text and a chevron without a pill border/fill. Sidebar follows that presentation. Add-entry buttons retain gradient outlined idle styling and now fill with gradient/white text on desktop hover or keyboard focus. Form/API behavior unchanged.
 
 21 editor unit tests passed; final six desktop/mobile collection browser cases passed, including selected-tab styling and desktop hover assertions. Build passed with existing bundle warning. Independent source review found no blockers. Synthetic evidence: private task workspace `profile-edit-highlights`; previous form evidence remains in `outputs/profile-dynamic-forms`.
+
+
+## Edit Profile date pairing (2026-11-30)
+
+Signup references: onboarding WorkExperience requires title/company; Education requires school/degree; Location requires country/state/city. Signup currently allows dates to be omitted. Edit Profile retains these required fields and optional both-empty dates, and adds the requested paired-date rule: start requires end for non-current entries; end requires start. Current work/study/location entries do not require or validate their hidden end. Existing reverse-range check remains, with work ISO dates compared at day precision. Validation applies to newly added/edited entries so untouched legacy data does not block unrelated collection edits. Signup/backend/mobile are unchanged.
+
+46 editor/draft tests and six desktop/mobile browser validation cases pass. Browser tests verify no PUT for an incomplete pair, hiding end after selecting current, and successful save. Build passes with existing chunk-size warning; independent review found no blockers. Evidence: private task workspace `profile-date-validation`.

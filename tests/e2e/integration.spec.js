@@ -1096,3 +1096,26 @@ test('profile education summary shows current status and completed years', async
   await expect(summary.getByText('No education to show')).toHaveCount(0)
   await summary.screenshot({ path: info.outputPath('education-periods.png') })
 })
+
+for (const [section, source, currentLabel, entry] of [
+  ['Work Experience', 'workExperiences', 'I currently work here', { jobTitle: 'Engineer', companyName: 'Example' }],
+  ['Education', 'educations', 'I currently study here', { school: 'College', degree: 'BA' }],
+  ['Location', 'places', 'I currently live here', { countryId: 'c', stateId: 's', cityId: 't', countryName: 'India', stateName: 'State', cityName: 'City' }],
+]) {
+  test(`profile ${section} requires end unless current`, async ({ page }, info) => {
+    const { calls } = await mockApi(page, { [source]: [entry] })
+    await page.goto('/edit-profile')
+    await page.getByRole('button', { name: section, exact: true }).click()
+    await page.getByRole('button', { name: 'Edit entry 1' }).click()
+    if (section === 'Work Experience') await page.getByLabel('Start Date', { exact: true }).fill('2020-01-01')
+    else await selectProfileDropdown(page, 'Start Year', '2020')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByRole('alert').filter({ hasText: 'Select an end' })).toBeVisible()
+    expect(calls.filter(call => call.path === 'user/profile' && call.method === 'PUT')).toHaveLength(0)
+    await page.screenshot({ path: info.outputPath('date-required.png'), fullPage: true })
+    await page.getByLabel(currentLabel, { exact: true }).check()
+    await expect(page.getByLabel(section === 'Work Experience' ? 'End Date' : 'End Year', { exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Profile saved.', { exact: true })).toBeVisible()
+  })
+}

@@ -129,15 +129,24 @@ export function validateDraft(section, draft, profile) {
     editedEntries.some((item) => !item.countryId || !item.stateId || !item.cityId)
   )
     return 'Choose country, state and city for each location.'
-  const invalidDates = editedEntries.some((item) => hasReversedDates(section, config, item))
-  return invalidDates ? 'End date must be on or after start date.' : ''
+  return editedEntries.map((item) => validateEntryDates(section, config, item)).find(Boolean) || ''
+}
+
+function validateEntryDates(section, config, item) {
+  const start = item[config.start]
+  const end = item[config.end]
+  const unit = section === 'work' ? 'date' : 'year'
+  if (item[config.current]) return ''
+  if (start && !end) return `Select an end ${unit} or mark the entry as current.`
+  if (end && !start) return `Select a start ${unit}.`
+  return hasReversedDates(section, config, item) ? 'End date must be on or after start date.' : ''
 }
 
 function hasReversedDates(section, config, item) {
   const start = item[config.start]
   const end = item[config.end]
   if (!start || !end) return false
-  if (section === 'work') return end < start
+  if (section === 'work') return String(end).slice(0, 10) < String(start).slice(0, 10)
   return String(end).slice(0, 4) < String(start).slice(0, 4)
 }
 
