@@ -280,7 +280,7 @@ export function ConnectionDropdown({ profile, userId, onClose, onChanged, onPend
     <div className="connection-dropdown">
       <div
         ref={menu}
-        className="profile-connection-menu"
+        className="connection-type-menu profile-connection-menu"
         role="menu"
         aria-label="Manage Connection"
         onKeyDown={moveConnectionFocus}
