@@ -136,9 +136,8 @@
   gap: 12px;
   margin-bottom: 20px;
 }
-.profile-editor .profile-summary-heading h4 { margin: 0; font-size: 16px; }
-.profile-editor .profile-summary-heading h4 span { color: #aaa; margin-left: 6px; }
-.profile-editor .profile-summary-actions { display: flex; gap: 8px; }
+.profile-editor .profile-summary-heading h4 { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 16px; }
+.profile-editor .profile-summary-actions { display: flex; flex-shrink: 0; gap: 8px; }
 .profile-editor .profile-summary-actions button {
   display: grid;
   place-items: center;

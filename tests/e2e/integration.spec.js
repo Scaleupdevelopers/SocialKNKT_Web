@@ -1204,3 +1204,19 @@ test('settings icon stays in place when opening edit profile', async ({ page }, 
   expect(Math.abs(after.y - before.y)).toBeLessThan(1)
   await page.screenshot({ path: info.outputPath('profile-actions-after.png') })
 })
+
+
+test('profile entry titles wrap without covering edit controls', async ({ page }, info) => {
+  const title = 'SoftwareEngineer'.repeat(12)
+  await mockApi(page, { workExperiences: [{ jobTitle: title, companyName: 'Example' }] })
+  await page.goto('/edit-profile')
+  await page.getByRole('button', { name: 'Work Experience', exact: true }).click()
+  const heading = page.getByRole('heading', { name: title, level: 4 })
+  await expect(heading).toBeVisible()
+  const text = await heading.boundingBox()
+  const actions = await page.locator('.profile-summary-actions').boundingBox()
+  expect(text.x + text.width).toBeLessThanOrEqual(actions.x)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await heading.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('profile-detail-heading.png') })
+})

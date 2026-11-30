@@ -114,6 +114,15 @@ const collectionCopy = {
   location: { title: 'Location', add: 'Add location', current: 'I currently live here' },
 }
 
+function collectionTitle(section, item) {
+  const values = {
+    work: [item.jobTitle, item.companyName],
+    education: [item.school, item.degree],
+    location: [[item.cityName, item.stateName, item.countryName].filter(Boolean).join(', ')],
+  }
+  return values[section].find((value) => value?.trim())?.trim() || collectionCopy[section].title
+}
+
 function CollectionFields({ section, draft, onChange, errors }) {
   const [editing, setEditing] = useState(null)
   const config = collections[section]
@@ -156,10 +165,10 @@ function CollectionFields({ section, draft, onChange, errors }) {
         <strong>No {copy.title.toLowerCase()} added yet</strong>
         <p>Select “{copy.add}” to add your details.</p>
       </div>}
-      {entries.map(({ item, index }, position) => (
+      {entries.map(({ item, index }) => (
         <div className={`profile-collection-item${Object.keys(errors[index] || {}).length ? ' has-error' : ''}`} key={index}>
           <div className="profile-summary-heading">
-            <h4>{copy.title} <span>{position + 1}</span></h4>
+            <h4>{collectionTitle(section, item)}</h4>
             <div className="profile-summary-actions">
               <button
                 type="button"
@@ -261,7 +270,7 @@ function CollectionSummary({ section, item }) {
   return (
     <div className={`profile-summary-card profile-summary-${section}`}>
       {!lines.some(Boolean) && <p>New entry — add your details.</p>}
-      {lines.filter(Boolean).map((line, index) => (
+      {lines.filter((line) => line && line.trim() !== collectionTitle(section, item)).map((line, index) => (
         <p key={index}>{line}</p>
       ))}
     </div>

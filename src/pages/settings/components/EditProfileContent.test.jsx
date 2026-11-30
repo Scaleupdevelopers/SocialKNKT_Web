@@ -518,3 +518,20 @@ it.each([
   expect(screen.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
   expect(updateProfile).not.toHaveBeenCalled()
 })
+
+
+it.each([
+  ['Work Experience', 'workExperiences', { jobTitle: 'Software Engineer', companyName: 'Example' }, 'Software Engineer', 'Example'],
+  ['Education', 'educations', { school: 'Example University', degree: 'Bachelor of Science' }, 'Example University', 'Bachelor of Science'],
+  ['Location', 'places', { cityName: 'Bhopal', stateName: 'Madhya Pradesh', countryName: 'India' }, 'Bhopal, Madhya Pradesh, India', null],
+])('uses actual details instead of numbered %s headings', (section, source, item, title, detail) => {
+  useProfile.mockReturnValue({ profile: { ...profile, [source]: [item] }, setProfile })
+  render(<EditProfileContent />)
+  fireEvent.click(screen.getByRole('button', { name: section, exact: true }))
+  expect(screen.getByRole('heading', { name: title, level: 4 })).toBeVisible()
+  expect(screen.getAllByText(title)).toHaveLength(1)
+  expect(screen.queryByRole('heading', { name: `${section} 1` })).not.toBeInTheDocument()
+  if (detail) expect(screen.getByText(detail)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit entry 1' }))
+  expect(screen.getByRole('heading', { name: title, level: 4 })).toBeVisible()
+})
