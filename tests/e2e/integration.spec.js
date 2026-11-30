@@ -1521,3 +1521,30 @@ test('profile block actions require confirmation and can be cancelled', async ({
   await expect(dialog).toHaveCount(0)
   expect(calls.filter(call => call.path === 'user/block')).toHaveLength(1)
 })
+
+test('block list matches the searchable responsive settings layout', async ({ page }, info) => {
+  await mockApi(page)
+  await page.route('**/user/block', route => route.fulfill({ json: { data: [
+    { id: other, fname: 'Sample', lname: 'Member', username: 'sample' },
+    { id: relationId, fname: 'Alex', lname: 'Smith', username: 'designer' },
+  ] } }))
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Block List', exact: true }).click()
+  await expect(page.locator('.blocked-user-row')).toHaveCount(2)
+  const search = page.getByRole('searchbox', { name: 'Search blocked users' })
+  await search.fill('designer')
+  await expect(page.locator('.blocked-user-row')).toHaveCount(1)
+  await expect(page.getByText('Alex Smith', { exact: true })).toBeVisible()
+  await search.fill('missing')
+  await expect(page.getByText('No blocked users match your search.')).toBeVisible()
+  await search.fill('')
+  const row = page.locator('.blocked-user-row').first()
+  await row.scrollIntoViewIfNeeded()
+  const button = row.getByRole('button', { name: 'Unblock' })
+  await expect(button).toHaveCSS('color', 'rgb(255, 255, 255)')
+  expect(await button.evaluate(el => getComputedStyle(el).backgroundImage)).toContain('linear-gradient')
+  const bounds = await row.boundingBox()
+  expect(bounds.x).toBeGreaterThanOrEqual(0)
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize().width)
+  await page.screenshot({ path: info.outputPath('block-list.png') })
+})

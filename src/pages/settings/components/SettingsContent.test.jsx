@@ -85,3 +85,24 @@ it('shows a row shimmer while reading the block list and keeps write feedback in
   fireEvent.click(screen.getByRole('button', { name: 'Unblock' }))
   expect(screen.getByRole('button', { name: 'Unblocking...' })).toBeDisabled()
 })
+
+it('filters blocked users by name or username without additional API calls', async () => {
+  getBlockedUsers.mockResolvedValue({ data: [
+    { id: 'one', fname: 'Alex', lname: 'Smith', username: 'designer' },
+    { id: 'two', fname: 'Morgan', username: 'engineer' },
+  ] })
+  renderSettings()
+  fireEvent.click(screen.getByRole('button', { name: 'Block List', exact: true }))
+  await screen.findByText('Alex Smith')
+  const search = screen.getByRole('searchbox', { name: 'Search blocked users' })
+  fireEvent.change(search, { target: { value: ' DESIGNER ' } })
+  expect(screen.getByText('Alex Smith')).toBeVisible()
+  expect(screen.queryByText('Morgan')).toBeNull()
+  fireEvent.change(search, { target: { value: 'morgan' } })
+  expect(screen.getByText('Morgan')).toBeVisible()
+  fireEvent.change(search, { target: { value: 'missing' } })
+  expect(screen.getByRole('status')).toHaveTextContent('No blocked users match your search.')
+  fireEvent.change(search, { target: { value: '' } })
+  expect(screen.getAllByRole('button', { name: 'Unblock' })).toHaveLength(2)
+  expect(getBlockedUsers).toHaveBeenCalledOnce()
+})

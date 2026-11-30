@@ -129,6 +129,7 @@ function SettingsMenuSections({ activeSection, onSelect }) {
 
 function BlockList() {
   const [blockedUsers, setBlockedUsers] = useState([])
+  const [search, setSearch] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [unblockingId, setUnblockingId] = useState(null)
   const [loadError, setLoadError] = useState(false)
@@ -168,9 +169,21 @@ function BlockList() {
     }
   }
 
+  const query = search.trim().toLowerCase()
+  const visibleUsers = blockedUsers.filter((user) =>
+    `${user.fname || ''} ${user.lname || ''} ${user.username || ''}`.toLowerCase().includes(query),
+  )
+
   return (
     <section className="privacy-settings block-list-section">
       <h3>Block List</h3>
+      <p className="block-list-description">
+        Manage the people you’ve blocked. They won’t be able to view your profile or interact with you.
+      </p>
+      <label className="block-list-search">
+        <img src="/assets/logo_icons/search.svg" alt="" />
+        <input type="search" aria-label="Search blocked users" placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} />
+      </label>
       {isLoading ? (
         <LoadingSkeleton label="Loading blocked users…" variant="rows" count={3} />
       ) : loadError ? (
@@ -190,9 +203,11 @@ function BlockList() {
         </div>
       ) : blockedUsers.length === 0 ? (
         <p className="block-list-status">No blocked users.</p>
+      ) : visibleUsers.length === 0 ? (
+        <p className="block-list-status" role="status">No blocked users match your search.</p>
       ) : (
         <div className="blocked-users-list">
-          {blockedUsers.map((user) => {
+          {visibleUsers.map((user) => {
             const userId = user.id || user._id
             const name =
               `${user.fname || ''} ${user.lname || ''}`.trim() ||
@@ -203,7 +218,7 @@ function BlockList() {
                 <img src={user.image || '/assets/logo_icons/profile_alt.avif'} alt="" />
                 <div className="blocked-user-details">
                   <strong>{name}</strong>
-                  <span>@{user.username || 'user'}</span>
+                  {user.username && <span>@{user.username}</span>}
                 </div>
                 <button
                   type="button"
