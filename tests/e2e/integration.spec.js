@@ -1458,6 +1458,17 @@ test('topics See All loads the full catalog instead of the popular eight', async
   })
   await page.goto('/knkt')
   await expect(page.locator('button.knkt-topic')).toHaveCount(8)
+  const topicRow = page.locator('.knkt-topic-list')
+  const rowBounds = await topicRow.boundingBox()
+  const firstBounds = await page.locator('button.knkt-topic').first().boundingBox()
+  const lastBounds = await page.locator('button.knkt-topic').last().boundingBox()
+  if (rowBounds.width > 1000) {
+    expect(Math.abs(firstBounds.x - rowBounds.x - 6)).toBeLessThan(1)
+    expect(Math.abs(lastBounds.x + lastBounds.width - rowBounds.x - rowBounds.width + 6)).toBeLessThan(1)
+  } else {
+    await page.locator('button.knkt-topic').last().scrollIntoViewIfNeeded()
+    await expect(page.locator('button.knkt-topic').last()).toBeInViewport()
+  }
   await page.getByRole('button', { name: 'See All', exact: true }).click()
   await expect(page.locator('button.popular-topic')).toHaveCount(74)
   expect(catalogRequests).toBe(4) // Development StrictMode runs each page effect twice.
