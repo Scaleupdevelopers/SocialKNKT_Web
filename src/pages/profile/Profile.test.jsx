@@ -487,3 +487,31 @@ it('keeps combined private audiences chronological across pages', async () => {
   await screen.findByText('Middle')
   expect(screen.getAllByRole('article').map(article => article.firstChild.textContent)).toEqual(['Newest', 'Middle', 'Oldest'])
 })
+
+
+it('omits blank summary records when valid work education and places exist', async () => {
+  useProfile.mockReturnValue({ profile: { ...own,
+    workExperiences: [null, {}, { jobTitle: '  ' }, { jobTitle: 'Software Engineer' }],
+    educations: [{}, { school: ' ', degree: 'Computer Science' }],
+    places: [{ currentlyLiving: true }, { cityName: ' ', city: 'Bhopal', countryName: 'India' }],
+  }, isLoading: false })
+  mount()
+  expect(screen.getByText('Software Engineer')).toBeVisible()
+  expect(screen.getByText('Computer Science')).toBeVisible()
+  expect(screen.getByText('Bhopal, India')).toBeVisible()
+  expect(screen.queryByText(/No work|No education|No locations/)).not.toBeInTheDocument()
+  expect(document.querySelectorAll('.profile-summary-item')).toHaveLength(5)
+  await screen.findByText('No posts yet')
+})
+
+it('shows one empty message per summary section for blank-only records', async () => {
+  useProfile.mockReturnValue({ profile: { ...own,
+    workExperiences: [{}, { jobTitle: ' ' }], educations: [null, {}], places: [{}, { cityName: ' ' }],
+  }, isLoading: false })
+  mount()
+  expect(screen.getAllByText('No work experience to show')).toHaveLength(1)
+  expect(screen.getAllByText('No education to show')).toHaveLength(1)
+  expect(screen.getAllByText('No locations to show')).toHaveLength(1)
+  expect(document.querySelectorAll('.profile-summary-item')).toHaveLength(5)
+  await screen.findByText('No posts yet')
+})

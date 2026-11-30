@@ -778,8 +778,14 @@ function FlickMediaSection({ flicks, onPreview }) {
   )
 }
 
+function summaryText(...values) {
+  return values.find((value) => typeof value === 'string' && value.trim())?.trim() || ''
+}
+
 function WorkSummary({ profile }) {
-  const work = profile?.workExperiences || []
+  const work = (profile?.workExperiences || [])
+    .map((item) => summaryText(item?.jobTitle, item?.companyName))
+    .filter(Boolean)
   return (
     <>
       {' '}
@@ -792,7 +798,7 @@ function WorkSummary({ profile }) {
               src="/assets/logo_icons/bag_exp.svg"
               alt=""
             />{' '}
-            <span>{item.jobTitle || item.companyName || 'No workplace to show'}</span>
+            <span>{item}</span>
           </p>
         ))
       ) : (
@@ -802,7 +808,7 @@ function WorkSummary({ profile }) {
             src="/assets/logo_icons/bag_exp.svg"
             alt=""
           />{' '}
-          <span>No workplaces to show</span>
+          <span>No work experience to show</span>
         </p>
       )}
     </>
@@ -810,7 +816,9 @@ function WorkSummary({ profile }) {
 }
 
 function EducationSummary({ profile }) {
-  const education = profile?.educations || []
+  const education = (profile?.educations || [])
+    .map((item) => summaryText(item?.school, item?.degree))
+    .filter(Boolean)
   return (
     <>
       {' '}
@@ -819,7 +827,7 @@ function EducationSummary({ profile }) {
         education.map((item, index) => (
           <p className="profile-summary-item" key={`education-${index}`}>
             <img src="/assets/logo_icons/education.svg" alt="" />{' '}
-            <span>{item.school || item.degree || 'Education'}</span>
+            <span>{item}</span>
           </p>
         ))
       ) : (
@@ -833,7 +841,16 @@ function EducationSummary({ profile }) {
 }
 
 function LocationSummary({ profile }) {
-  const locations = profile?.places || []
+  const locations = (profile?.places || [])
+    .map((item) => ({
+      ...item,
+      label: [
+        summaryText(item?.cityName, item?.city),
+        summaryText(item?.stateName, item?.state),
+        summaryText(item?.countryName, item?.country),
+      ].filter(Boolean).join(', '),
+    }))
+    .filter((item) => item.label)
   return (
     <>
       {' '}
@@ -847,13 +864,7 @@ function LocationSummary({ profile }) {
               alt=""
             />{' '}
             <span>
-              {[
-                item.cityName || item.city,
-                item.stateName || item.state,
-                item.countryName || item.country,
-              ]
-                .filter(Boolean)
-                .join(', ')}
+              {item.label}
               <small>{item.currentlyLiving ? 'Current City' : ''}</small>
             </span>
           </p>

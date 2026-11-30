@@ -1048,3 +1048,22 @@ test('profile pronunciation native audio controls play pause seek and change vol
   await cdp.detach()
   await audio.screenshot({ path: info.outputPath('audio-controls.png') })
 })
+
+for (const populated of [true, false]) {
+  test(`profile summary filters blank records with populated=${populated}`, async ({ page }, info) => {
+    await mockApi(page, {
+      workExperiences: [{}, { jobTitle: ' ' }, ...(populated ? [{ jobTitle: 'Software Engineer' }] : [])],
+      educations: [{}, ...(populated ? [{ school: 'Example University' }] : [])],
+      places: [{}, ...(populated ? [{ cityName: 'Bhopal', stateName: 'Madhya Pradesh', countryName: 'India', currentlyLiving: true }] : [])],
+    })
+    await page.goto('/profile')
+    const summary = page.locator('.profile-summary')
+    await summary.scrollIntoViewIfNeeded()
+    await expect(summary.locator('.profile-summary-item')).toHaveCount(5)
+    for (const text of populated ? ['Software Engineer', 'Example University', 'Bhopal, Madhya Pradesh, India'] : ['No work experience to show', 'No education to show', 'No locations to show']) {
+      await expect(summary.getByText(text, { exact: false })).toBeVisible()
+    }
+    if (populated) await expect(summary.getByText(/No work|No education|No locations/)).toHaveCount(0)
+    await summary.screenshot({ path: info.outputPath('profile-summary.png') })
+  })
+}
