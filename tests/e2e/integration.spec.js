@@ -1220,3 +1220,91 @@ test('profile entry titles wrap without covering edit controls', async ({ page }
   await heading.scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('profile-detail-heading.png') })
 })
+
+function profilePreviewPdf() {
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R 5 0 R 7 0 R] /Count 3 >>',
+  ]
+  for (let page = 0; page < 3; page++) {
+    const content = `${0.2 + page * 0.2} 0.2 0.4 rg 30 30 240 340 re f\n`
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents ${4 + page * 2} 0 R >>`)
+    objects.push(`<< /Length ${content.length} >>\nstream\n${content}endstream`)
+  }
+  let pdf = '%PDF-1.4\n'
+  const offsets = [0]
+  objects.forEach((object, index) => {
+    offsets.push(Buffer.byteLength(pdf))
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`
+  })
+  const xref = Buffer.byteLength(pdf)
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
+  pdf += offsets.slice(1).map(offset => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')
+  return Buffer.from(`${pdf}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`)
+}
+
+test('profile media viewer browses all images and scrolls multipage documents', async ({ page }, info) => {
+  const headshots = Array.from({ length: 24 }, (_, index) => `https://media.example.test/headshot-${index}.png`)
+  const { calls } = await mockApi(page, {
+    headshot: headshots,
+    certificates_or_licences: [headshots[0], 'https://media.example.test/certificate.pdf'],
+    resume: 'https://media.example.test/resume.pdf',
+  })
+  await page.route('https://media.example.test/**', route => {
+    const pdf = route.request().url().endsWith('.pdf')
+    return route.fulfill({ status: 200, contentType: pdf ? 'application/pdf' : 'image/svg+xml',
+      headers: { 'access-control-allow-origin': '*' },
+      body: pdf ? profilePreviewPdf() : '<svg xmlns="http://www.w3.org/2000/svg" width="571" height="468"><rect width="571" height="468" fill="#9652a5"/><circle cx="285" cy="200" r="100" fill="#eead82"/></svg>' })
+  })
+  await page.goto('/profile')
+  await page.getByRole('button', { name: 'Posts', exact: true }).click()
+  await page.getByRole('button', { name: 'Headshot', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Headshot', exact: true })
+  await expect(dialog.getByRole('img', { name: 'Headshot 1', exact: true })).toBeVisible()
+  await dialog.getByRole('region', { name: 'Headshot preview' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(dialog.getByRole('region', { name: 'Headshot preview' })).toBeFocused()
+  await expect(dialog.getByRole('img', { name: 'Headshot 2', exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'View Headshot 24', exact: true }).click()
+  await expect(dialog.getByRole('img', { name: 'Headshot 24', exact: true })).toBeVisible()
+  expect(await dialog.locator('.profile-viewer-pagination').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await page.screenshot({ path: info.outputPath('headshot-gallery.png') })
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Headshot', exact: true })).toBeFocused()
+  await page.getByRole('button', { name: 'View certificate 2', exact: true }).click()
+  const certificate = page.getByRole('dialog', { name: 'Certificates and licenses' })
+  await expect(certificate.getByRole('img', { name: 'Document page 1', exact: true })).toBeVisible()
+  await certificate.getByRole('img', { name: 'Document page 3', exact: true }).scrollIntoViewIfNeeded()
+  await expect.poll(() => certificate.getByRole('img', { name: 'Document page 3', exact: true }).evaluate(canvas => canvas.width)).toBe(1000)
+  await page.screenshot({ path: info.outputPath('certificate-document.png') })
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'View resume', exact: true }).click()
+  const resume = page.getByRole('dialog', { name: 'Resume', exact: true })
+  await resume.getByRole('img', { name: 'Document page 3', exact: true }).scrollIntoViewIfNeeded()
+  await expect.poll(() => resume.getByRole('img', { name: 'Document page 3', exact: true }).evaluate(canvas => canvas.width)).toBe(1000)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.screenshot({ path: info.outputPath('resume-document.png') })
+  await page.keyboard.press('Escape')
+  expect(calls.filter(call => call.path.endsWith('/user/profile') && call.method === 'PUT')).toHaveLength(0)
+})
+
+test('profile media preview failure offers recovery and restores page scrolling', async ({ page }) => {
+  await mockApi(page, { headshot: ['https://media.example.test/broken.jpg', 'https://media.example.test/broken-2.jpg'] })
+  await page.route('https://media.example.test/**', route => route.fulfill({ status: 404, body: '' }))
+  await page.goto('/profile')
+  await page.getByRole('button', { name: 'Posts', exact: true }).click()
+  await page.getByRole('button', { name: 'Headshot', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Headshot', exact: true })
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(dialog.getByRole('link', { name: 'Open original', exact: true })).toHaveAttribute('href', 'https://media.example.test/broken.jpg')
+  await dialog.getByRole('button', { name: 'Retry preview' }).click()
+  await expect(dialog.getByRole('region', { name: 'Headshot preview' })).toBeFocused()
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await dialog.getByRole('link', { name: 'Open original', exact: true }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(dialog.getByRole('region', { name: 'Headshot preview' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden')
+})

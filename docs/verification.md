@@ -401,3 +401,23 @@ Real microphone hardware and deployed upload persistence remain separate checks.
 After the fix, 14 targeted desktop/mobile browser checks for collection add/edit/remove,
 paired dates and red required-field feedback also passed. Independent review cleared
 the source fix and its regressions before feature-branch delivery.
+
+## Profile document viewers — 2026-11-30
+
+Profile > Posts opens Headshot, Certificates and licenses, and Resume in the existing
+modal shell. Multi-file arrays use arrows/dots; resume accepts the current single URL
+or an array. Images are contained without cropping; PDFs use the existing PDF.js worker
+and lazily render all pages in a scrollable region. Failure states offer retry and an
+original-file link. Unsupported Office formats use the original-file fallback.
+
+The signed-in Chrome Figma reference is Professional/Headshot, node `715:1120` inside
+Profile section `240:2156`: 667px width, 48px padding, 8px radius, #1C1C1C, centered title,
+image, side arrows and gradient active dot. MCP design context was rate-limited; browser
+Properties and screenshots supplied the reference. Added an accessible close control.
+
+Chrome desktop and emulated mobile coverage verifies 24 images, keyboard navigation,
+focus return, wrapped selectors, image errors/retry, and three-page certificate/resume
+PDFs. Live signed-in Chrome confirmed the last headshot and real certificate/resume PDFs;
+the live documents have one page, so multipage proof uses synthetic PDFs. The original
+profile data is unchanged by these viewers. Profile and modal unit checks: 49 passed.
+Browser checks: 4 passed. Production build passes with the existing large-bundle warning.

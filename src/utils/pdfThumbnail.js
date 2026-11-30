@@ -3,6 +3,10 @@ import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker
 
+export function loadPdfDocument(url) {
+  return pdfjsLib.getDocument({ url, isEvalSupported: false })
+}
+
 export async function createPdfThumbnail(file) {
   const bytes = await file.arrayBuffer()
   const pdf = await pdfjsLib.getDocument({ data: bytes }).promise

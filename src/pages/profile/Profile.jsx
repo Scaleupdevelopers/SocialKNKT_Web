@@ -21,6 +21,8 @@ import './Profile.css'
 import { usePagedList } from '../../utils/usePagedList'
 import { AutoLoadMore, LoadingSkeleton } from '../../components/common/RequestState'
 
+import { ProfileMediaModal } from './ProfileMediaModal'
+
 const PROFILE_PAGE_SIZE = 10
 
 function getResponseList(response) {
@@ -411,26 +413,33 @@ function ProfilePostsContent({ profile, isOwnProfile, viewedUserId }) {
   )
 }
 
+function profileMediaFiles(value) {
+  const values = Array.isArray(value) ? value : [value]
+  return values.filter((url) => {
+    if (typeof url !== 'string') return false
+    try { return ['http:', 'https:'].includes(new URL(url).protocol) }
+    catch { return false }
+  })
+}
+
 function ProfilePostsSidebar({ profile }) {
-  const headshots = Array.isArray(profile?.headshot) ? profile.headshot : []
-  const certificates = Array.isArray(profile?.certificates_or_licences)
-    ? profile.certificates_or_licences
-    : []
-  const resume = profile?.resume
+  const [viewer, setViewer] = useState(null)
+  const headshots = profileMediaFiles(profile?.headshot)
+  const certificates = profileMediaFiles(profile?.certificates_or_licences)
+  const resumes = profileMediaFiles(profile?.resume)
 
   return (
     <aside className="profile-posts-sidebar" aria-label="Profile documents">
       <section className="profile-sidebar-card">
-        <h2>Headshot</h2>
+        <h2>{headshots.length ? <button className="profile-media-heading" onClick={() => setViewer({ title: 'Headshot', files: headshots })}>Headshot</button> : 'Headshot'}</h2>
         {headshots.length ? (
           <div className="profile-sidebar-scroll" aria-label="Headshots">
             {headshots.map((headshot, index) => (
-              <img
-                className="profile-headshot-image"
-                src={headshot}
-                alt={`Headshot ${index + 1}`}
-                key={`${headshot}-${index}`}
-              />
+              <button className="profile-headshot-button" key={`${headshot}-${index}`}
+                aria-label={`View headshot ${index + 1}`}
+                onClick={() => setViewer({ title: 'Headshot', files: headshots, initialIndex: index })}>
+                <img className="profile-headshot-image" src={headshot} alt={`Headshot ${index + 1}`} />
+              </button>
             ))}
           </div>
         ) : (
@@ -440,25 +449,21 @@ function ProfilePostsSidebar({ profile }) {
 
       <section className="profile-sidebar-card">
         <h2>
-          Certificates And/Or
-          <br />
-          Licenses
+          {certificates.length ? <button className="profile-media-heading"
+            onClick={() => setViewer({ title: 'Certificates and licenses', files: certificates })}>
+            Certificates And/Or<br />Licenses
+          </button> : <>Certificates And/Or<br />Licenses</>}
         </h2>
         {certificates.length ? (
           <div className="profile-sidebar-scroll" aria-label="Certificates and licenses">
             {certificates.map((certificate, index) => (
-              <a
-                className="profile-document-link"
-                href={certificate}
-                target="_blank"
-                rel="noreferrer"
-                key={`${certificate}-${index}`}
-              >
+              <button className="profile-document-link" key={`${certificate}-${index}`}
+                onClick={() => setViewer({ title: 'Certificates and licenses', files: certificates, initialIndex: index })}>
                 <span className="profile-document-icon">
                   <img src="/assets/logo_icons/post_card_doc.svg" alt="" />
                 </span>
                 <span>View certificate {index + 1}</span>
-              </a>
+              </button>
             ))}
           </div>
         ) : (
@@ -467,18 +472,20 @@ function ProfilePostsSidebar({ profile }) {
       </section>
 
       <section className="profile-sidebar-card">
-        <h2>Resume</h2>
-        {resume ? (
-          <a className="profile-document-link" href={resume} target="_blank" rel="noreferrer">
+        <h2>{resumes.length ? <button className="profile-media-heading"
+          onClick={() => setViewer({ title: 'Resume', files: resumes })}>Resume</button> : 'Resume'}</h2>
+        {resumes.length ? (
+          <button className="profile-document-link" onClick={() => setViewer({ title: 'Resume', files: resumes })}>
             <span className="profile-document-icon">
               <img src="/assets/logo_icons/post_card_doc.svg" alt="" />
             </span>
             <span>View resume</span>
-          </a>
+          </button>
         ) : (
           <ProfileSidebarEmpty label="No resume available" />
         )}
       </section>
+      {viewer && <ProfileMediaModal {...viewer} onClose={() => setViewer(null)} />}
     </aside>
   )
 }

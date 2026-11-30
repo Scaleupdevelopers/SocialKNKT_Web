@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState } from 'react'
+import { loadPdfDocument } from '../../utils/pdfThumbnail'
+import { ModalShell } from '../../components/modals/ModalShell'
+import { LoadingSkeleton } from '../../components/common/RequestState'
+
+
+function fileType(url) {
+  const path = new URL(url).pathname.toLowerCase()
+  if (path.endsWith('.pdf')) return 'pdf'
+  if (/\.(docx?|pptx?|xlsx?)$/.test(path)) return 'unsupported'
+  return 'image'
+}
+
+export function ProfileMediaModal({ title, files, initialIndex = 0, onClose }) {
+  const [index, setIndex] = useState(Math.min(initialIndex, files.length - 1))
+  const [attempt, setAttempt] = useState(0)
+  const preview = useRef(null)
+  useEffect(() => { if (preview.current) preview.current.scrollTop = 0 }, [index, attempt])
+  const selected = files[index]
+  const move = (offset) => setIndex((current) => (current + offset + files.length) % files.length)
+  useEffect(() => {
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = overflow }
+  }, [])
+  if (!selected) return null
+  return (
+    <ModalShell title={title} onClose={onClose} className="profile-media-modal">
+      <div className="profile-media-stage" onKeyDown={(event) => {
+        if (event.key === 'ArrowLeft') { event.preventDefault(); preview.current?.focus(); move(-1) }
+        if (event.key === 'ArrowRight') { event.preventDefault(); preview.current?.focus(); move(1) }
+      }}>
+        <div className="profile-preview-scroll" ref={preview} tabIndex={0}
+          role="region" aria-label={`${title} preview`}>
+          <MediaPreview key={`${index}-${attempt}`} url={selected} label={`${title} ${index + 1}`} onRetry={() => {
+            preview.current?.focus()
+            setAttempt((value) => value + 1)
+          }} />
+        </div>
+        {files.length > 1 && <>
+          <button className="profile-viewer-arrow previous" aria-label="Previous file" onClick={() => move(-1)}>‹</button>
+          <button className="profile-viewer-arrow next" aria-label="Next file" onClick={() => move(1)}>›</button>
+        </>}
+      </div>
+      {files.length > 1 && <div className="profile-viewer-pagination" aria-label="Choose file">
+        {files.map((url, position) => <button key={`${url}-${position}`}
+          aria-label={`View ${title} ${position + 1}`} aria-current={position === index ? 'true' : undefined}
+          onClick={() => setIndex(position)}><span /></button>)}
+      </div>}
+      <span className="profile-viewer-count" aria-live="polite">{index + 1} / {files.length}</span>
+    </ModalShell>
+  )
+}
+
+function PreviewFailure({ url, onRetry }) {
+  return <div className="profile-preview-failure" role="alert">
+    <p>Preview unavailable. You can open the original file.</p>
+    {onRetry && <button type="button" onClick={onRetry}>Retry preview</button>}
+    <a href={url} target="_blank" rel="noreferrer">Open original</a>
+  </div>
+}
+
+function MediaPreview({ url, label, onRetry }) {
+  const [state, setState] = useState('loading')
+  const type = fileType(url)
+  if (type === 'pdf') return <PdfPreview url={url} onRetry={onRetry} />
+  if (type === 'unsupported' || state === 'error') return <PreviewFailure url={url} onRetry={onRetry} />
+  return <>
+    {state === 'loading' && <LoadingSkeleton label="Loading image" variant="card" count={1} />}
+    <img className="profile-viewer-image" src={url} alt={label} hidden={state === 'loading'}
+      onLoad={() => setState('ready')} onError={() => setState('error')} />
+  </>
+}
+
+function PdfPreview({ url, onRetry }) {
+  const [pdf, setPdf] = useState(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let active = true
+    const task = loadPdfDocument(url)
+    task.promise.then((document) => { if (active) setPdf(document) })
+      .catch(() => { if (active) setFailed(true) })
+    return () => { active = false; task?.destroy() }
+  }, [url])
+  if (failed) return <PreviewFailure url={url} onRetry={onRetry} />
+  if (!pdf) return <LoadingSkeleton label="Loading document" variant="card" count={1} />
+  return <div className="profile-pdf-pages">
+    {Array.from({ length: pdf.numPages }, (_, index) => <PdfPage key={index} pdf={pdf} number={index + 1} />)}
+    <a href={url} target="_blank" rel="noreferrer">Open original document</a>
+  </div>
+}
+
+function PdfPage({ pdf, number }) {
+  const holder = useRef(null)
+  const canvas = useRef(null)
+  const [visible, setVisible] = useState(false)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setVisible(true); observer.disconnect() }
+    }, { rootMargin: '300px' })
+    observer.observe(holder.current)
+    return () => observer.disconnect()
+  }, [])
+  useEffect(() => {
+    if (!visible) return
+    let active = true
+    let render
+    pdf.getPage(number).then((page) => {
+      if (!active) return
+      const viewport = page.getViewport({ scale: 1000 / page.getViewport({ scale: 1 }).width })
+      canvas.current.width = viewport.width
+      canvas.current.height = viewport.height
+      render = page.render({ canvasContext: canvas.current.getContext('2d'), viewport })
+      return render.promise
+    }).catch(() => { if (active) setFailed(true) })
+    return () => { active = false; render?.cancel() }
+  }, [pdf, number, visible])
+  return <div ref={holder} className="profile-pdf-page">
+    {failed ? <p role="alert">Unable to display page {number}. Open the original document below.</p>
+      : <canvas ref={canvas} role="img" aria-label={`Document page ${number}`} />}
+    <span>Page {number} of {pdf.numPages}</span>
+  </div>
+}

@@ -20,7 +20,7 @@ export function ModalShell({ title, onClose, className = '', children }) {
       if (event.key !== 'Tab') return
       const controls = [
         ...dialog.querySelectorAll(
-          'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]',
+          'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
         ),
       ]
       const first = controls[0],
