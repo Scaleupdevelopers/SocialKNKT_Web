@@ -1348,3 +1348,74 @@ test('profile gallery keeps its size and previous image during slow switches', a
   await expect(dialog.getByRole('img', { name: 'Headshot 1', exact: true })).toBeVisible()
   expect(await dialog.boundingBox()).toEqual(before)
 })
+
+for (const scenario of [
+  { name: 'public', profileType: 1, allowed: true },
+  { name: 'private unconnected', profileType: 2, allowed: false },
+  { name: 'private pending', profileType: 2, connectionStatus: 0, connectionId: relationId, allowed: false },
+  { name: 'private personal connection', profileType: 2, personalConnection: relationId, allowed: true },
+  { name: 'private professional connection', profileType: 2, professionalConnection: relationId, allowed: true },
+  { name: 'private blocked connection', profileType: 2, personalConnection: relationId, isUserBlocked: true, allowed: false },
+]) {
+  test(`other profile documents respect ${scenario.name} visibility`, async ({ page }) => {
+    await mockApi(page)
+    let remoteProfile = {
+      id: other, fname: 'Other', lname: 'Member', username: 'other_member',
+      headshot: ['https://media.example.test/other-headshot.svg'],
+      certificates_or_licences: ['https://media.example.test/other-certificate.pdf'],
+      resume: 'https://media.example.test/other-resume.pdf',
+      ...scenario,
+    }
+    const mediaRequests = []
+    await page.route('**/user/profile/get-other-user-profile*', route => route.fulfill({
+      json: { data: remoteProfile },
+    }))
+    await page.route('https://media.example.test/**', route => {
+      const url = route.request().url()
+      mediaRequests.push(url)
+      const pdf = url.endsWith('.pdf')
+      return route.fulfill({ contentType: pdf ? 'application/pdf' : 'image/svg+xml',
+        headers: { 'access-control-allow-origin': '*' },
+        body: pdf ? profilePreviewPdf() : '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="#9652a5"/></svg>' })
+    })
+    await page.goto(`/profile?userId=${other}`)
+    await expect(page.getByRole('heading', { name: 'Other Member', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Edit Profile', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Posts', exact: true }).click()
+    if (!scenario.allowed) {
+      await expect(page.getByRole('region', { name: 'Private account' })).toBeVisible()
+      await expect(page.getByRole('complementary', { name: 'Profile documents' })).toHaveCount(0)
+      expect(mediaRequests).toHaveLength(0)
+      return
+    }
+    for (const title of ['Headshot', 'Certificates And/Or Licenses', 'Resume']) {
+      await page.getByRole('button', { name: title, exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog).toBeVisible()
+      await expect(dialog.getByRole('img').first()).toBeVisible()
+      if (title !== 'Headshot') {
+        const lastPage = dialog.getByRole('img', { name: 'Document page 3', exact: true })
+        await lastPage.scrollIntoViewIfNeeded()
+        await expect.poll(() => lastPage.evaluate(canvas => canvas.width)).toBe(1000)
+      }
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+    }
+    // An in-page relationship refresh must close an already-open preview.
+    await page.getByRole('button', { name: 'Headshot', exact: true }).click()
+    await expect(page.getByRole('dialog').getByRole('img', { name: 'Headshot 1', exact: true })).toBeVisible()
+    const requestCount = mediaRequests.length
+    remoteProfile = { ...remoteProfile, profileType: 2, personalConnection: null, professionalConnection: null }
+    await page.evaluate(() => window.dispatchEvent(new Event('connections-change')))
+    await expect(page.getByRole('region', { name: 'Private account' })).toBeVisible()
+    await expect(page.getByRole('complementary', { name: 'Profile documents' })).toHaveCount(0)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden')
+    expect(mediaRequests).toHaveLength(requestCount)
+    await page.reload()
+    await expect(page.getByRole('region', { name: 'Private account' })).toBeVisible()
+    await page.getByRole('button', { name: 'Posts', exact: true }).click()
+    await expect(page.getByRole('complementary', { name: 'Profile documents' })).toHaveCount(0)
+  })
+}

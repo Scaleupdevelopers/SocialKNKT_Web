@@ -437,3 +437,14 @@ Desktop/mobile gallery checks (6) and production build pass (existing bundle war
 The media-viewer test also checks card bounds against the layout and tabs after image
 decoding; synthetic screenshots are in its ignored test-results profile-sidebar.png.
 Independent review found no blockers. No API or profile data changes.
+
+Other-user document visibility (2026-11-30): Chrome desktop and emulated mobile
+checks use controlled API responses for public, private unconnected, pending,
+personal-connected, professional-connected, and private blocked profiles. Locked
+profiles render no document sidebar and make no media requests. Allowed profiles
+open Headshot, Certificates and Resume, including the third page of synthetic PDFs.
+An in-page connections-change refresh while a preview is open removes the preview
+and sidebar, restores body scrolling, and makes no new media request after access
+revocation; reload retains the lock. This verifies web behavior, not live backend
+authorization. Run `npm run test:e2e -- --grep 'other profile documents respect'`.
+No production code change was needed; coverage protects the existing privacy guard.
