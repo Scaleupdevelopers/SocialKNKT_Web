@@ -11,7 +11,7 @@ import { toast } from 'react-toastify'
 import { useProfile } from '../../../context/ProfileContext'
 import { readAuth, postLink } from '../../../utils/helper'
 
-const profileIcon = '/assets/logo_icons/profile_avatar.png'
+const profileIcon = '/assets/logo_icons/profile_alt.avif'
 
 function PostTypeIcons({ postType }) {
   const type = Number(postType)

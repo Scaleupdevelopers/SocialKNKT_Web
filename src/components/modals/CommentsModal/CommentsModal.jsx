@@ -397,7 +397,7 @@ function CommentMedia({ post }) {
 
 function postAuthor(post) {
   return {
-    image: post.user?.image || post.userImage || '',
+    image: post.user?.image || post.userImage || '/assets/logo_icons/profile_alt.avif',
     username: post.username || post.user?.username || 'Username',
     id: post.userId || post.user?.id,
   }
@@ -511,7 +511,7 @@ function CommentRow({ item, list }) {
   const id = getId(item)
   return (
     <div className="comment-item">
-      <img src={item.image || ''} alt="" />
+      <img src={item.image || '/assets/logo_icons/profile_alt.avif'} alt="" />
       <div>
         <strong>{item.username || item.userName || 'Username'}</strong>
         <p>

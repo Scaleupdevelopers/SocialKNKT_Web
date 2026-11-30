@@ -448,3 +448,13 @@ and sidebar, restores body scrolling, and makes no new media request after acces
 revocation; reload retains the lock. This verifies web behavior, not live backend
 authorization. Run `npm run test:e2e -- --grep 'other profile documents respect'`.
 No production code change was needed; coverage protects the existing privacy guard.
+
+Missing-user-photo fallback (2026-11-30): Home/shared post cards, KNKT composer and
+thread cards, Flicks, and comment/post-author headers now use the same neutral
+profile_alt.avif icon as Header and the profile sidebar. All profile_avatar.png
+sample-portrait references have been removed from application source. Supplied
+user photos keep their existing precedence. Five new component regressions cover
+the affected surfaces; all 65 tests across PostCard, Knkt, Flicks and CommentsModal
+pass. Build passes with the existing bundle-size warning. Live signed-in Chrome
+confirmed the reported Abhay home post now uses the neutral icon matching the
+header/sidebar. Independent review found no blockers. No backend changes.

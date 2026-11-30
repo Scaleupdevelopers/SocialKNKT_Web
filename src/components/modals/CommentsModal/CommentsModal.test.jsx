@@ -470,3 +470,11 @@ describe('post-owner moderation', () => {
     expect(screen.queryByRole('button', { name: 'Report', exact: true })).not.toBeInTheDocument()
   })
 })
+
+it('uses neutral icons for missing post-author and comment-author photos', async () => {
+  api.getComments.mockResolvedValue({ data: [comment('No photo comment')], totalCount: 1 })
+  const { container } = render(<CommentsModal post={post} />)
+  await screen.findByText('No photo comment')
+  expect(row('No photo comment').querySelector('img')).toHaveAttribute('src', '/assets/logo_icons/profile_alt.avif')
+  expect(container.querySelector('img[src=""]')).toBeNull()
+})

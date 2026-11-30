@@ -786,7 +786,7 @@ function KnktContent() {
         <div className="knkt-composer-head">
           <div>
             <img
-              src={profile?.image || '/assets/logo_icons/profile_avatar.png'}
+              src={profile?.image || '/assets/logo_icons/profile_alt.avif'}
               alt={profile?.fullName || 'Profile'}
             />
             <strong>{profile?.fullName || profile?.username || 'Your Profile'}</strong>
@@ -1016,7 +1016,7 @@ function KnktContent() {
         <>
           <div className="knkt-thread-head">
             <img
-              src={thread.userImage || thread.image || '/assets/logo_icons/profile_avatar.png'}
+              src={thread.userImage || thread.image || '/assets/logo_icons/profile_alt.avif'}
               alt={name || 'User'}
             />
             <div>
@@ -1373,7 +1373,7 @@ function KnktContent() {
             )}
           </section>
           <aside className="knkt-sidebar">
-            {/* <div className="knkt-side-card"><h3>Who to follow</h3>{['Steve Jobs', 'Ryan Rolansky', 'Dylan Field', 'Dianne Russell'].map((name) => <div className="knkt-follow" key={name}><img src="/assets/logo_icons/profile_avatar.png" alt="" /><div><strong>{name}</strong><small>Professional</small></div><button type="button">Connect</button></div>)}<a href="/connections">See All</a></div> */}
+            {/* <div className="knkt-side-card"><h3>Who to follow</h3>{['Steve Jobs', 'Ryan Rolansky', 'Dylan Field', 'Dianne Russell'].map((name) => <div className="knkt-follow" key={name}><img src="/assets/logo_icons/profile_alt.avif" alt="" /><div><strong>{name}</strong><small>Professional</small></div><button type="button">Connect</button></div>)}<a href="/connections">See All</a></div> */}
             <div className="knkt-side-card knkt-question">
               <h3>
                 Ask a question <b>＋</b>

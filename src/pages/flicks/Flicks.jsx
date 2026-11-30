@@ -545,7 +545,7 @@ function FlickDetails({ flick }) {
     <div className="flick-feed-details">
       <div className="flick-feed-user">
         <img
-          src={flick.userImage || flick.image || '/assets/logo_icons/profile_avatar.png'}
+          src={flick.userImage || flick.image || '/assets/logo_icons/profile_alt.avif'}
           alt=""
         />
         <strong>{flick.username || flick.userName || 'your.name'}</strong>

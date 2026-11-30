@@ -98,3 +98,13 @@ it('passes post ownership to comment moderation while preserving reporting', asy
   expect(screen.getByRole('button', { name: 'Delete Comment' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Report', exact: true })).toBeVisible()
 })
+
+it('uses the neutral user icon for an author without a photo, never the demo portrait', () => {
+  render(<PostCard post={post} />)
+  expect(screen.getByRole('img', { name: 'Author', exact: true })).toHaveAttribute('src', '/assets/logo_icons/profile_alt.avif')
+})
+
+it('preserves an actual author photo', () => {
+  render(<PostCard post={{ ...post, userImage: 'https://example.test/author.jpg' }} />)
+  expect(screen.getByRole('img', { name: 'Author', exact: true })).toHaveAttribute('src', 'https://example.test/author.jpg')
+})

@@ -351,3 +351,10 @@ it('reads the initial flick page once during StrictMode effect replay', async ()
   await screen.findByText('Strict flick')
   expect(getFlicks).toHaveBeenCalledTimes(1)
 })
+
+it('shows the neutral user icon when a flick author has no photo', async () => {
+  getFlicks.mockResolvedValue({ data: [{ id: 'no-photo', description: 'No photo flick' }] })
+  const { container } = render(<MemoryRouter><Flicks /></MemoryRouter>)
+  await screen.findByText('No photo flick')
+  expect(container.querySelector('.flick-feed-user img')).toHaveAttribute('src', '/assets/logo_icons/profile_alt.avif')
+})

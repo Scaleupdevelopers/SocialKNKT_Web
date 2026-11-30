@@ -480,3 +480,12 @@ it('ignores an initial read failure superseded by successful create refresh', as
   expect(screen.queryByText(/Unable to load thread/)).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Retry', exact: true })).not.toBeInTheDocument()
 })
+
+it('shows neutral user icons for missing thread-author and composer photos', async () => {
+  getThreads.mockResolvedValue({ data: [{ id: 'no-photo', fname: 'No Photo Author', title: 'Avatar thread' }] })
+  const { container } = setup()
+  await screen.findByText('No Photo Author')
+  expect(container.querySelector('.knkt-thread-head img')).toHaveAttribute('src', '/assets/logo_icons/profile_alt.avif')
+  openComposer()
+  expect(container.querySelector('.knkt-composer-head img')).toHaveAttribute('src', '/assets/logo_icons/profile_alt.avif')
+})
