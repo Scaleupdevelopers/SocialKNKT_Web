@@ -256,3 +256,14 @@ it('releases the parent lock after failure and permits confirmation dismissal', 
   fireEvent.click(screen.getByRole('button', { name: 'Close Remove Connection' }))
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+it.each(['personal', 'professional', 'both'])('sends search request for %s without a modal', async type => {
+  const onClose = vi.fn()
+  render(<ConnectionDropdown requestOnly profile={{}} userId="alex" onClose={onClose} />)
+  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Personal', 'Professional', 'Both'])
+  fireEvent.click(screen.getByRole('menuitem', { name: type[0].toUpperCase() + type.slice(1), exact: true }))
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  expect(sendConnection).toHaveBeenCalledExactlyOnceWith('alex', type === 'both' ? 'initial' : type)
+  expect(removeConnection).not.toHaveBeenCalled()
+  expect(screen.queryByRole('dialog')).toBeNull()
+})

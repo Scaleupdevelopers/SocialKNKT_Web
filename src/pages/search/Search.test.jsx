@@ -8,7 +8,7 @@ vi.mock('../home/components/PostCard', () => ({
   PostCard: ({ post }) => <p>{post.description}</p>,
 }))
 vi.mock('../../components/modals/ConnectionManager', () => ({
-  ConnectionManager: ({ userId }) => <div role="dialog">Connection for {userId}</div>,
+  ConnectionDropdown: ({ userId }) => <div role="menu">Connection for {userId}</div>,
 }))
 vi.mock('../../action/action', () => ({ searchContent: vi.fn(), SEARCH_PAGE_SIZE: 10 }))
 let intersect
@@ -45,7 +45,7 @@ it('replaces results after the header changes the URL query', async () => {
   expect(screen.queryByText('Result old')).toBeNull()
   expect(searchContent).toHaveBeenLastCalledWith('people', 'new', 0)
   fireEvent.click(screen.getByText('Connect'))
-  expect(screen.getByRole('dialog').textContent).toBe('Connection for new')
+  expect(screen.getByRole('menu').textContent).toBe('Connection for new')
 })
 it('ignores an old query response after navigation', async () => {
   let resolveOld

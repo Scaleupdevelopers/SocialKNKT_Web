@@ -155,7 +155,6 @@
   gap: 0;
   background: #151515;
   border-radius: 8px;
-  overflow: hidden;
 }
 
 .search-audience-tabs {
@@ -237,4 +236,24 @@
   left: 0;
   height: 2px;
   background: var(--search-gradient);
+}
+
+.search-person > .search-connection-wrap {
+  position: relative;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.search-connection-wrap .connection-type-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  right: 0;
+  left: auto;
+  width: 205px;
+  max-width: calc(100vw - 40px);
+  margin-top: 0;
+}
+.search-connection-wrap .search-profile:disabled {
+  opacity: 0.6;
+  cursor: default;
 }

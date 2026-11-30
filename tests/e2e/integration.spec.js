@@ -684,3 +684,83 @@ test('search clear control stays grey and returns focus without submitting', asy
   await expect(input).toHaveValue('')
   await expect(input).toBeFocused()
 })
+
+test('search Connect uses the shared dropdown and sends one request with top error feedback', async ({ page }, info) => {
+  await mockApi(page)
+  const submissions = []
+  let release
+  const pending = new Promise(resolve => { release = resolve })
+  await page.route('**/user/connection-request', async route => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    submissions.push(route.request().postDataJSON())
+    if (submissions.length === 1) {
+      return route.fulfill({ json: { status: false, message: 'Request already exists' } })
+    }
+    await pending
+    return route.fulfill({ json: { status: true, data: {} } })
+  })
+  await page.goto('/search?q=Sample&type=people')
+  const connect = page.getByRole('button', { name: 'Connect', exact: true })
+  await connect.click()
+  const menu = page.getByRole('menu', { name: 'Manage Connection' })
+  await expect(menu).toHaveClass(/connection-type-menu/)
+  await expect(menu).toBeInViewport()
+  await expect(menu.getByRole('menuitem')).toHaveText(['Personal', 'Professional', 'Both'])
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const buttonBox = await connect.boundingBox()
+  const menuBox = await menu.boundingBox()
+  expect(menuBox.y).toBeGreaterThanOrEqual(buttonBox.y + buttonBox.height)
+  await page.screenshot({ path: info.outputPath('search-connect-dropdown.png'), fullPage: true })
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await expect(connect).toBeFocused()
+  await connect.click()
+  await page.getByRole('heading', { name: 'People', exact: true }).click()
+  await expect(menu).toHaveCount(0)
+  await connect.click()
+  await page.getByRole('menuitem', { name: 'Professional', exact: true }).click()
+  await expect(page.getByText('Request already exists', { exact: true })).toBeVisible()
+  await expect(page.locator('.Toastify__toast-container--top-center')).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Both', exact: true }).click()
+  await expect(connect).toBeDisabled()
+  await expect(menu.getByRole('menuitem', { name: 'Both', exact: true })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await page.getByRole('heading', { name: 'People', exact: true }).click()
+  await expect(menu).toBeVisible()
+  expect(submissions).toEqual([
+    { connectUserId: other, connectionType: 'professional' },
+    { connectUserId: other, connectionType: 'initial' },
+  ])
+  release()
+  await expect(menu).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Request sent', exact: true })).toBeDisabled()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(submissions).toHaveLength(2)
+})
+
+test('search pending request remains locked across tab and query navigation', async ({ page }) => {
+  await mockApi(page)
+  let release
+  const pending = new Promise(resolve => { release = resolve })
+  const submissions = []
+  await page.route('**/user/connection-request', async route => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    submissions.push(route.request().postDataJSON())
+    await pending
+    return route.fulfill({ json: { status: true, data: {} } })
+  })
+  await page.goto('/search?q=Sample&type=people')
+  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Personal', exact: true }).click()
+  await expect.poll(() => submissions.length).toBe(1)
+  const tabs = page.getByRole('navigation', { name: 'Result categories' })
+  await tabs.getByRole('button', { name: 'Posts', exact: true }).click()
+  await tabs.getByRole('button', { name: 'People', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled()
+  await page.getByLabel('Search people, posts and media').fill('Another')
+  await page.getByRole('button', { name: 'Submit search' }).click()
+  await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled()
+  release()
+  await expect(page.getByRole('button', { name: 'Request sent', exact: true })).toBeDisabled()
+  expect(submissions).toEqual([{ connectUserId: other, connectionType: 'personal' }])
+})
