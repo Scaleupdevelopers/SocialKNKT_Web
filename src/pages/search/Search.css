@@ -2,6 +2,7 @@
   min-height: 100vh;
   background: #1c1c1c;
   color: #fff;
+  --search-accent: #f72b8f;
 }
 .search-layout {
   max-width: 676px;
@@ -47,14 +48,16 @@
   margin-bottom: 32px;
 }
 .search-tabs button {
-  border: 1px solid #999;
+  border: 1px solid #777;
+  color: #d0d0d0;
+  font: inherit;
   border-radius: 6px;
   padding: 4px 16px;
 }
 .search-tabs button[aria-pressed='true'] {
-  color: #ff19d7;
-  border-color: #a84ad2;
-  background: #ff19d714;
+  color: var(--search-accent);
+  border-color: var(--search-accent);
+  background: transparent;
 }
 .search-results {
   margin-bottom: 32px;
@@ -74,7 +77,10 @@
 }
 .search-heading button {
   border: 0;
-  color: #ff19d7;
+  padding: 4px 0;
+  color: var(--search-accent);
+  font: inherit;
+  font-size: 14px;
 }
 .search-items {
   display: grid;
@@ -128,7 +134,7 @@
 }
 .search-page button:focus-visible,
 .search-page a:focus-visible {
-  outline: 2px solid #ff19d7;
+  outline: 2px solid var(--search-accent);
   outline-offset: 3px;
 }
 @media (max-width: 760px) {
@@ -159,14 +165,16 @@
   margin: 0 0 20px;
 }
 .search-audience-tabs button {
+  color: #d0d0d0;
+  font: inherit;
   border: 0;
   border-bottom: 2px solid transparent;
   padding: 0 0 8px;
   font-size: 14px;
 }
 .search-audience-tabs button[aria-pressed='true'] {
-  color: #c542c9;
-  border-bottom-color: #c542c9;
+  color: var(--search-accent);
+  border-bottom-color: var(--search-accent);
 }
 .search-person small {
   display: block;
@@ -177,4 +185,19 @@
 .search-person > div {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+@media (hover: hover) {
+  .search-tabs button:hover {
+    color: var(--search-accent);
+    border-color: var(--search-accent);
+  }
+  .search-heading button:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .search-audience-tabs button:hover,
+  .search-sidebar button:hover {
+    color: var(--search-accent);
+  }
 }
