@@ -283,6 +283,13 @@
   -webkit-background-clip: text;
   color: transparent;
 }
+/* Keep the arrow in the label's coral-to-pink range, not the row's purple end. */
+.profile-editor .edit-profile-menu button.active > span {
+  background: linear-gradient(110deg, #ff6736 0%, #ff19d7 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
 .profile-editor .profile-section-heading .profile-add-entry::before {
   content: '';
   position: absolute;
