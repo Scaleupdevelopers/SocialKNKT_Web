@@ -347,3 +347,10 @@ With user authorization, real UI saves added a temporary Work entry, reloaded, e
 Baseline `8ba9643`: native select menus. Country/State/City, Employment Type and Year fields now use a shared styled menu in the existing profile components, matching signup's dark options and inset arrow. Phone country continues using the existing signup phone control. Pending geography shows loading only inside an open menu and retains the saved label. Keyboard, outside-click and Escape dismissal are supported; selecting the existing country does not clear dependent fields. Loading-time typeahead cannot change the pending selection.
 
 Verification: 21 editor unit tests pass, including delayed option replacement and saved-value reselection. All 12 desktop/mobile controlled-API browser cases pass and exercise collection add/edit/remove/save and slow Country/State/City responses. Build and lint pass with warnings; independent review cleared async keyboard selection findings. No backend/mobile changes or live profile writes. Synthetic browser evidence: private task workspace `profile-styled-dropdowns`; before evidence in `profile-dynamic-forms`.
+
+
+## Pronunciation controls verification (2026-11-30)
+
+At product revision `ae7c298`, desktop Chrome and mobile-emulated Chrome play/pause via pointer, seek the native timeline to 10 seconds in a 20-second WAV, and adjust volume down/up via the focused native slider. Timeline and expanded volume are checked in their respective visible states (Chrome may collapse the timeline during volume expansion); screenshots visually checked. Uses synthetic WAV and mocked profile responses, not a live profile mutation or physical phone test. Regression command: `npm run test:e2e -- --grep 'profile pronunciation'`. Native shadow controls are located through Chrome DevTools solely for browser testing. No product fix was required. Private screenshot evidence is in the task workspace `profile-pronunciation-controls`.
+
+Final verification: all four desktop/mobile layout and control cases passed. Independent review cleared the seek assertion; only tests and verification notes changed.
