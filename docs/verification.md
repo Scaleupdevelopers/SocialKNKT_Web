@@ -375,3 +375,10 @@ Signup references: onboarding WorkExperience requires title/company; Education r
 Validation feedback now highlights invalid fields in signup red (#ff5b4d) with a subtle tinted background, without text validation messages or native browser validation bubbles. Native validity is still checked before writes. Required collection fields and date/year dropdowns expose aria-invalid; changed-entry rules and basic cannot-clear protections remain. Invalid collapsed/blank drafts remain visible with a red card border so Save cannot fail silently on hidden rows. Network/upload errors remain visible.
 
 47 editor/draft tests, six desktop/mobile date validation checks, and two desktop/mobile required-field checks passed. Browser tests verify red computed borders, no validation alerts, blocked PUT, correction clearing red, and current-entry save. Build passed with existing bundle warning. Independent review cleared hidden-draft and CSS-specificity findings. Evidence: private task workspace `profile-red-validation`.
+
+
+## All Edit Profile sections: final action checks (2026-11-30)
+
+Product revision `912d26f` verified in Chrome desktop and mobile emulation with controlled API responses. All six sections show Save/Cancel before any value change (collection editors explicitly opened). Cancel restores original drafts without a write; Save disables actions while pending, makes one write, and displays a top-center success toast. Required fields/date pairs turn red without validation text or PUT; correcting values/current toggles permits saving, and Cancel clears invalid styling.
+
+22 browser cases passed; independent test review found no blockers. No product defect found, no live profile writes, no product code changes. Test coverage strengthened for initial action visibility and Basic validation reset. Private screenshots: `profile-all-section-check`. Physical mobile hardware was not tested.

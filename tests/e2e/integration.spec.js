@@ -788,6 +788,9 @@ for (const section of ['Basic Details', 'Work Experience', 'Education', 'Locatio
       await page.getByRole('button', { name: section, exact: true }).click()
     }
     const collections = ['Work Experience', 'Education', 'Location']
+    if (collections.includes(section)) await page.getByRole('button', { name: 'Edit entry 1', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible()
     const edit = async () => {
       if (collections.includes(section)) {
         await page.getByRole('button', { name: 'Remove entry 1', exact: true }).click()
@@ -1141,4 +1144,21 @@ test('profile missing work fields show red without validation text', async ({ pa
   await title.fill('Engineer')
   await expect(title).not.toHaveAttribute('aria-invalid', 'true')
   await expect(title).not.toHaveCSS('border-color', 'rgb(255, 91, 77)')
+})
+
+
+test('profile basic invalid fields turn red and Cancel clears validation', async ({ page }) => {
+  const { calls } = await mockApi(page)
+  await page.goto('/edit-profile')
+  const name = page.getByLabel('First Name', { exact: true })
+  await name.clear()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(name).toHaveAttribute('aria-invalid', 'true')
+  await expect(name).toHaveCSS('border-color', 'rgb(255, 91, 77)')
+  await expect(page.locator('.edit-profile-details [role="alert"]')).toHaveCount(0)
+  expect(calls.filter(call => call.path === 'user/profile' && call.method === 'PUT')).toHaveLength(0)
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(name).toHaveValue('Test')
+  await expect(name).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(name).not.toHaveCSS('border-color', 'rgb(255, 91, 77)')
 })
