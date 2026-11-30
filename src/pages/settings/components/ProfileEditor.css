@@ -33,6 +33,14 @@
 .profile-editor select {
   color-scheme: dark;
 }
+.profile-editor select:not(.PhoneInputCountrySelect) {
+  appearance: none;
+  padding-right: 44px;
+  background-image: url('/assets/logo_icons/dropdownHeader.svg');
+  background-repeat: no-repeat;
+  background-position: right 18px center;
+  background-size: 10px 5px;
+}
 .profile-editor .profile-entry {
   display: flex;
   flex-direction: column;
