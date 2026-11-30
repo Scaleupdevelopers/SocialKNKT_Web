@@ -190,10 +190,15 @@
   .profile-editor .profile-pronunciation-panel { padding: 16px; }
 }
 .settings-content.profile-editor {
-  max-width: 976px;
-  margin: 26px auto 0;
+  margin: 26px 0 0;
+}
+.settings-content.profile-editor > h2 {
+  margin-inline: 18px;
+  padding: 0 0 10px;
 }
 .profile-editor .settings-content-body {
+  max-width: 976px;
+  margin: 22px auto 0;
   grid-template-columns: 276px minmax(0, 1fr);
 }
 @media (max-width: 700px) {

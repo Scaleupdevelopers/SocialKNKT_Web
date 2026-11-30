@@ -1162,3 +1162,23 @@ test('profile basic invalid fields turn red and Cancel clears validation', async
   await expect(name).not.toHaveAttribute('aria-invalid', 'true')
   await expect(name).not.toHaveCSS('border-color', 'rgb(255, 91, 77)')
 })
+
+
+test('edit profile title and divider align with profile details', async ({ page }, info) => {
+  await mockApi(page)
+  await page.goto('/edit-profile')
+  const geometry = await page.evaluate(() => {
+    const header = document.querySelector('.settings-profile-details')
+    const rect = header.getBoundingClientRect()
+    const css = getComputedStyle(header)
+    const title = document.querySelector('.profile-editor > h2').getBoundingClientRect()
+    const body = document.querySelector('.profile-editor .settings-content-body').getBoundingClientRect()
+    return { left: rect.left + parseFloat(css.paddingLeft), right: rect.right - parseFloat(css.paddingRight),
+      titleLeft: title.left, titleRight: title.right, bodyWidth: body.width, headerWidth: rect.width }
+  })
+  expect(Math.abs(geometry.titleLeft - geometry.left)).toBeLessThan(1)
+  expect(Math.abs(geometry.titleRight - geometry.right)).toBeLessThan(1)
+  expect(geometry.bodyWidth).toBeCloseTo(Math.min(976, geometry.headerWidth), 0)
+  await page.locator('.profile-editor > h2').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('profile-heading-aligned.png') })
+})
