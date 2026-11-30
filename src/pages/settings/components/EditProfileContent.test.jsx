@@ -277,7 +277,7 @@ it('expands Add, keeps siblings, and Cancel removes the new draft', () => {
   expect(screen.getByText('Saved college')).toBeTruthy()
 })
 
-it('keeps a saved location selected while its native dropdown loads beside a shimmer', async () => {
+it('keeps a saved selection and shows loading inside the openable dropdown without shimmer', async () => {
   let resolveCountries
   getCountries.mockReturnValueOnce(
     new Promise((resolve) => {
@@ -287,16 +287,17 @@ it('keeps a saved location selected while its native dropdown loads beside a shi
   const value = { countryId: 'ca', countryName: 'Canada' }
   render(<LocationFields value={value} onChange={vi.fn()} />)
   const country = screen.getByRole('combobox', { name: 'Country' })
-  expect(country).toBeDisabled()
+  expect(country).toBeEnabled()
+  expect(country).toHaveAttribute('aria-busy', 'true')
   expect(country).toHaveValue('ca')
   expect(screen.getByRole('option', { name: 'Select country' })).toBeInTheDocument()
-  expect(screen.getByRole('status', { name: 'Loading country…' })).toHaveClass(
-    'loading-skeleton-field',
-  )
+  expect(screen.getByRole('option', { name: 'Loading country…' })).toBeDisabled()
+  expect(document.querySelector('.loading-skeleton')).toBeNull()
   await act(async () => resolveCountries({ data: [{ id: 'ca', name: 'Canada' }] }))
   expect(country).toBeEnabled()
   expect(country).toHaveValue('ca')
-  expect(screen.queryByRole('status', { name: 'Loading country…' })).not.toBeInTheDocument()
+  expect(country).toHaveAttribute('aria-busy', 'false')
+  expect(screen.queryByRole('option', { name: 'Loading country…' })).not.toBeInTheDocument()
 })
 
 

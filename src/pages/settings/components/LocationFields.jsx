@@ -1,4 +1,3 @@
-import { LoadingSkeleton } from '../../../components/common/RequestState'
 import { useEffect, useState } from 'react'
 import { getCountries, getStates, getCities } from '../../../action/action'
 
@@ -31,22 +30,21 @@ function LocationSelect({ label, value, name, options, disabled, onChange }) {
       <select
         aria-label={label}
         value={value || ''}
-        disabled={disabled || options.loading}
+        disabled={disabled}
+        aria-busy={options.loading}
         onChange={(event) => onChange(event.target.value)}
       >
         <option value="">{`Select ${label.toLowerCase()}`}</option>
         {value && !options.data.some((item) => String(item.id) === String(value)) && (
           <option value={value}>{name || 'Saved location'}</option>
         )}
+        {options.loading && <option disabled value="__loading">Loading {label.toLowerCase()}…</option>}
         {options.data.map((item) => (
           <option key={item.id} value={item.id}>
             {item.name}
           </option>
         ))}
       </select>
-      {options.loading && (
-        <LoadingSkeleton label={`Loading ${label.toLowerCase()}…`} variant="field" count={1} />
-      )}
       {options.error && (
         <span role="alert">
           Unable to load {label.toLowerCase()}.{' '}
