@@ -195,3 +195,36 @@
     width: auto;
   }
 }
+
+.profile-editor .profile-phone-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: rgba(255, 255, 255, 0.8);
+}
+.profile-editor .profile-phone-field .PhoneInput {
+  min-height: 60px;
+  border: 0.5px solid #777;
+  border-radius: 4px;
+  background: rgba(133, 133, 133, 0.04);
+}
+.profile-editor .profile-phone-field .PhoneInputCountry {
+  margin: 0 8px 0 16px;
+}
+.profile-editor .profile-phone-field .PhoneInputCountrySelect {
+  padding: 0;
+  min-height: 0;
+}
+.profile-editor .profile-phone-field input.PhoneInputInput {
+  border: 0;
+  background: transparent;
+  padding: 13px 16px 13px 0;
+}
+.profile-editor .profile-phone-field .PhoneInput:focus-within {
+  outline: 2px solid #ff633f;
+  outline-offset: 3px;
+}
+.profile-editor .profile-phone-field input.PhoneInputInput:focus-visible {
+  outline: none;
+}

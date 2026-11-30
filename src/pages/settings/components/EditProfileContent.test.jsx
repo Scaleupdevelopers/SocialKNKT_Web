@@ -291,3 +291,34 @@ it('keeps a saved location selected while its native dropdown loads beside a shi
   expect(country).toHaveValue('ca')
   expect(screen.queryByRole('status', { name: 'Loading country…' })).not.toBeInTheDocument()
 })
+
+
+it('selects the saved phone country and saves a changed international number', async () => {
+  const source = { ...profile, phone: '+442079460018' }
+  useProfile.mockReturnValue({ profile: source, setProfile })
+  updateProfile.mockResolvedValue({ status: true, data: source })
+  render(<EditProfileContent />)
+  expect(screen.getByRole('combobox', { name: 'Phone country' }).value).toBe('GB')
+  fireEvent.change(screen.getByRole('combobox', { name: 'Phone country' }), {
+    target: { value: 'IN' },
+  })
+  fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '+919876543210' } })
+  fireEvent.click(screen.getByText('Save'))
+  await screen.findByText('Profile saved.')
+  expect(updateProfile).toHaveBeenCalledWith({
+    bio: 'Original', website: '', phone: '+919876543210',
+  })
+})
+
+it('displays a legacy national phone without rewriting it on an unrelated save', async () => {
+  const source = { ...profile, phone: '(213) 373-4253' }
+  useProfile.mockReturnValue({ profile: source, setProfile })
+  updateProfile.mockResolvedValue({ status: true, data: source })
+  render(<EditProfileContent />)
+  expect(screen.getByRole('combobox', { name: 'Phone country' }).value).toBe('US')
+  expect(screen.getByLabelText('Phone').value.replace(/\D/g, '')).toBe('12133734253')
+  fireEvent.change(screen.getByLabelText('First Name'), { target: { value: 'Alex' } })
+  fireEvent.click(screen.getByText('Save'))
+  await screen.findByText('Profile saved.')
+  expect(updateProfile).toHaveBeenCalledWith({ bio: 'Original', website: '', fname: 'Alex' })
+})

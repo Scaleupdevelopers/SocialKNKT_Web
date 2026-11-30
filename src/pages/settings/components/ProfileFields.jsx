@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import PhoneInput, { parsePhoneNumber } from 'react-phone-number-input'
+import 'react-phone-number-input/style.css'
 import { collections, sections } from './profileDraft'
 import { LocationFields } from './LocationFields'
 import { MediaFields } from './MediaFields'
@@ -79,15 +81,25 @@ function BasicFields({ draft, onChange }) {
         <textarea value={draft.bio} onChange={(event) => change('bio', event.target.value)} />
       </label>
       <div className="edit-profile-grid">
-        {['phone', 'website'].map((key) => (
-          <Field
-            key={key}
-            name={key}
-            type={inputTypes[key]}
-            value={draft[key]}
-            onChange={(value) => change(key, value)}
+        <div className="profile-phone-field">
+          <label htmlFor="edit-profile-phone">Phone</label>
+          <PhoneInput
+            id="edit-profile-phone"
+            name="phone"
+            international
+            defaultCountry="US"
+            countrySelectProps={{ 'aria-label': 'Phone country' }}
+            value={parsePhoneNumber(draft.phone, 'US')?.number || draft.phone || undefined}
+            onChange={(value) => change('phone', value || '')}
+            placeholder="Enter your number"
           />
-        ))}
+        </div>
+        <Field
+          name="website"
+          type="url"
+          value={draft.website}
+          onChange={(value) => change('website', value)}
+        />
       </div>
     </>
   )
