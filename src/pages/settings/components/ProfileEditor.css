@@ -324,3 +324,11 @@
 
 .profile-editor .profile-empty-entries strong { display: block; color: #eee; font-size: 15px; font-weight: 500; }
 .profile-editor .profile-empty-entries p { margin: 8px 0 0; }
+
+.profile-editor .profile-validation-attempted input:invalid,
+.profile-editor .profile-validation-attempted .profile-editor-fields [aria-invalid='true'] {
+  border-color: #ff5b4d;
+  box-shadow: 0 0 0 1px #ff5b4d;
+  background-color: rgba(255, 91, 77, 0.06);
+}
+.profile-editor .profile-collection-item.has-error { border-color: #ff5b4d; }

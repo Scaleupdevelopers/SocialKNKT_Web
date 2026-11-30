@@ -39,7 +39,7 @@ export function Field({ name, value, onChange, type = 'text', required = false, 
   )
 }
 
-function BasicFields({ draft, onChange }) {
+function BasicFields({ draft, onChange, errors }) {
   const change = (key, value) => onChange({ ...draft, [key]: value })
   return (
     <>
@@ -48,6 +48,7 @@ function BasicFields({ draft, onChange }) {
           <Field
             key={key}
             name={key}
+            aria-invalid={errors[key] || undefined}
             type={inputTypes[key]}
             value={key === 'dob' ? draft[key].slice(0, 10) : draft[key]}
             onChange={(value) => change(key, value)}
@@ -56,11 +57,12 @@ function BasicFields({ draft, onChange }) {
       </div>
       <Field
         name="email"
+        aria-invalid={errors.email || undefined}
         type="email"
         value={draft.email}
         onChange={(value) => change('email', value)}
       />
-      <fieldset className="profile-gender">
+      <fieldset className="profile-gender" aria-invalid={errors.gender || undefined}>
         <legend>Gender</legend>
         {['Male', 'Female', 'Transgender', 'Gender Neutral', 'Non Binary', 'Other'].map(
           (gender) => (
@@ -85,6 +87,7 @@ function BasicFields({ draft, onChange }) {
           <label htmlFor="edit-profile-phone">Phone</label>
           <PhoneInput
             id="edit-profile-phone"
+            aria-invalid={errors.phone || undefined}
             name="phone"
             international
             defaultCountry="US"
@@ -111,7 +114,7 @@ const collectionCopy = {
   location: { title: 'Location', add: 'Add location', current: 'I currently live here' },
 }
 
-function CollectionFields({ section, draft, onChange }) {
+function CollectionFields({ section, draft, onChange, errors }) {
   const [editing, setEditing] = useState(null)
   const config = collections[section]
   const copy = collectionCopy[section]
@@ -122,7 +125,7 @@ function CollectionFields({ section, draft, onChange }) {
     'countryName', 'stateName', 'cityName', config.start, config.end,
   ].some((key) => String(item[key] ?? '').trim() !== '')
   const entries = draft.map((item, index) => ({ item, index }))
-    .filter(({ item, index }) => index === editing || hasDetails(item))
+    .filter(({ item, index }) => index === editing || hasDetails(item) || Object.keys(errors[index] || {}).length)
   const add = () => {
     const emptyIndex = draft.findIndex((item) => !hasDetails(item))
     if (emptyIndex >= 0) {
@@ -154,7 +157,7 @@ function CollectionFields({ section, draft, onChange }) {
         <p>Select “{copy.add}” to add your details.</p>
       </div>}
       {entries.map(({ item, index }, position) => (
-        <div className="profile-collection-item" key={index}>
+        <div className={`profile-collection-item${Object.keys(errors[index] || {}).length ? ' has-error' : ''}`} key={index}>
           <div className="profile-summary-heading">
             <h4>{copy.title} <span>{position + 1}</span></h4>
             <div className="profile-summary-actions">
@@ -172,7 +175,7 @@ function CollectionFields({ section, draft, onChange }) {
             </div>
           </div>
           {editing === index ? (
-            <CollectionEntry section={section} item={item} onChange={(next) => update(index, next)} />
+            <CollectionEntry section={section} item={item} errors={errors[index]} onChange={(next) => update(index, next)} />
           ) : <CollectionSummary section={section} item={item} />}
         </div>
       ))}
@@ -180,7 +183,7 @@ function CollectionFields({ section, draft, onChange }) {
   )
 }
 
-function CollectionEntry({ section, item, onChange }) {
+function CollectionEntry({ section, item, onChange, errors = {} }) {
   const config = collections[section]
   const change = (key, value) => onChange({ ...item, [key]: value })
   return (
@@ -188,7 +191,7 @@ function CollectionEntry({ section, item, onChange }) {
       <legend className="profile-sr-only">{collectionCopy[section].title} details</legend>
       <div className="edit-profile-grid">
         {config.fields.filter((key) => key !== 'employmentType').map((key) => (
-          <Field key={key} name={key} value={item[key]} required onChange={(value) => change(key, value)} />
+          <Field key={key} name={key} value={item[key]} aria-invalid={errors[key] || undefined} required onChange={(value) => change(key, value)} />
         ))}
         {section === 'work' && (
           <ProfileSelect label="Employment Type" value={item.employmentType}
@@ -197,14 +200,14 @@ function CollectionEntry({ section, item, onChange }) {
         )}
       </div>
       <div className="edit-profile-grid profile-location-grid">
-        <LocationFields value={item} onChange={onChange} />
+        <LocationFields value={item} onChange={onChange} errors={errors} />
       </div>
       <div className="edit-profile-grid">
         <EntryDate section={section} label={section === 'work' ? 'Start Date' : 'Start Year'}
-          value={item[config.start]} onChange={(value) => change(config.start, value)} />
+          invalid={errors[config.start]} value={item[config.start]} onChange={(value) => change(config.start, value)} />
         {!item[config.current] && (
           <EntryDate section={section} label={section === 'work' ? 'End Date' : 'End Year'}
-            value={item[config.end]} onChange={(value) => change(config.end, value)} />
+            invalid={errors[config.end]} value={item[config.end]} onChange={(value) => change(config.end, value)} />
         )}
       </div>
       <label className="profile-current">
@@ -216,17 +219,17 @@ function CollectionEntry({ section, item, onChange }) {
   )
 }
 
-function ProfileSelect({ label, value, options, onChange }) {
-  return <ProfileDropdown label={label} value={value}
+function ProfileSelect({ label, value, options, onChange, invalid }) {
+  return <ProfileDropdown label={label} value={value} invalid={invalid}
     options={options.map((option) => ({ value: option, label: option }))} onChange={onChange} />
 }
 
-function EntryDate({ section, label, value, onChange }) {
-  if (section === 'work') return <Field name={label} type="date" value={value?.slice(0, 10)} onChange={onChange} />
+function EntryDate({ section, label, value, onChange, invalid }) {
+  if (section === 'work') return <Field name={label} aria-invalid={invalid || undefined} type="date" value={value?.slice(0, 10)} onChange={onChange} />
   const year = String(value || '').slice(0, 4)
   const currentYear = new Date().getFullYear()
   const years = Array.from({ length: 76 }, (_, index) => String(currentYear - index))
-  return <ProfileSelect label={label} value={year} options={years} onChange={onChange} />
+  return <ProfileSelect label={label} value={year} invalid={invalid} options={years} onChange={onChange} />
 }
 
 function CollectionSummary({ section, item }) {
@@ -265,16 +268,16 @@ function CollectionSummary({ section, item }) {
   )
 }
 
-export function ProfileFields({ section, draft, onChange, onBusy, onError }) {
+export function ProfileFields({ section, draft, onChange, onBusy, onError, errors = [] }) {
   const [recordingRevision, setRecordingRevision] = useState(0)
   const [recordingPending, setRecordingPending] = useState(false)
   const latestDraft = useRef(draft)
   useLayoutEffect(() => {
     latestDraft.current = draft
   }, [draft])
-  if (section === 'basic') return <BasicFields draft={draft} onChange={onChange} />
+  if (section === 'basic') return <BasicFields draft={draft} onChange={onChange} errors={errors} />
   if (collections[section])
-    return <CollectionFields section={section} draft={draft} onChange={onChange} />
+    return <CollectionFields section={section} draft={draft} onChange={onChange} errors={errors} />
   if (section === 'media')
     return <MediaFields draft={draft} onChange={onChange} onBusy={onBusy} onError={onError} />
   return (

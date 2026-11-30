@@ -155,3 +155,26 @@ function changedEntries(draft, savedEntries) {
   const saved = new Set(savedEntries.map((entry) => JSON.stringify(entry)))
   return draft.filter((entry) => !saved.has(JSON.stringify(entry)))
 }
+
+
+export function collectionFieldErrors(section, draft, profile) {
+  if (section === 'basic') {
+    const keys = ['fname', 'lname', 'username', 'dob', 'email', 'phone', 'gender']
+    return Object.fromEntries(keys.filter((key) => profile[key] && !draft[key]?.trim()).map((key) => [key, true]))
+  }
+  const config = collections[section]
+  if (!config) return []
+  const edited = new Set(changedEntries(draft, profile[config.source] || []))
+  return draft.map((item) => edited.has(item) ? entryFieldErrors(section, config, item) : {})
+}
+
+function entryFieldErrors(section, config, item) {
+  const required = config.fields.filter((key) => key !== 'employmentType')
+  if (section === 'location') required.push('countryId', 'stateId', 'cityId')
+  const errors = Object.fromEntries(required.filter((key) => !String(item[key] ?? '').trim()).map((key) => [key, true]))
+  if (validateEntryDates(section, config, item)) {
+    const key = item[config.start] ? config.end : config.start
+    errors[key] = true
+  }
+  return errors
+}

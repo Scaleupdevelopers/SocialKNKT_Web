@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { toast } from 'react-toastify'
 import { normalizeProfile, useProfile } from '../../../context/ProfileContext'
 import { completeProfile, updateProfile } from '../../../action/action'
-import { sections, collections, createDraft, buildPayload, validateDraft } from './profileDraft'
+import { sections, collections, createDraft, buildPayload, validateDraft, collectionFieldErrors } from './profileDraft'
 import { ProfileFields } from './ProfileFields'
 import './ProfileEditor.css'
 
@@ -69,15 +69,18 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
   const [uploading, setUploading] = useState(false)
   const disabled = saving || uploading
   const [error, setError] = useState('')
+  const [attempted, setAttempted] = useState(false)
   const [revision, setRevision] = useState(0)
   const changed = JSON.stringify(draft) !== JSON.stringify(createDraft(profile, section))
   const pending = useRef(false)
   const save = async (event) => {
     event.preventDefault()
     if (pending.current) return
+    setAttempted(true)
+    if (!event.currentTarget.checkValidity()) return
     const invalid = validateDraft(section, draft, profile)
     if (invalid) {
-      setError(invalid)
+      setError('')
       return
     }
     pending.current = true
@@ -92,6 +95,7 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
       onSaved(next)
       setDraft(createDraft(next, section))
       setRevision((value) => value + 1)
+      setAttempted(false)
       toast.success('Profile saved.')
     } catch {
       setError('Unable to save profile. Check your details and try Save again.')
@@ -105,16 +109,18 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
     setDraft(createDraft(profile, section))
     setRevision((value) => value + 1)
     setError('')
+    setAttempted(false)
   }
   return (
     <section className="privacy-settings edit-profile-details">
       {!collections[section] && <h3>{sections.find(([key]) => key === section)[1]}</h3>}
-      <form onSubmit={save}>
+      <form onSubmit={save} noValidate onInvalid={(event) => event.preventDefault()} className={attempted ? 'profile-validation-attempted' : ''}>
         <fieldset className="profile-editor-fields" disabled={disabled}>
           <ProfileFields
             key={revision}
             section={section}
             draft={draft}
+            errors={attempted ? collectionFieldErrors(section, draft, profile) : []}
             onChange={setDraft}
             onBusy={(value) => {
               setUploading(value)
