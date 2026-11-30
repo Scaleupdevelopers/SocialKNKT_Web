@@ -40,37 +40,6 @@
 .search-main {
   min-width: 0;
 }
-.search-query {
-  margin-bottom: 24px;
-}
-.search-query-label {
-  display: block;
-  color: #c0c0c0;
-  font-size: 14px;
-  margin-bottom: 8px;
-}
-.search-query > div {
-  display: flex;
-  gap: 12px;
-}
-.search-query input {
-  min-width: 0;
-  flex: 1;
-  border: 1px solid #777;
-  border-radius: 6px;
-  background: #151515;
-  color: #fff;
-  padding: 10px 12px;
-}
-.search-query button {
-  border: 1px solid #a84ad2;
-  border-radius: 6px;
-  padding: 8px 16px;
-}
-.search-query input:focus-visible {
-  outline: 2px solid #ff19d7;
-  outline-offset: 2px;
-}
 .search-tabs {
   display: flex;
   gap: 12px;
@@ -115,9 +84,7 @@
   display: flex;
   gap: 12px;
   align-items: center;
-  background: #151515;
   padding: 16px;
-  border-radius: 8px;
 }
 .search-person img {
   width: 40px;
@@ -177,4 +144,37 @@
   .search-media {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.search-people-list {
+  gap: 0;
+  background: #151515;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.search-audience-tabs {
+  display: flex;
+  gap: 18px;
+  margin: 0 0 20px;
+}
+.search-audience-tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 0 0 8px;
+  font-size: 14px;
+}
+.search-audience-tabs button[aria-pressed='true'] {
+  color: #c542c9;
+  border-bottom-color: #c542c9;
+}
+.search-person small {
+  display: block;
+  color: #aaa;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.search-person > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

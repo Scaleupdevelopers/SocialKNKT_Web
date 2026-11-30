@@ -144,7 +144,7 @@ export function Header({ onQuestionCreated }) {
   }
 
   return (
-    <header className="site-header" ref={headerRef}>
+    <header className={headerClass(location.pathname)} ref={headerRef}>
       <button
         className="site-header-logo"
         type="button"
@@ -178,14 +178,7 @@ export function Header({ onQuestionCreated }) {
       </nav>
 
       <div className="header-actions">
-        <button
-          className="header-search"
-          type="button"
-          aria-label="Search"
-          onClick={() => navigate('/search')}
-        >
-          <img src="/assets/logo_icons/search.svg" alt="" />
-        </button>
+        <HeaderSearchControl />
 
         <span className="header-divider" aria-hidden="true" />
 
@@ -628,4 +621,53 @@ function useHeaderCounts() {
     }
   }, [authToken])
   return counts
+}
+
+function HeaderSearch({ search }) {
+  const navigate = useNavigate()
+  const params = new URLSearchParams(search)
+  const [value, setValue] = useState(params.get('q') || '')
+  function submit(event) {
+    event.preventDefault()
+    const type = params.get('type') || 'all'
+    navigate('/search?' + new URLSearchParams({ q: value.trim(), type }))
+  }
+  return (
+    <form className="header-search-form" role="search" onSubmit={submit}>
+      <button type="submit" aria-label="Submit search">
+        <img src="/assets/logo_icons/search.svg" alt="" />
+      </button>
+      <input
+        type="search"
+        aria-label="Search people, posts and media"
+        placeholder="Search"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        maxLength={200}
+      />
+    </form>
+  )
+}
+
+function headerClass(pathname) {
+  return pathname.replace(/\/+$/, '') === '/search'
+    ? 'site-header site-header-searching'
+    : 'site-header'
+}
+
+function HeaderSearchControl() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  if (location.pathname.replace(/\/+$/, '') === '/search')
+    return <HeaderSearch key={location.search} search={location.search} />
+  return (
+    <button
+      className="header-search"
+      type="button"
+      aria-label="Search"
+      onClick={() => navigate('/search')}
+    >
+      <img src="/assets/logo_icons/search.svg" alt="" />
+    </button>
+  )
 }

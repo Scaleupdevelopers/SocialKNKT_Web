@@ -97,12 +97,32 @@ test('search is reachable and editable through real route', async ({ page }, inf
   await mockApi(page)
   await page.goto('/connections')
   await page.getByLabel('Search', { exact: true }).click()
-  await page.getByLabel('Search people, posts and threads').fill('Sample')
+  await page.getByLabel('Search people, posts and media').fill('Sample')
+  await expect(page.locator('header').getByRole('search')).toBeVisible()
+  await expect(page.getByRole('search')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Threads', exact: true })).toHaveCount(0)
   await page.getByRole('search').getByRole('button').click()
   await page.getByRole('button', { name: 'People', exact: true }).last().click()
   await expect(page.getByRole('link', { name: 'Search Result', exact: true })).toBeVisible()
   await page.screenshot({ path: info.outputPath('search-after.png'), fullPage: true })
 })
+test('search trailing slash keeps header input and narrow navigation visible', async ({ page }) => {
+  await mockApi(page)
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/search/?q=Sample&type=people')
+  const input = page.getByLabel('Search people, posts and media')
+  await expect(input).toHaveValue('Sample')
+  const profile = page.locator('.header-navigation').getByRole('button', { name: 'Profile', exact: true })
+  await expect(profile).toBeVisible()
+  const box = await profile.boundingBox()
+  expect(box.x + box.width).toBeLessThanOrEqual(320)
+  await input.fill('New query')
+  await input.press('Enter')
+  await expect(input).toHaveValue('New query')
+  await page.goBack()
+  await expect(input).toHaveValue('Sample')
+})
+
 test('notifications open a real post detail link', async ({ page }) => {
   await mockApi(page)
   await page.goto('/connections')
@@ -531,4 +551,28 @@ test('pending profile connection request cannot be dismissed and resubmitted', a
   expect(sends).toBe(1)
   release()
   await expect(page.getByRole('menu')).toHaveCount(0)
+})
+
+test('search post and media audience tabs preserve all preview results', async ({ page }, info) => {
+  await mockApi(page)
+  await page.route('**/user/search?**', route => {
+    const people = new URL(route.request().url()).searchParams.get('type') === 'people'
+    return route.fulfill({ json: { status: true, data: people ? [] : [
+      { _id: postId, postType: 2, description: 'Personal search result', fname: 'Personal', mediaType: 'image', media: '/assets/logo_icons/profile_alt.avif' },
+      { _id: other, postType: 1, description: 'Professional search result', fname: 'Professional', mediaType: 'image', media: '/assets/logo_icons/profile_alt.avif' },
+    ] } })
+  })
+  await page.goto('/search?q=Sample&type=posts')
+  await expect(page.getByText('Personal search result', { exact: true })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Post audience' }).getByRole('button', { name: 'Professional', exact: true }).click()
+  await expect(page.getByText('Personal search result', { exact: true })).toHaveCount(0)
+  await page.getByRole('navigation', { name: 'Result categories' }).getByRole('button', { name: 'All', exact: true }).click()
+  await expect(page.getByText('Personal search result', { exact: true })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('search-all-after.png'), fullPage: true })
+  await page.getByRole('navigation', { name: 'Result categories' }).getByRole('button', { name: 'Media', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'View post by Personal' })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Post audience' }).getByRole('button', { name: 'Professional', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'View post by Personal' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'View post by Professional' })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('search-media-after.png'), fullPage: true })
 })

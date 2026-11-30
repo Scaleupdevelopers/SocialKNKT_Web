@@ -14,13 +14,14 @@ const categories = {
   people: 'People',
   posts: 'Posts',
   media: 'Media',
-  threads: 'Threads',
 }
 
 export function Search() {
   const [params, setParams] = useSearchParams()
   const query = (params.get('q') || '').trim()
-  const category = Object.hasOwn(categories, params.get('type')) ? params.get('type') : 'all'
+  const category = Object.hasOwn(categories, params.get('type'))
+    ? params.get('type')
+    : 'all'
   const select = (type) => setParams({ q: query, type })
   return (
     <main className="search-page">
@@ -39,22 +40,23 @@ export function Search() {
           </aside>
         )}
         <section className="search-main" aria-label="Search results">
-          <SearchQueryForm
-            key={query}
-            query={query}
-            onSubmit={(q) => setParams({ q, type: category })}
-          />
           <nav className="search-tabs" aria-label="Result categories">
             {Object.entries(categories).map(([key, label]) => (
-              <button key={key} aria-pressed={category === key} onClick={() => select(key)}>
+              <button
+                key={key}
+                aria-pressed={category === key}
+                onClick={() => select(key)}
+              >
                 {label}
               </button>
             ))}
           </nav>
           {!query ? (
-            <p role="status">Enter a search term to find people, posts and threads.</p>
+            <p role="status">
+              Use the search bar in the header to find people, posts and media.
+            </p>
           ) : (
-            (category === 'all' ? ['people', 'posts', 'threads'] : [category]).map((kind) => (
+            (category === 'all' ? ['people', 'posts'] : [category]).map((kind) => (
               <SearchResults
                 key={`${query}:${kind}`}
                 kind={kind}
@@ -71,36 +73,8 @@ export function Search() {
   )
 }
 
-function SearchQueryForm({ query, onSubmit }) {
-  const [value, setValue] = useState(query)
-  return (
-    <form
-      className="search-query"
-      role="search"
-      onSubmit={(event) => {
-        event.preventDefault()
-        onSubmit(value.trim())
-      }}
-    >
-      <label className="search-query-label" htmlFor="discovery-query">
-        Search people, posts and threads
-      </label>
-      <div>
-        <input
-          id="discovery-query"
-          type="search"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          placeholder="Search Social KNKT"
-          maxLength={200}
-        />
-        <button type="submit">Search</button>
-      </div>
-    </form>
-  )
-}
-
 function SearchResults({ kind, query, preview, onSeeAll, onMedia }) {
+  const [audience, setAudience] = useState(0)
   const [items, setItems] = useState([])
   const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -137,17 +111,33 @@ function SearchResults({ kind, query, preview, onSeeAll, onMedia }) {
       active.current = false
     }
   }, [load])
-  const visible = preview ? items.slice(0, 3) : items
+  const filtered = items.filter(
+    (item) =>
+      preview ||
+      !audience ||
+      Number(item.postType) === audience ||
+      Number(item.postType) === 3,
+  )
+  const visible = preview ? filtered.slice(0, kind === 'posts' ? 2 : 3) : filtered
   return (
     <section className="search-results" aria-label={categories[kind]}>
       <div className="search-heading">
         <h2>{categories[kind]}</h2>
         {preview && <button onClick={onSeeAll}>See All</button>}
       </div>
-      {kind === 'posts' && (
-        <p className="search-note">Searchable posts include photos and videos.</p>
-      )}
-      <div className={kind === 'media' ? 'search-media' : 'search-items'}>
+      <SearchAudienceTabs
+        kind={kind}
+        preview={preview}
+        audience={audience}
+        onChange={setAudience}
+      />
+      <div
+        className={
+          kind === 'media'
+            ? 'search-media'
+            : `search-items ${kind === 'people' ? 'search-people-list' : ''}`
+        }
+      >
         {visible.map((item) => (
           <SearchResult
             key={entityId(item)}
@@ -164,7 +154,7 @@ function SearchResults({ kind, query, preview, onSeeAll, onMedia }) {
         loading={loading}
         error={error}
         kind={kind}
-        count={items.length}
+        count={hasMore ? Math.max(1, filtered.length) : filtered.length}
         onRetry={() => load(page)}
       />
       <AutoLoadMore
@@ -220,46 +210,89 @@ function SearchFeedback({ loading, error, kind, count, onRetry }) {
 }
 
 function SearchResult({ kind, item, onDeleted }) {
+  if (kind === 'people') return <SearchPerson item={item} />
+  if (kind === 'media') return <SearchMediaItem item={item} />
+  return <PostCard post={item} onDeleted={onDeleted} />
+}
+function SearchPerson({ item }) {
   const [connecting, setConnecting] = useState(false)
   const id = entityId(item)
-  const name = [item.fname, item.lname].filter(Boolean).join(' ') || item.username || 'User'
-  if (kind === 'people')
-    return (
-      <>
-        <article className="search-person">
-          <img src={item.image || '/assets/logo_icons/profile_alt.avif'} alt="" />
-          <div>
-            <Link to={`/profile?userId=${encodeURIComponent(id)}`}>{name}</Link>
-            <p>@{item.username}</p>
-          </div>
-          <button className="search-profile" onClick={() => setConnecting(true)}>
-            Connect
-          </button>
-        </article>
-        {connecting && <ConnectionManager userId={id} onClose={() => setConnecting(false)} />}
-      </>
-    )
-  if (kind === 'media')
-    return (
-      <Link to={`/home?postId=${encodeURIComponent(id)}`} aria-label={`View post by ${name}`}>
-        {item.mediaType === 'video' && !item.thumbnail ? (
-          <video src={item.media} muted preload="metadata" />
-        ) : (
-          <img src={item.thumbnail || item.media} alt={item.description || `Post by ${name}`} />
-        )}
-      </Link>
-    )
-  if (kind === 'threads')
-    return (
-      <article className="feed-post">
-        <h3>
-          <Link to={`/knkt?threadId=${encodeURIComponent(id)}`}>
-            {item.title || item.question || 'View thread'}
-          </Link>
-        </h3>
-        <p>{item.body}</p>
-        <small>{name}</small>
+  const name =
+    [item.fname, item.lname].filter(Boolean).join(' ') || item.username || 'User'
+  return (
+    <>
+      <article className="search-person">
+        <img src={item.image || '/assets/logo_icons/profile_alt.avif'} alt="" />
+        <div>
+          <Link to={`/profile?userId=${encodeURIComponent(id)}`}>{name}</Link>
+          {item.username && <p>@{item.username}</p>}
+          <SearchPersonDetails item={item} />
+        </div>
+        <button className="search-profile" onClick={() => setConnecting(true)}>
+          Connect
+        </button>
       </article>
-    )
-  return <PostCard post={item} onDeleted={onDeleted} />
+      {connecting && (
+        <ConnectionManager userId={id} onClose={() => setConnecting(false)} />
+      )}
+    </>
+  )
+}
+function SearchMediaItem({ item }) {
+  const id = entityId(item)
+  const name =
+    [item.fname, item.lname].filter(Boolean).join(' ') || item.username || 'User'
+  return (
+    <Link
+      to={`/home?postId=${encodeURIComponent(id)}`}
+      aria-label={`View post by ${name}`}
+    >
+      {item.mediaType === 'video' && !item.thumbnail ? (
+        <video src={item.media} muted preload="metadata" />
+      ) : (
+        <img
+          src={item.thumbnail || item.media}
+          alt={item.description || `Post by ${name}`}
+        />
+      )}
+    </Link>
+  )
+}
+
+function SearchPersonDetails({ item }) {
+  const job =
+    item.jobTitle || item.workExperiences?.find((work) => work.jobTitle)?.jobTitle
+  const count = item.totalNoOfConnections
+  const details = [job, Number.isFinite(count) ? `${count} Connections` : null].filter(
+    Boolean,
+  )
+  const location = [item.cityName, item.countryName].filter(Boolean).join(', ')
+  return (
+    <>
+      {details.length > 0 && <small>{details.join(' • ')}</small>}
+      {location && <small className="search-person-location">{location}</small>}
+    </>
+  )
+}
+
+function SearchAudienceTabs({ kind, preview, audience, onChange }) {
+  if (preview || kind === 'people') return null
+  return (
+    <nav className="search-audience-tabs" aria-label="Post audience">
+      {[
+        [0, 'All'],
+        [2, 'Personal'],
+        [1, 'Professional'],
+      ].map(([value, label]) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={audience === value}
+          onClick={() => onChange(value)}
+        >
+          {label}
+        </button>
+      ))}
+    </nav>
+  )
 }

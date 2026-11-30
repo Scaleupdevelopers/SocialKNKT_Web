@@ -29,25 +29,23 @@ function Navigation() {
   const navigate = useNavigate()
   return <button onClick={() => navigate('/search?q=new&type=people')}>New query</button>
 }
-it('submits an editable query and replaces results', async () => {
+it('replaces results after the header changes the URL query', async () => {
   searchContent.mockImplementation((kind, query) =>
     Promise.resolve({ data: [{ id: query, fname: `Result ${query}` }] }),
   )
   render(
     <MemoryRouter initialEntries={['/search?q=old&type=people']}>
+      <Navigation />
       <Search />
     </MemoryRouter>,
   )
   await screen.findByText('Result old')
-  fireEvent.change(screen.getByLabelText('Search people, posts and threads'), {
-    target: { value: ' new query ' },
-  })
-  fireEvent.submit(screen.getByRole('search'))
-  await screen.findByText('Result new query')
+  fireEvent.click(screen.getByText('New query'))
+  await screen.findByText('Result new')
   expect(screen.queryByText('Result old')).toBeNull()
-  expect(searchContent).toHaveBeenLastCalledWith('people', 'new query', 0)
+  expect(searchContent).toHaveBeenLastCalledWith('people', 'new', 0)
   fireEvent.click(screen.getByText('Connect'))
-  expect(screen.getByRole('dialog').textContent).toBe('Connection for new query')
+  expect(screen.getByRole('dialog').textContent).toBe('Connection for new')
 })
 it('ignores an old query response after navigation', async () => {
   let resolveOld
@@ -72,7 +70,10 @@ it('ignores an old query response after navigation', async () => {
 it('retries the same failed page and keeps existing results', async () => {
   searchContent
     .mockResolvedValueOnce({
-      data: Array.from({ length: 10 }, (_, i) => ({ id: String(i), fname: `Person ${i}` })),
+      data: Array.from({ length: 10 }, (_, i) => ({
+        id: String(i),
+        fname: `Person ${i}`,
+      })),
     })
     .mockRejectedValueOnce(new Error())
     .mockResolvedValueOnce({ data: [{ id: '10', fname: 'Last person' }] })
@@ -93,6 +94,66 @@ it('retries the same failed page and keeps existing results', async () => {
   fireEvent.click(await screen.findByText('Retry'))
   await screen.findByText('Last person')
   expect(screen.getByText('Person 0')).toBeTruthy()
-  await waitFor(() => expect(searchContent).toHaveBeenLastCalledWith('people', 'person', 1))
+  await waitFor(() =>
+    expect(searchContent).toHaveBeenLastCalledWith('people', 'person', 1),
+  )
   expect(searchContent.mock.calls.map((call) => call[2])).toEqual([0, 1, 1])
+})
+
+it('has only the four design categories and no page search form or thread request', async () => {
+  searchContent.mockResolvedValue({ data: [] })
+  render(
+    <MemoryRouter initialEntries={['/search?q=test&type=threads']}>
+      <Search />
+    </MemoryRouter>,
+  )
+  await waitFor(() => expect(searchContent).toHaveBeenCalledTimes(2))
+  expect(searchContent.mock.calls.map((call) => call[0])).toEqual(['people', 'posts'])
+  expect(screen.queryByRole('search')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Threads' })).toBeNull()
+})
+
+it('filters loaded posts by audience without changing raw pagination', async () => {
+  searchContent.mockResolvedValue({
+    data: [
+      { id: 'p', postType: 2, description: 'Personal result' },
+      { id: 'w', postType: 1, description: 'Professional result' },
+      { id: 'b', postType: 3, description: 'Shared result' },
+    ],
+  })
+  render(
+    <MemoryRouter initialEntries={['/search?q=test&type=posts']}>
+      <Search />
+    </MemoryRouter>,
+  )
+  await screen.findByText('Personal result')
+  fireEvent.click(screen.getByRole('button', { name: 'Professional', exact: true }))
+  expect(screen.queryByText('Personal result')).toBeNull()
+  expect(screen.getByText('Professional result')).toBeVisible()
+  expect(screen.getByText('Shared result')).toBeVisible()
+  expect(searchContent).toHaveBeenCalledTimes(1)
+})
+
+it('shows unfiltered previews after switching from Professional posts to All', async () => {
+  searchContent.mockImplementation((kind) =>
+    Promise.resolve({
+      data:
+        kind === 'people'
+          ? []
+          : [
+              { id: 'p', postType: 2, description: 'Personal preview' },
+              { id: 'w', postType: 1, description: 'Professional preview' },
+            ],
+    }),
+  )
+  render(
+    <MemoryRouter initialEntries={['/search?q=test&type=posts']}>
+      <Search />
+    </MemoryRouter>,
+  )
+  await screen.findByText('Personal preview')
+  fireEvent.click(screen.getByRole('button', { name: 'Professional', exact: true }))
+  expect(screen.queryByText('Personal preview')).toBeNull()
+  fireEvent.click(screen.getAllByRole('button', { name: 'All', exact: true })[0])
+  expect(screen.getByText('Personal preview')).toBeVisible()
 })
