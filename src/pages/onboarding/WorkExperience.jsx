@@ -1,4 +1,3 @@
-import { LoadingSkeleton } from '../../components/common/RequestState'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
@@ -588,23 +587,18 @@ function DateDropdown({ label, value, options, onChange, loading = false }) {
     <div ref={dropdownRef} className={`date-dropdown ${isOpen ? 'is-open' : ''}`}>
       <button
         className="date-dropdown-trigger"
-        disabled={loading}
+        aria-expanded={isOpen}
         type="button"
         onClick={() => setIsOpen((open) => !open)}
       >
         {selectedOption?.label || label}
         <span className="date-dropdown-arrow" />
       </button>
-      {loading && (
-        <LoadingSkeleton
-          label={`Loading ${label.replace('Select ', '')}…`}
-          variant="field"
-          count={1}
-        />
-      )}
-      {isOpen && !loading && (
+      {isOpen && (
         <div className="date-dropdown-menu" role="listbox">
-          {normalizedOptions.map((option) => (
+          {loading ? (
+            <button type="button" disabled><span role="status">Loading...</span></button>
+          ) : normalizedOptions.map((option) => (
             <button
               key={option.value}
               className={String(option.value) === String(value) ? 'selected' : ''}

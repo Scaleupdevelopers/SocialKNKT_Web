@@ -1,4 +1,3 @@
-import { LoadingSkeleton } from '../../components/common/RequestState'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getCities, getCountries, getStates } from '../../action/action'
@@ -427,7 +426,7 @@ function EducationField({ label, placeholder, value, onChange, hasError = false 
   )
 }
 
-function YearDropdown({ label, value, onChange, disabled = false, options = educationYears }) {
+function YearDropdown({ label, value, onChange, disabled = false, loading = false, options = educationYears }) {
   const dropdownRef = useRef(null)
   const [isOpen, setIsOpen] = useState(false)
   const normalizedOptions = options.map((option) =>
@@ -468,7 +467,9 @@ function YearDropdown({ label, value, onChange, disabled = false, options = educ
 
       {isOpen && !disabled && (
         <div className="education-year-menu" role="listbox">
-          {normalizedOptions.map((item) => {
+          {loading ? (
+            <button type="button" disabled><span role="status">Loading...</span></button>
+          ) : normalizedOptions.map((item) => {
             return (
               <button
                 key={item.value}
@@ -491,20 +492,7 @@ function YearDropdown({ label, value, onChange, disabled = false, options = educ
 }
 
 function OptionDropdown({ label, value, options, onChange, loading }) {
-  return (
-    <div>
-      <YearDropdown
-        label={label}
-        value={value}
-        options={options}
-        onChange={onChange}
-        disabled={loading}
-      />
-      {loading && (
-        <LoadingSkeleton label={`Loading ${label.toLowerCase()}…`} variant="field" count={1} />
-      )}
-    </div>
-  )
+  return <YearDropdown label={label} value={value} options={options} onChange={onChange} loading={loading} />
 }
 
 // Each effect owns its request; obsolete responses must not change options or feedback.

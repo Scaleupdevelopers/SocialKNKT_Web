@@ -1617,3 +1617,27 @@ test('long block list scrolls internally and searches all returned users without
   await expect(list.locator('.blocked-user-row')).toHaveCount(35)
   expect(reads).toBe(initialReads)
 })
+
+for (const routePath of ['/work-experience', '/education', '/location']) {
+  test(`signup ${routePath} dropdown loading stays inside the menu`, async ({ page }, info) => {
+    await mockApi(page)
+    let release
+    const gate = new Promise(resolve => { release = resolve })
+    await page.route('**/user/get-country', async route => {
+      await gate
+      await route.fulfill({ json: { status: true, data: [{ id: 'ca', name: 'Canada' }] } })
+    })
+    await page.goto(routePath)
+    const country = page.getByRole('button', { name: routePath === '/work-experience' ? 'Country' : 'Select country', exact: true })
+    await expect(country).toBeEnabled()
+    await expect(page.locator('.loading-skeleton')).toHaveCount(0)
+    await expect(page.getByText('Loading...', { exact: true })).toHaveCount(0)
+    await country.click()
+    await expect(page.getByRole('listbox')).toContainText('Loading...')
+    await page.screenshot({ path: info.outputPath('signup-dropdown-loading.png') })
+    release()
+    await expect(page.getByText('Loading...', { exact: true })).toHaveCount(0)
+    await page.getByRole('listbox').getByText('Canada', { exact: true }).click()
+    await expect(page.getByRole('button', { name: routePath === '/work-experience' ? 'Country' : 'Canada', exact: true })).toHaveText('Canada')
+  })
+}

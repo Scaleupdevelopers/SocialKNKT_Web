@@ -157,7 +157,7 @@ describe.each([
   ['Location', Location, '/pronunciation'],
   ['WorkExperience', WorkExperience, '/education'],
 ])('%s async boundaries', (name, Component, nextPath) => {
-  it('shows field shimmers beside stable disabled geography controls', async () => {
+  it('shows loading only inside an opened geography dropdown without shimmers', async () => {
     const requests = [deferred(), deferred(), deferred()]
     getCountries.mockReturnValue(requests[0].promise)
     getStates.mockReturnValue(requests[1].promise)
@@ -174,13 +174,15 @@ describe.each([
     ]
     for (const [index, [label, option, id]] of fields.entries()) {
       const control = within(screen.getByText(label).parentElement).getByRole('button')
-      expect(control).toBeDisabled()
+      expect(control).toBeEnabled()
       expect(control).toHaveTextContent(`Select ${label.toLowerCase()}`)
-      const skeleton = screen.getByRole('status', { name: `Loading ${label.toLowerCase()}…` })
-      expect(skeleton).toHaveClass('loading-skeleton-field')
-      expect(skeleton.querySelector('.loading-skeleton-label')).toHaveTextContent('Loading')
+      expect(document.querySelector('.loading-skeleton')).toBeNull()
+      expect(screen.queryByRole('status')).toBeNull()
+      fireEvent.click(control)
+      expect(within(screen.getByRole('listbox')).getByRole('status')).toHaveTextContent('Loading...')
       await act(async () => requests[index].resolve({ data: [{ id, name: option }] }))
-      expect(skeleton).not.toBeInTheDocument()
+      expect(screen.queryByRole('status')).toBeNull()
+      fireEvent.click(control)
       await select(label, option)
     }
   })

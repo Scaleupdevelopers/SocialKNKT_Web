@@ -1,4 +1,3 @@
-import { LoadingSkeleton } from '../../components/common/RequestState'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getCities, getCountries, getStates } from '../../action/action'
@@ -474,7 +473,7 @@ function OptionDropdown({ label, value, options, onChange, hasError = false, loa
       <span>{label}</span>
       <button
         className="location-year-trigger"
-        disabled={loading}
+        aria-expanded={isOpen}
         type="button"
         onClick={() => setIsOpen((open) => !open)}
       >
@@ -484,12 +483,11 @@ function OptionDropdown({ label, value, options, onChange, hasError = false, loa
         </span>
         <span className="location-year-arrow" aria-hidden="true" />
       </button>
-      {loading && (
-        <LoadingSkeleton label={`Loading ${label.toLowerCase()}…`} variant="field" count={1} />
-      )}
-      {isOpen && !loading && (
+      {isOpen && (
         <div className="location-year-menu" role="listbox">
-          {options.map((option) => (
+          {loading ? (
+            <button type="button" disabled><span role="status">Loading...</span></button>
+          ) : options.map((option) => (
             <button
               key={option.value}
               type="button"
