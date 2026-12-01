@@ -98,3 +98,8 @@ it('rejects when the response body stalls after headers arrive', async () => {
     await result
   } finally { vi.useRealTimers() }
 })
+
+it('rejects a proxy HTML response even when HTTP status is 200', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html></html>', { status: 200 })))
+  await expect(postRequest('user/post', { description: 'Test' })).rejects.toThrow('Unexpected server response')
+})

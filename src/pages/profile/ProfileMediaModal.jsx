@@ -94,8 +94,14 @@ function PdfPreview({ url, onRetry }) {
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let active = true
-    const task = loadPdfDocument(url)
-    task.promise.then((document) => { if (active) setPdf(document) })
+    let task
+    loadPdfDocument(url)
+      .then((loadingTask) => {
+        if (!active) return loadingTask.destroy()
+        task = loadingTask
+        return task.promise
+      })
+      .then((document) => { if (active) setPdf(document) })
       .catch(() => { if (active) setFailed(true) })
     return () => { active = false; task?.destroy() }
   }, [url])

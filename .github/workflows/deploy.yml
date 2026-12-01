@@ -8,7 +8,6 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -16,14 +15,40 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 22.22.2
           cache: npm
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build frontend
-        run: npm run build
+      - name: Run unit tests
+        run: npm test -- --maxWorkers=4
+
+      - name: Validate configuration and build frontend
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_SOCKET_URL: ${{ vars.VITE_SOCKET_URL }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_CHAT_MEDIA_ORIGIN: ${{ vars.VITE_CHAT_MEDIA_ORIGIN }}
+        run: |
+          : "${VITE_API_URL:?Set the production API base or /api}"
+          : "${VITE_SOCKET_URL:?Set the production chat socket origin}"
+          : "${VITE_FIREBASE_API_KEY:?Set the Firebase client API key}"
+          : "${VITE_FIREBASE_AUTH_DOMAIN:?Set the Firebase auth domain}"
+          : "${VITE_FIREBASE_PROJECT_ID:?Set the Firebase project ID}"
+          : "${VITE_FIREBASE_APP_ID:?Set the Firebase app ID}"
+          : "${VITE_CHAT_MEDIA_ORIGIN:?Set the production chat media origin}"
+
+          npm run build
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Smoke test the production build
+        run: node tests/production-smoke.mjs
 
       - name: Prepare SSH
         run: |

@@ -20,6 +20,8 @@ import { AutoLoadMore, LoadingSkeleton } from '../../components/common/RequestSt
 import './Flicks.css'
 import { CommentsModal } from '../../components/modals/CommentsModal/CommentsModal'
 
+const FLICK_VIEW_THRESHOLD = 0.7
+
 export function Flicks() {
   const [params] = useSearchParams()
   const saved = params.get('saved') === 'true'
@@ -130,7 +132,7 @@ function FlickFeed({ saved }) {
         entries.forEach((entry) => {
           const video = entry.target
 
-          if (entry.isIntersecting) {
+          if (entry.intersectionRatio >= FLICK_VIEW_THRESHOLD) {
             video.play().catch(() => {})
             const id = video.dataset.postId
             if (id && !viewed.current.has(id)) {
@@ -147,7 +149,7 @@ function FlickFeed({ saved }) {
           })
         }
       },
-      { threshold: 0.7 },
+      { root: feedRef.current, threshold: FLICK_VIEW_THRESHOLD },
     )
 
     videos.forEach((video) => observer.observe(video))
@@ -221,7 +223,9 @@ function FlickFeedFeedback({ isLoading, loadingMore, loadError, hasMore, onLoad 
         </p>
       )}
       {!isLoading && loadingMore && (
-        <LoadingSkeleton label="Loading more flicks…" variant="media" count={1} />
+        <div className="flicks-pagination-feedback">
+          <LoadingSkeleton label="Loading more flicks…" variant="media" count={1} />
+        </div>
       )}
       <AutoLoadMore
         hasMore={hasMore}
@@ -260,7 +264,7 @@ function FlickFeedStart({ isLoading, loadError, count, saved }) {
 function FlickCard({ flick, isSaved, onToggleSaved, onDeleted }) {
   const { profile } = useProfile()
   const videoRef = useRef(null)
-  const [isPlaying, setIsPlaying] = useState(true)
+  const [isPlaying, setIsPlaying] = useState(false)
   const [isMuted, setIsMuted] = useState(true)
   const [isCommentsOpen, setIsCommentsOpen] = useState(false)
   const [isShareOpen, setIsShareOpen] = useState(false)
@@ -479,7 +483,6 @@ function FlickVideo({
         data-post-id={entityId(flick)}
         src={flick.media}
         poster={flick.thumbnail}
-        autoPlay
         muted={isMuted}
         playsInline
         preload="metadata"

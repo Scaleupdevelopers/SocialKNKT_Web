@@ -67,7 +67,7 @@ export const request = async (path, data, method, allowFailure = false) => {
     } catch {
       throw new Error('Unable to connect. Check your connection and try again.')
     }
-    const responseData = await response.json().catch(() => ({}))
+    const responseData = await response.json().catch(() => null)
     if (controller.signal.aborted) throw new Error('Request timed out. Please try again.')
     clearUnauthorizedSession(response.status, loginData)
     validateResponse(response, responseData, allowFailure)
@@ -85,12 +85,15 @@ function clearUnauthorizedSession(status, loginData) {
 }
 
 function validateResponse(response, responseData, allowFailure) {
-  if (!response.ok || (responseData.status === false && !allowFailure)) {
+  if (!response.ok || (responseData?.status === false && !allowFailure)) {
     const message =
       response.status >= 500
         ? 'Unable to complete this request. Please try again.'
-        : responseData.message || 'Unable to complete this request. Please try again.'
+        : responseData?.message || 'Unable to complete this request. Please try again.'
     throw new Error(message)
+  }
+  if (!responseData || typeof responseData !== 'object' || Array.isArray(responseData)) {
+    throw new Error('Unexpected server response. Please try again.')
   }
 }
 

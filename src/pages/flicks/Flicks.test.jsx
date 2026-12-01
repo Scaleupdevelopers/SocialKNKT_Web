@@ -115,8 +115,11 @@ it('batches visible flicks and does not count repeated visibility', async () => 
     play: vi.fn().mockResolvedValue(),
     pause: vi.fn(),
   }
-  intersect([{ target, isIntersecting: true }])
-  intersect([{ target, isIntersecting: true }])
+  intersect([{ target, intersectionRatio: 0.4 }])
+  expect(target.play).not.toHaveBeenCalled()
+  expect(recordPostViews).not.toHaveBeenCalled()
+  intersect([{ target, intersectionRatio: 0.75 }])
+  intersect([{ target, intersectionRatio: 0.8 }])
   expect(recordPostViews).toHaveBeenCalledExactlyOnceWith(['flick-1'])
 })
 it('retains a flick after deletion failure and removes it after retry without reloading', async () => {

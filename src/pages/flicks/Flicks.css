@@ -26,9 +26,17 @@
   display: none;
 }
 
-.flicks-feed > .loading-skeleton {
+.flicks-feed > .loading-skeleton,
+.flicks-pagination-feedback {
   flex: 0 0 auto;
   width: min(620px, 100%);
+}
+
+.flicks-pagination-feedback {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  pointer-events: none;
 }
 
 .flick-feed-card {

@@ -151,7 +151,10 @@ test('flicks and saved flicks keep their cards while the next page loads', async
     const feedBounds = await page.locator('.flicks-feed').boundingBox()
     expect(feedBounds.height).toBeGreaterThan(page.viewportSize().height / 2)
     expect(feedBounds.y + feedBounds.height).toBeLessThanOrEqual(page.viewportSize().height + 1)
-    if (saved) await expect(page.getByRole('link', { name: 'All Flicks' })).toBeInViewport()
+    if (saved) {
+      const navigation = page.getByRole('navigation', { name: 'Primary navigation' })
+      await expect(navigation.getByRole('button', { name: 'Flicks', exact: true })).toBeInViewport()
+    }
     await page.screenshot({
       path: test.info().outputPath(`flicks-${saved}-pagination-after.png`),
     })

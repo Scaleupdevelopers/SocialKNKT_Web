@@ -39,6 +39,8 @@ const mount = (url = '/connections') =>
 let intersect
 beforeEach(() => {
   vi.clearAllMocks()
+  getProfileConnections.mockReset()
+  intersect = undefined
   useProfile.mockReturnValue({ profile: { id: 'me' }, authToken: 'session-a', refreshProfile: vi.fn() })
   vi.stubGlobal(
     'IntersectionObserver',
@@ -68,6 +70,7 @@ describe('Connections integration', () => {
     mount()
     await screen.findByText('Member 0 Member')
     expect(screen.queryByRole('button', { name: /Load more/i })).toBeNull()
+    await waitFor(() => expect(intersect).toBeTypeOf('function'))
     act(() => {
       intersect([{ isIntersecting: true }])
       intersect([{ isIntersecting: true }])

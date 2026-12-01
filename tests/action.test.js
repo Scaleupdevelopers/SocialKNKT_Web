@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 
 import {
   uploadFile,
+  createPost,
   answerConnection,
   getConnectedProfileContent,
   getIncomingConnection,
@@ -20,6 +21,12 @@ beforeEach(() => {
     vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: true }) }),
   )
 })
+it('requires an explicit success status before confirming post creation', async () => {
+  fetch.mockResolvedValueOnce(new Response('{}', { status: 200 }))
+  await expect(createPost({ description: 'Test' })).rejects.toThrow('Unable to confirm')
+  await expect(createPost({ description: 'Test' })).resolves.toEqual({ status: true })
+})
+
 it('lets the backend select other-profile flicks for the current connection', async () => {
   await getOtherUserFlicks('user-a', 2, 5)
   expect(fetch).toHaveBeenLastCalledWith(

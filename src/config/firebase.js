@@ -10,8 +10,16 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 }
 
-const firebaseApp = initializeApp(firebaseConfig)
-export const firebaseAuth = getAuth(firebaseApp)
+function initializeSocialAuth() {
+  if (!firebaseConfig.apiKey || !firebaseConfig.authDomain || !firebaseConfig.projectId) return null
+  try {
+    return getAuth(initializeApp(firebaseConfig))
+  } catch {
+    return null
+  }
+}
+
+export const firebaseAuth = initializeSocialAuth()
 export const googleProvider = new GoogleAuthProvider()
 googleProvider.setCustomParameters({ prompt: 'select_account' })
 export const appleProvider = new OAuthProvider('apple.com')

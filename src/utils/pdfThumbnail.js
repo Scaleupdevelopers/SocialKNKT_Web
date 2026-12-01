@@ -1,15 +1,19 @@
-import * as pdfjsLib from 'pdfjs-dist'
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker
+async function loadPdfLibrary() {
+  const pdfjs = await import('pdfjs-dist')
+  pdfjs.GlobalWorkerOptions.workerSrc = pdfWorker
+  return pdfjs
+}
 
-export function loadPdfDocument(url) {
-  return pdfjsLib.getDocument({ url, isEvalSupported: false })
+export async function loadPdfDocument(url) {
+  const pdfjs = await loadPdfLibrary()
+  return pdfjs.getDocument({ url, isEvalSupported: false })
 }
 
 export async function createPdfThumbnail(file) {
-  const bytes = await file.arrayBuffer()
-  const pdf = await pdfjsLib.getDocument({ data: bytes }).promise
+  const [pdfjs, bytes] = await Promise.all([loadPdfLibrary(), file.arrayBuffer()])
+  const pdf = await pdfjs.getDocument({ data: bytes, isEvalSupported: false }).promise
   const page = await pdf.getPage(1)
   const viewport = page.getViewport({ scale: 1.4 })
   const canvas = document.createElement('canvas')

@@ -224,7 +224,9 @@ export const deleteAccount = async () => {
 }
 
 export const createPost = async (data) => {
-  return postRequest('user/post', data)
+  const response = await postRequest('user/post', data)
+  if (response.status !== true) throw new Error('Unable to confirm the post was created.')
+  return response
 }
 
 export const getUserProfile = async () => {

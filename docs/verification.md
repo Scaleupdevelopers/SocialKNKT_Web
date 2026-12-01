@@ -17,7 +17,7 @@ The action contract tests also guard the single API module and prevent direct HT
 
 ## Local setup
 
-Use npm and the committed package-lock.json (`npm ci`). The existing CI selects Node 22; there is no narrower runtime pin. Copy `.env.example` into an ignored local environment file and supply the approved environment's public client configuration. Firebase initialization requires valid project configuration for normal interactive use. Never put private service credentials in VITE variables.
+Use npm and the committed package-lock.json (`npm ci`). CI uses Node 22.22.2. Copy `.env.example` into an ignored local environment file and supply the approved environment's public client configuration. Email sign-in and public routes can initialize without Firebase configuration. Google and Apple sign-in require the configured Firebase project. Never put private service credentials in VITE variables.
 
 Set `VITE_SOCKET_URL` to the socket origin matching the API environment. Mobile source identifies `https://dev-api.socialknkt.com` for staging; that does not verify the deployment or authorize using its data. Without socket configuration, chat history remains readable and sending is disabled with reconnect feedback.
 
@@ -28,9 +28,21 @@ After pulling/copying changes that update package-lock.json, stop the local Vite
 - `npm run lint`: repository Oxlint rules; distinguish warnings from errors.
 - `npm test`: API contract, component, pagination, retry, duplicate submission, profile and account isolation regression tests in jsdom.
 - `npm run build`: production compilation; this does not establish deployed functionality.
+- `npx playwright install chromium` and `node tests/production-smoke.mjs`: serve the compiled build and verify that the login screen renders without a startup exception.
 - `npm run test:e2e`: Chrome at desktop 1440×1024 and emulated iPhone 13. Requires Google Chrome installed. Runs its own server on 127.0.0.1:5175 with synthetic Firebase configuration, synthetic accounts and intercepted API responses. No shared API writes are needed. Screenshots and failure traces are ignored under `test-results/`.
 
 Browser coverage exercises connection filters and requests, profile persistence, search, notification navigation, chat history/offline state and contact email entry. Unit coverage includes socket lifecycle and profile upload contracts. Visual evidence must be retained in the approved private evidence location, with revision, viewport and mocked/live environment labels; do not commit personal screenshots or tokens.
+
+## Production build configuration
+
+Set GitHub Actions repository variables for `VITE_API_URL`, `VITE_SOCKET_URL`,
+`VITE_CHAT_MEDIA_ORIGIN`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`,
+`VITE_FIREBASE_PROJECT_ID`, and `VITE_FIREBASE_APP_ID` using the approved
+production configuration. The deployment workflow runs unit tests, validates
+these variables, builds, and verifies browser startup before uploading files.
+The production dependency audit still reports moderate findings in the
+Socket.IO 2.x client tree. Coordinate a transport upgrade with the backend and
+verify chat subscriptions and reconnect against a matching environment.
 
 ## Behavior and limitations
 

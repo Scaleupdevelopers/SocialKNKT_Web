@@ -113,6 +113,7 @@ export function SignIn() {
   const handleAppleSignIn = async () => {
     setIsAppleSubmitting(true)
     try {
+      if (!firebaseAuth) throw new Error('Social sign-in is currently unavailable.')
       const result = await signInWithPopup(firebaseAuth, appleProvider)
       const socialProfile = appleSignupProfile(result)
       const ssoResponse = await ssoCheck(socialProfile)
@@ -139,6 +140,7 @@ export function SignIn() {
     setIsGoogleSubmitting(true)
 
     try {
+      if (!firebaseAuth) throw new Error('Social sign-in is currently unavailable.')
       const result = await signInWithPopup(firebaseAuth, googleProvider)
       const firebaseUser = result.user
       const ssoPayload = googleSignupProfile(firebaseUser)
