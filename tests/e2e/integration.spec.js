@@ -149,6 +149,84 @@ test('header action icons highlight the open panel or chat page', async ({ page 
   await expect(messages.locator('img')).toHaveCSS('filter', /drop-shadow\(rgba\(255, 255, 255, 0\.7\)/)
 })
 
+test('header New Post keeps the heading and Add options reachable', async ({ page }, info) => {
+  await mockApi(page)
+  await page.setViewportSize({ width: info.project.name === 'mobile' ? 320 : 969, height: 740 })
+  await page.goto('/home')
+  await page.getByRole('button', { name: 'New Post', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Post', exact: true })
+  const initialBounds = await dialog.boundingBox()
+  const add = dialog.getByRole('button', { name: 'Add', exact: true })
+  await add.click()
+  expect(await dialog.boundingBox()).toEqual(initialBounds)
+  const addBounds = await add.boundingBox()
+  const menuBounds = await dialog.locator('.post-add-menu').boundingBox()
+  expect(menuBounds.x).toBe(addBounds.x)
+  expect(menuBounds.y).toBeGreaterThanOrEqual(addBounds.y + addBounds.height)
+  const lastOption = dialog.getByRole('button', { name: 'Add Video Link', exact: true })
+  await page.screenshot({ path: info.outputPath('new-post-menu.png') })
+  await expect(dialog.getByRole('heading', { name: 'Post', exact: true })).toBeInViewport({ ratio: 1 })
+  await expect(dialog.getByRole('button', { name: 'Add a photo' })).toBeInViewport({ ratio: 1 })
+
+  await page.setViewportSize({ width: info.project.name === 'mobile' ? 320 : 969, height: 360 })
+  await lastOption.scrollIntoViewIfNeeded()
+  await expect(lastOption).toBeInViewport({ ratio: 1 })
+  await lastOption.click()
+  await expect(page.getByRole('heading', { name: 'Add Video Link' })).toBeVisible()
+})
+
+for (const surface of ['Header', 'Home', 'Profile']) {
+  test(`${surface} composer previews photos and shows Posting during upload and save`, async ({ page }, info) => {
+    await mockApi(page)
+    const uploadUrl = new URL('/test-photo-upload.png', info.project.use.baseURL).href
+    await page.route('**/api/v1/upload/sign?**', route =>
+      route.fulfill({ json: { status: true, data: uploadUrl } }))
+    let finishUpload
+    const uploadPending = new Promise(resolve => { finishUpload = resolve })
+    await page.route(uploadUrl, async route => {
+      await uploadPending
+      await route.fulfill({ status: 200 })
+    })
+    let finishPost
+    const postPending = new Promise(resolve => { finishPost = resolve })
+    await page.route('**/api/v1/user/post', async route => {
+      expect(route.request().postDataJSON()).toMatchObject({ media: uploadUrl, mediaType: 'image' })
+      await postPending
+      await route.fulfill({ json: { status: false, message: 'Test post failed' } })
+    })
+
+    await page.goto(surface === 'Profile' ? '/profile' : '/home')
+    if (surface === 'Profile') await page.getByRole('button', { name: 'Posts', exact: true }).click()
+    if (surface === 'Header') await page.getByRole('button', { name: 'New Post', exact: true }).click()
+    const composer = surface === 'Header' ? page.getByRole('dialog', { name: 'Post' }) : page.locator('.create-post')
+    const input = composer.getByLabel('Choose photo')
+    await input.setInputFiles({
+      name: 'preview.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=', 'base64'),
+    })
+    const preview = composer.getByRole('img', { name: 'Selected photo preview' })
+    await preview.evaluate(image => image.decode())
+    await expect(preview).toBeVisible()
+    const addBounds = await composer.getByRole('button', { name: 'Add', exact: true }).boundingBox()
+    expect((await preview.boundingBox()).y).toBeGreaterThanOrEqual(addBounds.y + addBounds.height)
+    await page.screenshot({ path: info.outputPath('attachment-preview.png') })
+
+    await composer.getByRole('button', { name: 'Post', exact: true }).click()
+    const posting = composer.getByRole('button', { name: 'Posting...' })
+    await expect(posting).toBeDisabled()
+    await expect(posting.locator('img, .post-submit-spinner')).toHaveCount(0)
+    const postRequest = page.waitForRequest(request => request.url().endsWith('/user/post') && request.method() === 'POST')
+    finishUpload()
+    await postRequest
+    await expect(posting).toBeDisabled()
+    finishPost()
+    await expect(composer.getByRole('button', { name: 'Post', exact: true })).toBeEnabled()
+    await expect(preview).toBeVisible()
+    await composer.getByRole('button', { name: 'Remove attachment' }).click()
+    await expect(preview).toHaveCount(0)
+  })
+}
+
 test('header highlights the current navigation section', async ({ page }) => {
   await mockApi(page)
   await page.goto('/home')

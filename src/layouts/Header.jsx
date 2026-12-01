@@ -1,3 +1,4 @@
+import { PostAttachmentPreview } from '../components/modals/PostAttachmentPreview'
 import { PostComposerDialog, PostComposerUser, PostComposerEditor } from '../components/modals/PostComposerContent'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -289,6 +290,16 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
     ['post_card_doc.svg', 'Add a document'],
   ]
 
+  function selectAttachment(event, type = 'video') {
+    const file = event.currentTarget.files?.[0]
+    if (!file) return
+    event.currentTarget.value = ''
+    setSelectedFile(file)
+    setVideoType(type)
+    setVideoLink('')
+    setIsAddMenuOpen(false)
+  }
+
   const handleAddOption = (label) => {
     setIsAddMenuOpen(false)
     if (label === 'Add a photo') photoInputRef.current?.click()
@@ -325,7 +336,7 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
         return
       }
 
-      if (event.target.closest('.post-profile-selector, .post-add-wrapper')) {
+      if (event.target.closest('.post-profile-selector, .post-modal-add, .post-add-menu')) {
         return
       }
 
@@ -378,7 +389,6 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
                   onClick={() => handleSubmit(videoLink)}
                   disabled={!videoLink.trim() || isSubmitting}
                 >
-                  {isSubmitting && <span className="post-submit-spinner" />}
                   {isSubmitting ? 'Posting...' : 'Add Link'}
                 </button>
               </div>
@@ -399,9 +409,10 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
         <input
           ref={photoInputRef}
           type="file"
+          aria-label="Choose photo"
           accept="image/*"
           hidden
-          onChange={(event) => setSelectedFile(event.target.files?.[0] || null)}
+          onChange={selectAttachment}
         />
         <input
           ref={videoInputRef}
@@ -409,13 +420,7 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
           type="file"
           accept="video/*"
           hidden
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (!file) return
-            setSelectedFile(file)
-            setVideoType('video')
-            setVideoLink('')
-          }}
+          onChange={selectAttachment}
         />
         <input
           ref={flickInputRef}
@@ -423,67 +428,60 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
           type="file"
           accept="video/*"
           hidden
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (!file) return
-            setSelectedFile(file)
-            setVideoType('flicks')
-            setVideoLink('')
-          }}
+          onChange={(event) => selectAttachment(event, 'flicks')}
         />
         <input
           ref={documentInputRef}
           type="file"
           accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
           hidden
-          onChange={(event) => setSelectedFile(event.target.files?.[0] || null)}
+          onChange={selectAttachment}
         />
 
         <div className="post-modal-actions">
-          <div className="post-add-wrapper">
-            <button
-              className="post-modal-add"
-              type="button"
-              onClick={() => setIsAddMenuOpen(!isAddMenuOpen)}
-            >
-              Add
-              <img src="/assets/logo_icons/postadddropdown.svg" alt="" />
-            </button>
+          <button
+            className="post-modal-add"
+            type="button"
+            disabled={isSubmitting}
+            onClick={() => setIsAddMenuOpen(!isAddMenuOpen)}
+          >
+            Add
+            <img src="/assets/logo_icons/postadddropdown.svg" alt="" />
+          </button>
 
-            {isAddMenuOpen && (
-              <div className="post-add-menu">
-                {addOptions
-                  .filter(
-                    ([, label]) => label !== 'Add a document' || profileType !== 'Personal',
-                  )
-                  .map(([icon, label]) => (
-                    <button
-                      type="button"
-                      key={label}
-                      onClick={() => {
-                        if (label === 'Create KNKT(n) Thread') {
-                          setIsAddMenuOpen(false)
-                          setIsAskShareOpen(true)
-                        } else if (
-                          label === 'Add a photo' ||
-                          label === 'Add a video' ||
-                          label === 'Add flicks' ||
-                          label === 'Add a document'
-                        ) {
-                          handleAddOption(label)
-                        } else if (label === 'Add Video Link') {
-                          setIsVideoLinkModalOpen(true)
-                          setIsAddMenuOpen(false)
-                        }
-                      }}
-                    >
-                      <img src={`/assets/logo_icons/${icon}`} alt="" />
-                      {label}
-                    </button>
-                  ))}
-              </div>
-            )}
-          </div>
+          {isAddMenuOpen && (
+            <div className="post-add-menu">
+              {addOptions
+                .filter(
+                  ([, label]) => label !== 'Add a document' || profileType !== 'Personal',
+                )
+                .map(([icon, label]) => (
+                  <button
+                    type="button"
+                    key={label}
+                    onClick={() => {
+                      if (label === 'Create KNKT(n) Thread') {
+                        setIsAddMenuOpen(false)
+                        setIsAskShareOpen(true)
+                      } else if (
+                        label === 'Add a photo' ||
+                        label === 'Add a video' ||
+                        label === 'Add flicks' ||
+                        label === 'Add a document'
+                      ) {
+                        handleAddOption(label)
+                      } else if (label === 'Add Video Link') {
+                        setIsVideoLinkModalOpen(true)
+                        setIsAddMenuOpen(false)
+                      }
+                    }}
+                  >
+                    <img src={`/assets/logo_icons/${icon}`} alt="" />
+                    {label}
+                  </button>
+                ))}
+            </div>
+          )}
 
           <button
             className="post-modal-submit"
@@ -492,11 +490,13 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
             disabled={isSubmitting}
             aria-busy={isSubmitting}
           >
-            <img src="/assets/logo_icons/Send.svg" alt="" />
-            {isSubmitting && <span className="post-submit-spinner" />}
+            {!isSubmitting && <img src="/assets/logo_icons/Send.svg" alt="" />}
             {isSubmitting ? 'Posting...' : 'Post'}
           </button>
         </div>
+        {selectedFile && (
+          <PostAttachmentPreview file={selectedFile} onRemove={() => setSelectedFile(null)} isSubmitting={isSubmitting} />
+        )}
         </div>
       </PostComposerDialog>}
       {isAskShareOpen && (

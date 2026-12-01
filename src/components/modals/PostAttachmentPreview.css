@@ -1,0 +1,41 @@
+.post-attachment-preview {
+  margin-block: 8px;
+  border: 1px solid #555;
+  border-radius: 8px;
+  background: #222;
+}
+
+.post-attachment-preview > :is(img, video) {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  border-radius: 7px 7px 0 0;
+  object-fit: contain;
+}
+
+.post-attachment-details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  color: #dedede;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.post-attachment-details > button {
+  flex: 0 0 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 4px;
+  background: #303030;
+  color: #fff;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.post-attachment-details > button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

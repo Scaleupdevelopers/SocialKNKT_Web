@@ -471,12 +471,10 @@
 }
 
 .post-button:disabled {
-  cursor: wait;
+  cursor: default;
   opacity: .8;
 }
 
-.post-submit-spinner { width: 15px; height: 15px; border: 2px solid rgb(255 255 255 / 45%); border-top-color: #fff; border-radius: 50%; animation: post-submit-spin .7s linear infinite; }
-@keyframes post-submit-spin { to { transform: rotate(360deg); } }
 
 .feed-post {
   margin-top: 26px;

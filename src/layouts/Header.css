@@ -532,7 +532,9 @@
   inset: 0;
   z-index: 40;
   display: grid;
-  place-items: center;
+  place-items: safe center;
+  overflow-y: auto;
+  padding-block: 16px;
   background: #0009;
   backdrop-filter: blur(14px);
 }
@@ -543,13 +545,17 @@
   overflow-y: auto;
   font-family: "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   width: min(620px, calc(100% - 32px));
-  max-height: calc(100vh - 80px);
+  max-height: calc(100dvh - 32px);
   padding: 22px 28px 28px;
-  transform: translateY(-55px);
   border: 1px solid #555;
   border-radius: 9px;
   background: #1b1b1b;
   box-shadow: 0 24px 50px #0009;
+}
+
+.community-modal.post-composer-modal:not(.content-preview-modal) {
+  max-height: none;
+  overflow: visible;
 }
 
 .post-modal-heading {
@@ -719,6 +725,7 @@
 .post-modal-actions {
   display: grid;
   grid-template-columns: 1fr 1.15fr;
+  position: relative;
 }
 
 .post-video-link-input {
@@ -739,8 +746,8 @@
   font-size: 13px;
 }
 
-.post-add-wrapper {
-  position: relative;
+.post-modal-actions > .post-modal-submit {
+  grid-area: 1 / 2;
 }
 
 .post-modal-add,
@@ -758,22 +765,8 @@
 }
 
 .post-modal-submit:disabled {
-  cursor: wait;
+  cursor: default;
   opacity: 0.8;
-}
-
-.post-submit-spinner {
-  width: 15px;
-  height: 15px;
-  border: 2px solid rgb(255 255 255 / 45%);
-  border-top-color: #fff;
-  border-radius: 50%;
-  animation: post-submit-spin 0.7s linear infinite;
-}
-@keyframes post-submit-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .post-modal-add {
@@ -800,14 +793,15 @@
 
 .post-add-menu {
   position: absolute;
-  top: 58px;
+  top: calc(100% + 6px);
   left: 0;
   z-index: 5;
-  width: 290px;
+  box-sizing: border-box;
+  width: min(290px, 100%);
   padding: 8px 12px;
   border-radius: 0 0 6px 6px;
   background: #161616;
-  box-shadow: 0 -10px 24px #0007;
+  box-shadow: 0 10px 24px #0007;
 }
 
 .post-add-menu button {

@@ -1,3 +1,4 @@
+import { PostAttachmentPreview } from '../../components/modals/PostAttachmentPreview'
 import { useEffect, useRef, useState } from 'react'
 import { AskShareModal } from '../../components/modals/AskShareModal/AskShareModal'
 import { createPost, getFlicks, getPosts, uploadFile, getPost } from '../../action/action'
@@ -287,6 +288,16 @@ export function CreatePost() {
   const flickInputRef = useRef(null)
   const documentInputRef = useRef(null)
 
+  function selectAttachment(event, type = 'video') {
+    const file = event.currentTarget.files?.[0]
+    if (!file) return
+    event.currentTarget.value = ''
+    setSelectedFile(file)
+    setVideoType(type)
+    setVideoLink('')
+    setIsAddMenuOpen(false)
+  }
+
   const handlePost = async (linkOverride = videoLink) => {
     if (isSubmitting) return
     const link = typeof linkOverride === 'string' ? linkOverride : ''
@@ -433,9 +444,10 @@ export function CreatePost() {
       <input
         ref={photoInputRef}
         type="file"
+        aria-label="Choose photo"
         accept="image/*"
         hidden
-        onChange={(event) => setSelectedFile(event.target.files?.[0] || null)}
+        onChange={selectAttachment}
       />
       <input
         ref={videoInputRef}
@@ -443,13 +455,7 @@ export function CreatePost() {
         type="file"
         accept="video/*"
         hidden
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          if (!file) return
-          setSelectedFile(file)
-          setVideoType('video')
-          setVideoLink('')
-        }}
+        onChange={selectAttachment}
       />
       <input
         ref={flickInputRef}
@@ -457,24 +463,18 @@ export function CreatePost() {
         type="file"
         accept="video/*"
         hidden
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          if (!file) return
-          setSelectedFile(file)
-          setVideoType('flicks')
-          setVideoLink('')
-        }}
+        onChange={(event) => selectAttachment(event, 'flicks')}
       />
       <input
         ref={documentInputRef}
         type="file"
         accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
         hidden
-        onChange={(event) => setSelectedFile(event.target.files?.[0] || null)}
+        onChange={selectAttachment}
       />
       <div className="create-post-actions">
         <div className="home-add-wrapper">
-          <button type="button" onClick={() => setIsAddMenuOpen(!isAddMenuOpen)}>
+          <button type="button" disabled={isSubmitting} onClick={() => setIsAddMenuOpen(!isAddMenuOpen)}>
             Add
             <img className="post-add-dropdown" src={dropdownIcon} alt="" />
           </button>
@@ -506,11 +506,13 @@ export function CreatePost() {
           disabled={isSubmitting}
           aria-busy={isSubmitting}
         >
-          <img src="/assets/logo_icons/Send.svg" alt="" />
-          {isSubmitting && <span className="post-submit-spinner" />}
+          {!isSubmitting && <img src="/assets/logo_icons/Send.svg" alt="" />}
           {isSubmitting ? 'Posting...' : 'Post'}
         </button>
       </div>
+      {selectedFile && (
+        <PostAttachmentPreview file={selectedFile} onRemove={() => setSelectedFile(null)} isSubmitting={isSubmitting} />
+      )}
       {isAskShareOpen && <AskShareModal onClose={() => setIsAskShareOpen(false)} />}
       {renderVideoLink()}
     </section>
