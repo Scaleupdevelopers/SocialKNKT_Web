@@ -29,8 +29,6 @@
 .flicks-feed > .loading-skeleton {
   flex: 0 0 auto;
   width: min(620px, 100%);
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
 }
 
 .flick-feed-card {

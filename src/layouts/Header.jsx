@@ -1,3 +1,4 @@
+import { reloadAfterPost } from '../components/common/AppToast'
 import { PostAttachmentPreview } from '../components/modals/PostAttachmentPreview'
 import { PostComposerDialog, PostComposerUser, PostComposerEditor } from '../components/modals/PostComposerContent'
 import { useEffect, useRef, useState } from 'react'
@@ -321,8 +322,7 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
 
       Object.assign(payload, await uploadComposerMedia(selectedFile, link))
       await createPost(payload)
-      toast.success('Post created successfully.')
-      window.location.reload()
+      reloadAfterPost()
     } catch (error) {
       toast.error(error.message || 'Unable to create post.')
     } finally {

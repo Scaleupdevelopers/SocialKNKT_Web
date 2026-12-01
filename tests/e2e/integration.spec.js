@@ -269,6 +269,21 @@ test('header New Post keeps the heading and Add options reachable', async ({ pag
 })
 
 for (const surface of ['Header', 'Home', 'Profile']) {
+  test(`${surface} shows a top success toast after posting`, async ({ page }) => {
+    const { calls } = await mockApi(page)
+    await page.goto(surface === 'Profile' ? '/profile' : '/home')
+    if (surface === 'Profile') await page.getByRole('button', { name: 'Posts', exact: true }).click()
+    if (surface === 'Header') await page.getByRole('button', { name: 'New Post', exact: true }).click()
+    const composer = surface === 'Header' ? page.getByRole('dialog', { name: 'Post' }) : page.locator('.create-post')
+    await composer.locator('textarea').fill('Test success toast')
+    await composer.getByRole('button', { name: 'Post', exact: true }).click()
+    const toast = page.locator('.Toastify__toast-container--top-center').getByText('Post created successfully.')
+    await expect(toast).toBeVisible()
+    expect(calls.filter(call => call.path === 'user/post' && call.method === 'POST')).toHaveLength(1)
+    await page.reload()
+    await expect(toast).toHaveCount(0)
+  })
+
   test(`${surface} composer previews photos and shows Posting during upload and save`, async ({ page }, info) => {
     await mockApi(page)
     const uploadUrl = new URL('/test-photo-upload.png', info.project.use.baseURL).href
@@ -1755,6 +1770,197 @@ for (const scenario of [
   })
 }
 
+test('Home puts Flicks after five posts and keeps the remaining posts below', async ({ page }) => {
+  await mockApi(page)
+  let postCount = 8
+  await page.route('**/user/post?*', route => route.fulfill({ json: { status: true, data:
+    Array.from({ length: postCount }, (_, index) => ({
+      id: `example-post-${index}`, description: `Post ${index + 1}`, mediaType: 'text',
+    })),
+  } }))
+  await page.route('**/user/flick?*', route => route.fulfill({ json: { status: true, data: [
+    { id: 'example-flick', thumbnail: '/assets/logo_icons/profile_alt.avif' },
+  ] } }))
+  await page.goto('/home')
+  const feed = page.getByRole('region', { name: 'Home feed' })
+  const order = () => feed.locator('.feed-post, .flicks-section').evaluateAll(elements =>
+    elements.map(element => element.classList.contains('flicks-section') ? 'Flicks' :
+      element.querySelector('.post-copy')?.textContent?.trim()),
+  )
+  await expect.poll(order).toEqual([
+    'Post 1', 'Post 2', 'Post 3', 'Post 4', 'Post 5', 'Flicks', 'Post 6', 'Post 7', 'Post 8',
+  ])
+  postCount = 1
+  await page.reload()
+  await expect.poll(order).toEqual(['Post 1', 'Flicks'])
+  postCount = 0
+  await page.reload()
+  await expect.poll(order).toEqual(['Flicks'])
+  await expect(feed.getByRole('heading', { name: 'Explore and Connect' })).toHaveCount(0)
+})
+
+test('Home Flicks use video previews when thumbnail images are unavailable', async ({ page }, info) => {
+  await mockApi(page)
+  const video = '/test-flick-preview.webm'
+  const thumbnail = '/test-flick-thumbnail.png'
+  await page.route('**/user/flick?*', route => route.fulfill({ json: { status: true, data: [
+    { id: 'broken', username: 'Broken thumbnail', media: video, thumbnail: '/missing-thumb.png' },
+    { id: 'missing', username: 'Missing thumbnail', media: video },
+    { id: 'valid', username: 'Valid thumbnail', media: video, thumbnail },
+  ] } }))
+  await page.route('**/missing-thumb.png', route => route.fulfill({ status: 404 }))
+  await page.route('**/test-flick-preview.webm', route =>
+    route.fulfill({ path: 'tests/e2e/media/flick-preview.webm', contentType: 'video/webm' }))
+  await page.route('**/test-flick-thumbnail.png', route =>
+    route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="30"><rect width="20" height="30" fill="green"/></svg>' }))
+  await page.goto('/home')
+  const flicks = page.locator('.flicks-grid')
+  await expect(flicks).toHaveCSS('scrollbar-width', 'none')
+  await expect(flicks).toHaveCSS('overflow-x', 'auto')
+  for (const name of [/^Broken thumbnail/, /^Missing thumbnail/]) {
+    const card = flicks.getByRole('button', { name })
+    const preview = card.locator('video')
+    await card.scrollIntoViewIfNeeded()
+    await expect(preview).toBeAttached()
+    await expect.poll(() => preview.evaluate(video => video.readyState)).toBeGreaterThanOrEqual(2)
+    await expect(card.locator('img')).toHaveCount(0)
+  }
+  await flicks.getByRole('button', { name: /^Valid thumbnail/ }).locator('img').evaluate(img => img.decode())
+  await page.screenshot({ path: info.outputPath('home-flicks-previews.png') })
+  await flicks.getByRole('button', { name: /^Broken thumbnail/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Play flick' }).locator('video')).toHaveAttribute('src', video)
+})
+
+test('Flicks settle on the adjacent card without a second scroll', async ({ page }, info) => {
+  await mockApi(page)
+  await page.route('**/user/flick?*', route => route.fulfill({ json: { status: true, data:
+    ['first', 'second', 'third'].map(id => ({ id, description: id, media: '/test-flick-preview.webm' })),
+  } }))
+  await page.route('**/test-flick-preview.webm', route =>
+    route.fulfill({ path: 'tests/e2e/media/flick-preview.webm', contentType: 'video/webm' }))
+  await page.goto('/flicks')
+  const feed = page.getByRole('region', { name: 'Flicks feed' })
+  await expect(feed.locator('.flick-feed-card')).toHaveCount(3)
+  await feed.evaluate(element => {
+    element.scrollTo = () => { element.dataset.scriptedScroll = 'true' }
+  })
+  const box = await feed.boundingBox()
+  const center = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+  if (info.project.name === 'mobile') {
+    const session = await page.context().newCDPSession(page)
+    const start = Math.round(box.y + box.height * 0.9)
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: center.x, y: start }] })
+    for (let step = 1; step <= 12; step++) {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove',
+        touchPoints: [{ x: center.x, y: Math.round(start - box.height * 0.78 * step / 12) }] })
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  } else {
+    await page.mouse.move(center.x, center.y)
+    await page.mouse.wheel(0, Math.round(box.height * 0.8))
+  }
+  await expect.poll(() => feed.evaluate(element =>
+    Math.round(element.scrollTop / element.clientHeight),
+  )).toBe(1)
+  await expect(feed).not.toHaveAttribute('data-scripted-scroll', 'true')
+  // Let momentum and the snap animation settle before checking the final card.
+  await expect.poll(() => feed.evaluate(element => Math.abs(element.scrollTop - element.clientHeight)))
+    .toBeLessThanOrEqual(1)
+  await page.waitForTimeout(750)
+  expect(await feed.evaluate(element => Math.abs(element.scrollTop - element.clientHeight)))
+    .toBeLessThanOrEqual(1)
+})
+
+test('Saved Flicks restore the viewer heart from isLiked after reload', async ({ page }) => {
+  await mockApi(page)
+  await page.route('**/user/post/get-saved-posts?*', route => {
+    const firstPage = new URL(route.request().url()).searchParams.get('page') === '0'
+    return route.fulfill({ json: { status: true, data: firstPage ? [
+      { id: postId, mediaType: 'flicks', description: 'Liked and saved', isLiked: true, likeCount: 7 },
+      { id: other, mediaType: 'flicks', description: 'Saved only', isLiked: false, likeCount: 7 },
+    ] : [] } })
+  })
+  await page.goto('/flicks?saved=true')
+  const feed = page.getByRole('region', { name: 'Saved Flicks' })
+  const liked = feed.getByRole('button', { name: 'Unlike', exact: true })
+  const unliked = feed.getByRole('button', { name: 'Like', exact: true })
+  await expect(liked).toHaveAttribute('aria-pressed', 'true')
+  await expect(unliked).toHaveAttribute('aria-pressed', 'false')
+  await page.reload()
+  await expect(liked.locator('img')).toHaveAttribute('src', '/assets/logo_icons/heartLike.svg')
+  await expect(unliked.locator('img')).toHaveAttribute('src', '/assets/logo_icons/like.svg')
+})
+
+test('Flick like and unlike update before the server responds', async ({ page }) => {
+  await mockApi(page)
+  await page.route('**/user/flick?*', route => route.fulfill({ json: { status: true, data: [
+    { id: postId, description: 'Like this Flick', likeCount: 5 },
+  ] } }))
+  let releaseLike
+  const pendingLike = new Promise(resolve => { releaseLike = resolve })
+  const writes = []
+  await page.route('**/user/post/like', async route => {
+    writes.push(route.request().postDataJSON())
+    if (writes.length === 1) await pendingLike
+    await route.fulfill({ json: { status: writes.length !== 2 } })
+  })
+  await page.goto('/flicks')
+  const like = page.getByRole('button', { name: 'Like', exact: true })
+  const unlike = page.getByRole('button', { name: 'Unlike', exact: true })
+  await like.click()
+  await expect(unlike).toHaveText('6')
+  await unlike.click()
+  await expect(like).toHaveText('5')
+  await expect.poll(() => writes).toEqual([{ postId, likeStatus: true }])
+
+  releaseLike()
+  await expect(page.getByText('Unable to update like. Please try again.')).toBeVisible()
+  await expect(unlike).toHaveText('6')
+  expect(writes).toEqual([{ postId, likeStatus: true }, { postId, likeStatus: false }])
+
+  const response = page.waitForResponse(result => result.url().endsWith('/user/post/like'))
+  await unlike.click()
+  await expect(like).toHaveText('5')
+  await response
+  await expect(like).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('Flick save fills the bookmark immediately and rolls back on failure', async ({ page }) => {
+  await mockApi(page)
+  await page.route('**/user/flick?*', route => route.fulfill({ json: { status: true, data: [
+    { id: postId, description: 'Save this Flick' },
+  ] } }))
+  let finishSave
+  const pending = new Promise(resolve => { finishSave = resolve })
+  let requests = 0
+  await page.route('**/user/post/saved', async route => {
+    requests++
+    expect(route.request().postDataJSON()).toEqual({ postId })
+    if (requests === 1) {
+      await pending
+      await route.fulfill({ json: { status: false } })
+    } else {
+      await route.fulfill({ json: { status: true } })
+    }
+  })
+  await page.goto('/flicks')
+  const save = page.getByRole('button', { name: 'Save flick', exact: true })
+  const saved = page.getByRole('button', { name: 'Saved', exact: true })
+  await save.click()
+  await expect(saved).toBeDisabled()
+  await expect(saved.locator('img')).toHaveAttribute('src', '/assets/logo_icons/saveIcon.svg')
+  await expect.poll(() => requests).toBe(1)
+  finishSave()
+  await expect(save).toBeEnabled()
+  await expect(page.getByText('Unable to save flick. Please try again.')).toBeVisible()
+
+  const response = page.waitForResponse(result => result.url().endsWith('/user/post/saved'))
+  await save.click()
+  await response
+  await expect(saved).toBeDisabled()
+  expect(requests).toBe(2)
+})
+
 test('flick avatars preserve uploaded photos and use neutral missing-photo icons', async ({ page }, info) => {
   await mockApi(page)
   const photo = 'https://media.example.test/avatar.svg'
@@ -2171,6 +2377,35 @@ test('connection removal uses the existing delete confirmation design', async ({
   await cancel.click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('menu', { name: 'Manage Connection' })).toBeVisible()
+})
+
+test('profile Feed and Flicks scroll with hidden scrollbars', async ({ page }, info) => {
+  await mockApi(page)
+  await page.route(/get-all-(my|other)-feed/, route => route.fulfill({ json: { status: true, data:
+    Array.from({ length: 20 }, (_, index) => ({
+      id: `photo-${index}`, mediaType: 'image', media: '/assets/logo_icons/profile_alt.avif',
+    })),
+  } }))
+  await page.route(/get-all-(my-flick|other-user-flick)/, route => route.fulfill({ json: { status: true, data:
+    Array.from({ length: 20 }, (_, index) => ({ id: `flick-${index}`, mediaType: 'flicks' })),
+  } }))
+  for (const [name, path] of [['own', '/profile'], ['other', `/profile?userId=${other}`]]) {
+    await page.goto(path)
+    await page.getByRole('button', { name: 'Media', exact: true }).click()
+    for (const [label, selector] of [['My Feed media', '.profile-page-media-grid'],
+      ['Your Flicks media', '.profile-flicks-grid']]) {
+      const region = page.getByRole('region', { name: label })
+      await expect(region).toHaveCSS('scrollbar-width', 'none')
+      const grid = region.locator(selector)
+      await expect(grid.locator(':scope > :not(.loading-skeleton)').first()).toBeVisible()
+      const bounds = await region.boundingBox()
+      const tiles = await grid.boundingBox()
+      expect(Math.abs(bounds.x + bounds.width - (tiles.x + tiles.width))).toBeLessThanOrEqual(1)
+      await region.evaluate(element => { element.scrollTop = 100 })
+      await expect.poll(() => region.evaluate(element => element.scrollTop)).toBeGreaterThan(0)
+    }
+    await page.screenshot({ path: info.outputPath(`${name}-profile-media-scrollbar.png`) })
+  }
 })
 
 test('own profile shows Saved Flicks with preview while other profiles cannot access them', async ({ page }, info) => {

@@ -764,8 +764,7 @@
   overflow-x: auto;
   overflow-y: hidden;
   padding-bottom: 6px;
-  scrollbar-width: thin;
-  scrollbar-color: #555 transparent;
+  scrollbar-width: none;
 }
 
 .flick-card {
@@ -781,7 +780,7 @@
   cursor: pointer;
 }
 
-.flick-card img {
+.flick-card :is(img, video) {
   width: 100%;
   height: 100%;
   display: block;
@@ -789,7 +788,7 @@
   transition: transform 180ms ease;
 }
 
-.flick-card:hover img {
+.flick-card:hover :is(img, video) {
   transform: scale(1.04);
 }
 

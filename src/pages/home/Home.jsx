@@ -1,3 +1,4 @@
+import { reloadAfterPost } from '../../components/common/AppToast'
 import { PostAttachmentPreview } from '../../components/modals/PostAttachmentPreview'
 import { useEffect, useRef, useState } from 'react'
 import { AskShareModal } from '../../components/modals/AskShareModal/AskShareModal'
@@ -15,6 +16,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { mergeResults } from '../../utils/helper'
 
 const FEED_PAGE_SIZE = 10
+const POSTS_BEFORE_FLICKS = 5
 
 const postIdentity = (post) => post._id || post.id || post
 
@@ -234,23 +236,27 @@ export function Home() {
               loading={isLoadingFeed}
               error={feedError}
               posts={feedPosts}
+              flicksSection={postId === null && flicks.length > 0 && (
+                <FlicksSection key="home-flicks" flicks={flicks} isLoading={isLoadingFlicks} />
+              )}
               onRetry={() => setRetry((value) => value + 1)}
               onDeleted={handleDeleted}
             />
             <div ref={feedEndRef} className="feed-end-marker" aria-hidden="true" />
             {isLoadingMoreFeed && <PostSkeleton />}
           </div>
-
-          {postId === null && flicks.length > 0 && (
-            <FlicksSection flicks={flicks} isLoading={isLoadingFlicks} />
-          )}
         </section>
       </div>
     </main>
   )
 }
 
-function FeedPosts({ loading, error, posts, onRetry, onDeleted }) {
+function FeedPosts({ loading, error, posts, flicksSection, onRetry, onDeleted }) {
+  const cards = loading ? [] : posts.map((post) => (
+    <PostCard key={post._id || post.id} post={post} onDeleted={onDeleted} />
+  ))
+  if (flicksSection) cards.splice(POSTS_BEFORE_FLICKS, 0, flicksSection)
+
   return (
     <>
       {loading && <PostSkeleton />}
@@ -260,10 +266,8 @@ function FeedPosts({ loading, error, posts, onRetry, onDeleted }) {
           <button onClick={onRetry}>Retry</button>
         </div>
       )}
-      {!loading && !error && posts.length === 0 && <EmptyFeedState />}
-      {!loading && posts.map((post) => (
-        <PostCard key={post._id || post.id} post={post} onDeleted={onDeleted} />
-      ))}
+      {!loading && !error && posts.length === 0 && !flicksSection && <EmptyFeedState />}
+      {cards}
     </>
   )
 }
@@ -310,8 +314,7 @@ export function CreatePost() {
       }
       Object.assign(payload, await uploadComposerMedia(selectedFile, link))
       await createPost(payload)
-      toast.success('Post created successfully.')
-      window.location.reload()
+      reloadAfterPost()
     } catch (error) {
       toast.error(error.message || 'Unable to create post.')
     } finally {

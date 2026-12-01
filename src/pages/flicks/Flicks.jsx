@@ -32,8 +32,6 @@ function FlickFeed({ saved }) {
   const [savedFlickIds, setSavedFlickIds] = useState(() => new Set())
   const [savingFlickIds, setSavingFlickIds] = useState(() => new Set())
   const feedRef = useRef(null)
-  const isWheelAnimating = useRef(false)
-  const wheelUnlockTimer = useRef(null)
   const active = useRef(false)
   const busy = useRef(false)
   const generation = useRef(0)
@@ -91,37 +89,6 @@ function FlickFeed({ saved }) {
     setLoadingMore(false)
     setLoadError(false)
   }
-
-  const handleFeedWheel = (event) => {
-    const feed = feedRef.current
-
-    if (!feed || Math.abs(event.deltaY) < 8 || isWheelAnimating.current) {
-      return
-    }
-
-    const direction = event.deltaY > 0 ? 1 : -1
-    const pageHeight = feed.clientHeight
-    const currentPage = Math.round(feed.scrollTop / pageHeight)
-    const nextPage = Math.max(0, Math.min(flicks.length - 1, currentPage + direction))
-
-    if (nextPage === currentPage) {
-      return
-    }
-
-    event.preventDefault()
-    isWheelAnimating.current = true
-    feed.scrollTo({
-      top: nextPage * pageHeight,
-      behavior: 'smooth',
-    })
-
-    window.clearTimeout(wheelUnlockTimer.current)
-    wheelUnlockTimer.current = window.setTimeout(() => {
-      isWheelAnimating.current = false
-    }, 700)
-  }
-
-  useEffect(() => () => window.clearTimeout(wheelUnlockTimer.current), [])
 
   const toggleSavedFlick = async (flickId) => {
     if (savingFlickIds.has(flickId) || savedFlickIds.has(flickId)) return
@@ -210,7 +177,6 @@ function FlickFeed({ saved }) {
         ref={feedRef}
         className="flicks-feed"
         aria-label={saved ? 'Saved Flicks' : 'Flicks feed'}
-        onWheel={handleFeedWheel}
       >
         <FlickFeedStart
           isLoading={isLoading}
@@ -222,14 +188,13 @@ function FlickFeed({ saved }) {
         {!isLoading &&
           flicks.map((flick, index) => {
             const flickId = flick._id || flick.id || flick.media || index
-            const isSaved = savedFlickIds.has(flickId)
+            const isSaved = savedFlickIds.has(flickId) || savingFlickIds.has(flickId)
 
             return (
               <FlickCard
                 key={flickId}
                 flick={flick}
                 isSaved={isSaved}
-                isSaving={savingFlickIds.has(flickId)}
                 onToggleSaved={() => toggleSavedFlick(flickId)}
                 onDeleted={() => removeFlick(flickId)}
               />
@@ -292,7 +257,7 @@ function FlickFeedStart({ isLoading, loadError, count, saved }) {
   )
 }
 
-function FlickCard({ flick, isSaved, isSaving, onToggleSaved, onDeleted }) {
+function FlickCard({ flick, isSaved, onToggleSaved, onDeleted }) {
   const { profile } = useProfile()
   const videoRef = useRef(null)
   const [isPlaying, setIsPlaying] = useState(true)
@@ -303,31 +268,37 @@ function FlickCard({ flick, isSaved, isSaving, onToggleSaved, onDeleted }) {
   const [isReportOpen, setIsReportOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
-  const initial = initialFlickState(flick)
+  const [initial] = useState(() => initialFlickState(flick))
   const [commentCount, setCommentCount] = useState(initial.commentCount)
   const deleting = useRef(false)
-  const liking = useRef(false)
+  const syncingLike = useRef(false)
+  const desiredLike = useRef(initial.isLiked)
+  const confirmedLike = useRef(initial.isLiked)
   const isOwnFlick = ownsFlick(profile, flick)
   const [isLiked, setIsLiked] = useState(initial.isLiked)
-  const [likeCount, setLikeCount] = useState(initial.likeCount)
+  const likeCount = Math.max(0, initial.likeCount + Number(isLiked) - Number(initial.isLiked))
 
   const handleLike = async () => {
     const postId = flick._id || flick.id
-    if (!postId || liking.current) return
-    liking.current = true
+    if (!postId) return
+    desiredLike.current = !desiredLike.current
+    setIsLiked(desiredLike.current)
+    if (syncingLike.current) return
 
-    const previousLikeStatus = isLiked
-    const nextLikeStatus = !previousLikeStatus
-    setIsLiked(nextLikeStatus)
-    setLikeCount((count) => Math.max(0, count + (nextLikeStatus ? 1 : -1)))
+    syncingLike.current = true
     try {
-      await updatePostLike(postId, nextLikeStatus)
+      // Apply the latest tap after the current request settles.
+      while (desiredLike.current !== confirmedLike.current) {
+        const nextLike = desiredLike.current
+        await updatePostLike(postId, nextLike)
+        confirmedLike.current = nextLike
+      }
     } catch {
-      setIsLiked(previousLikeStatus)
-      setLikeCount((count) => Math.max(0, count + (nextLikeStatus ? -1 : 1)))
+      desiredLike.current = confirmedLike.current
+      setIsLiked(confirmedLike.current)
       toast.error('Unable to update like. Please try again.')
     } finally {
-      liking.current = false
+      syncingLike.current = false
     }
   }
 
@@ -411,7 +382,6 @@ function FlickCard({ flick, isSaved, isSaving, onToggleSaved, onDeleted }) {
     commentCount,
     handleLike,
     isSaved,
-    isSaving,
     onToggleSaved,
     isOptionsOpen,
     isOwnFlick,
@@ -583,7 +553,6 @@ function FlickActions(actions) {
       </button>
       <FlickSaveButton
         isSaved={actions.isSaved}
-        isSaving={actions.isSaving}
         onClick={actions.onToggleSaved}
       />
       <button
@@ -616,13 +585,13 @@ function FlickLikeButton({ isLiked, count, onClick }) {
   )
 }
 
-function FlickSaveButton({ isSaved, isSaving, onClick }) {
+function FlickSaveButton({ isSaved, onClick }) {
   return (
     <button
       type="button"
       aria-label={isSaved ? 'Saved' : 'Save flick'}
       onClick={onClick}
-      disabled={isSaving || isSaved}
+      disabled={isSaved}
     >
       <img
         src={isSaved ? '/assets/logo_icons/saveIcon.svg' : '/assets/logo_icons/unsaved.svg'}

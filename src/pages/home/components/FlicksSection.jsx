@@ -28,12 +28,14 @@ export function FlicksSection({ flicks, isLoading }) {
               <button
                 className="flick-card"
                 type="button"
-                key={flick._id || flick.media || index}
+                key={flick.id || flick._id || flick.media || index}
+                aria-label={`${flick.username || 'User'} flick ${index + 1}`}
                 onClick={() => setSelectedFlick(flick)}
               >
-                <img
-                  src={flick.thumbnail}
-                  alt={`${flick.username || 'User'} flick ${index + 1}`}
+                <FlickCardPreview
+                  key={JSON.stringify([flick.thumbnail, flick.media])}
+                  thumbnail={flick.thumbnail}
+                  media={flick.media}
                 />
               </button>
             ))}
@@ -73,4 +75,28 @@ export function FlicksSection({ flicks, isLoading }) {
       )}
     </>
   )
+}
+
+function FlickCardPreview({ thumbnail, media }) {
+  const [imageFailed, setImageFailed] = useState(false)
+  const [videoFailed, setVideoFailed] = useState(false)
+
+  if (thumbnail && !imageFailed) {
+    return <img src={thumbnail} alt="" onError={() => setImageFailed(true)} />
+  }
+
+  if (media && !videoFailed) {
+    return (
+      <video
+        src={media}
+        preload="metadata"
+        muted
+        playsInline
+        aria-hidden="true"
+        onError={() => setVideoFailed(true)}
+      />
+    )
+  }
+
+  return <span aria-hidden="true">Play Flick</span>
 }

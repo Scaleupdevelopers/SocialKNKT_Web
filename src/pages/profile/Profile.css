@@ -492,7 +492,7 @@
   max-height: min(60vh, 560px);
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  scrollbar-gutter: stable;
+  scrollbar-width: none;
 }
 
 .profile-media-scroll:focus-visible {
