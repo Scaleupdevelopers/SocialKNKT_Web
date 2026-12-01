@@ -285,7 +285,7 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
     ['post_card_img.svg', 'Add a photo'],
     ['post_card_chat.svg', 'Create KNKT(n) Thread'],
     ['post_card_video.svg', 'Add flicks'],
-    ['post_card_video.svg', 'Add a video'],
+    ['post_card_video.svg', 'Take a video'],
     ['post_card_video_link.svg', 'Add Video Link'],
     ['post_card_doc.svg', 'Add a document'],
   ]
@@ -303,7 +303,7 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
   const handleAddOption = (label) => {
     setIsAddMenuOpen(false)
     if (label === 'Add a photo') photoInputRef.current?.click()
-    if (label === 'Add a video') videoInputRef.current?.click()
+    if (label === 'Take a video') videoInputRef.current?.click()
     if (label === 'Add flicks') flickInputRef.current?.click()
     if (label === 'Add a document') documentInputRef.current?.click()
   }
@@ -450,7 +450,7 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
           </button>
 
           {isAddMenuOpen && (
-            <div className="post-add-menu action-dropdown">
+            <div className="post-add-menu action-dropdown action-dropdown-add">
               {addOptions
                 .filter(
                   ([, label]) => label !== 'Add a document' || profileType !== 'Personal',
@@ -465,7 +465,7 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
                         setIsAskShareOpen(true)
                       } else if (
                         label === 'Add a photo' ||
-                        label === 'Add a video' ||
+                        label === 'Take a video' ||
                         label === 'Add flicks' ||
                         label === 'Add a document'
                       ) {

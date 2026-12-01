@@ -378,11 +378,9 @@
   width: 58px;
   height: 58px;
   box-sizing: border-box;
-  padding: 4px;
   object-fit: cover;
   object-position: center;
   border-radius: 50%;
-  background: #a846c8;
   transform: translate(-50%, -50%) scale(0.5862069);
   transform-origin: center;
 }
@@ -417,10 +415,8 @@
   box-sizing: border-box;
   border: 2px solid #eee;
   border-radius: 50%;
-  padding: 4px;
   object-fit: cover;
   object-position: center;
-  background: #a846c8;
 }
 
 .account-menu-profile div {
@@ -727,7 +723,7 @@
   top: calc(100% + 6px);
   left: 0;
   z-index: 5;
-  width: min(190px, 100%);
+  width: min(264px, 100%);
 }
 
 .header-video-link-backdrop {

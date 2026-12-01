@@ -130,13 +130,16 @@ test('three-dot action menus share the Accept dropdown appearance', async ({ pag
 
   await page.goto('/home')
   await page.locator('.create-post').getByRole('button', { name: 'Add', exact: true }).click()
-  expect(await appearance(page.locator('.home-add-menu'))).toEqual(expected)
+  const homeAddMenu = page.locator('.home-add-menu')
+  const addAppearance = await appearance(homeAddMenu)
+  await expect(homeAddMenu).toHaveCSS('width', '264px')
+  await expect(homeAddMenu.getByRole('button', { name: 'Take a video' })).toBeVisible()
   await page.getByRole('button', { name: 'New Post', exact: true }).click()
   const composer = page.getByRole('dialog', { name: 'Post', exact: true })
   await composer.getByRole('button', { name: 'Audience: Professional' }).click()
   expect(await appearance(composer.getByRole('menu', { name: 'Audience' }))).toEqual(expected)
   await composer.getByRole('button', { name: 'Add', exact: true }).click()
-  expect(await appearance(composer.locator('.post-add-menu'))).toEqual(expected)
+  expect(await appearance(composer.locator('.post-add-menu'))).toEqual(addAppearance)
 
   await page.goto('/flicks')
   await page.getByRole('button', { name: 'More', exact: true }).click()
@@ -249,6 +252,8 @@ test('header New Post keeps the heading and Add options reachable', async ({ pag
   expect(await dialog.boundingBox()).toEqual(initialBounds)
   const addBounds = await add.boundingBox()
   const menuBounds = await dialog.locator('.post-add-menu').boundingBox()
+  const actionsBounds = await dialog.locator('.post-modal-actions').boundingBox()
+  expect(menuBounds.width).toBe(Math.min(264, actionsBounds.width))
   expect(menuBounds.x).toBe(addBounds.x)
   expect(menuBounds.y).toBeGreaterThanOrEqual(addBounds.y + addBounds.height)
   const lastOption = dialog.getByRole('button', { name: 'Add Video Link', exact: true })
@@ -314,6 +319,21 @@ for (const surface of ['Header', 'Home', 'Profile']) {
     await expect(preview).toHaveCount(0)
   })
 }
+
+test('profile photos have no purple ring', async ({ page }, info) => {
+  await mockApi(page, { image: '/assets/logo_icons/profile_alt.avif' })
+  await page.goto('/home')
+  await page.getByRole('button', { name: 'Open account menu' }).click()
+  for (const selector of ['.header-account-avatar img', '.account-menu-profile > img', '.profile-avatar img']) {
+    const avatar = page.locator(selector)
+    await expect(avatar).toBeAttached()
+    await expect(avatar).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(avatar).toHaveCSS('padding', '0px')
+  }
+  await page.screenshot({ path: info.outputPath('profile-avatar-without-ring.png') })
+  await page.getByRole('button', { name: 'View Profile', exact: true }).click()
+  await expect(page.locator('.settings-profile-image img')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+})
 
 test('header highlights the current navigation section', async ({ page }) => {
   await mockApi(page)

@@ -76,3 +76,25 @@
   flex: 0 0 18px;
   object-fit: contain;
 }
+
+.action-dropdown-add {
+  box-sizing: border-box;
+  padding: 6px 18px;
+  border-radius: 8px;
+}
+
+.action-dropdown-add > button {
+  min-height: 44px;
+  height: auto;
+  padding: 8px 0;
+  gap: 14px;
+  color: #bfbfbf;
+  border-bottom-color: #383838;
+  font-size: 14px;
+}
+
+.action-dropdown-add > button > img {
+  width: 20px;
+  height: 20px;
+  flex-basis: 20px;
+}

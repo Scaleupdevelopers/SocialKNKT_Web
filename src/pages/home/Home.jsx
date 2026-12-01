@@ -52,7 +52,7 @@ const addOptions = [
   ['post_card_img.svg', 'Add a photo'],
   ['post_card_chat.svg', 'Create KNKT(n) Thread'],
   ['post_card_video.svg', 'Add flicks'],
-  ['post_card_video.svg', 'Add a video'],
+  ['post_card_video.svg', 'Take a video'],
   ['post_card_video_link.svg', 'Add Video Link'],
   ['post_card_doc.svg', 'Add a document'],
 ]
@@ -553,13 +553,13 @@ function AddContentMenu({
   const actions = {
     'Create KNKT(n) Thread': onCreateThread,
     'Add a photo': onPhoto,
-    'Add a video': onVideo,
+    'Take a video': onVideo,
     'Add flicks': onFlick,
     'Add Video Link': onVideoLink,
     'Add a document': onDocument,
   }
   return (
-    <div className="home-add-menu action-dropdown">
+    <div className="home-add-menu action-dropdown action-dropdown-add">
       {addOptions
         .filter(([, label]) => label !== 'Add a document' || showDocument)
         .map(([icon, label]) => (

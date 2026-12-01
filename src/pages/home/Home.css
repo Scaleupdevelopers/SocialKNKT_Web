@@ -106,11 +106,9 @@
   width: 58px;
   height: 58px;
   box-sizing: border-box;
-  padding: 4px;
   object-fit: cover;
   object-position: center;
   border-radius: 50%;
-  background: #a846c8;
   transform: scale(1.5862069);
   transform-origin: center;
 }
@@ -226,11 +224,9 @@
   width: 58px;
   height: 58px;
   box-sizing: border-box;
-  padding: 4px;
   object-fit: cover;
   object-position: center;
   border-radius: 50%;
-  background: #a846c8;
 }
 
 .feed-user-row h2,
@@ -377,7 +373,7 @@
   z-index: 6;
   top: calc(100% + 8px);
   left: 10px;
-  width: min(190px, calc(100vw - 32px));
+  width: min(264px, calc(100vw - 32px));
 }
 
 .post-add-dropdown {
