@@ -552,3 +552,11 @@ button.profile-document-link { width: 100%; border: 0; font: inherit; cursor: po
   .profile-media-modal { padding: 36px 24px 24px; }
   .profile-media-modal .community-modal-heading h2 { font-size: 22px; }
 }
+
+.profile-flicks-tabs { display: flex; gap: 24px; }
+.profile-flicks-tabs button { border-bottom-color: transparent; color: #aaa; cursor: pointer; }
+.profile-flicks-tabs button.active { border-bottom-color: #f72b8f; color: #f72b8f; }
+.profile-flicks-empty { padding: 24px 0; color: #aaa; text-align: center; }
+
+.profile-flick-tile { display: block; min-width: 0; padding: 0; border: 0; border-radius: 8px; background: #222; cursor: pointer; }
+.profile-flick-tile video { pointer-events: none; }

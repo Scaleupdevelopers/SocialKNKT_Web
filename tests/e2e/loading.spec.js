@@ -49,22 +49,18 @@ const post = (index) => ({
   createdAt: 1700000000000,
 })
 
-test('Add Media initial shimmer stays compact and clears after profile resolves', async ({
+test('Add Media shows no shimmer or layout shift while profile loads', async ({
   page,
 }, info) => {
   await mockApi(page)
   const pending = []
   await page.route('**/user/profile/get-my-profile', (route) => pending.push(route))
   await page.goto('/add-media')
-  const loading = page.getByRole('status', { name: 'Loading profile…' })
-  await visibleShimmer(loading)
-  const tile = await loading.locator('.loading-skeleton-item').boundingBox()
-  expect(tile.width).toBeLessThanOrEqual(240)
-  expect(tile.height).toBeLessThanOrEqual(340)
-  await page.screenshot({
-    path: info.outputPath('add-media-initial-shimmer-after.png'),
-    fullPage: true,
-  })
+  await expect(page.locator('.loading-skeleton')).toHaveCount(0)
+  const form = page.locator('.media-form')
+  const before = await form.boundingBox()
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  await page.screenshot({ path: info.outputPath('add-media-loading-no-shimmer.png'), fullPage: true })
   await expect.poll(() => pending.length).toBeGreaterThan(0)
   await Promise.all(
     pending.splice(0).map((route) =>
@@ -73,7 +69,10 @@ test('Add Media initial shimmer stays compact and clears after profile resolves'
       }),
     ),
   )
-  await expect(loading).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled()
+  await expect(page.locator('.loading-skeleton')).toHaveCount(0)
+  const after = await form.boundingBox()
+  expect(after.y).toBe(before.y)
   await expect(page.getByLabel('Profile Picture', { exact: true })).toBeAttached()
 })
 
@@ -200,17 +199,18 @@ test('chat retains history while older messages load', async ({ page }) => {
   )
   await page.goto('/chat')
   await page.getByRole('button', { name: /Sample Member/ }).click()
-  await page.locator('.chat-history').evaluate((element) => {
-    element.scrollTop = 0
+  const olderRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url())
+    return url.pathname.endsWith('/user/chat/messages') && url.searchParams.get('page') === '1'
   })
-  const loading = page.getByRole('status', { name: 'Loading messages…' })
-  await visibleShimmer(loading)
+  await page.locator('[data-pagination-sentinel="Older messages pagination"]').scrollIntoViewIfNeeded()
+  await olderRequest
+  await expect(page.getByRole('status', { name: 'Loading messages…' })).toHaveCount(0)
   await expect(page.getByText('History 0', { exact: true })).toBeAttached()
   await expect(page.getByRole('button', { name: /Load older messages/ })).toHaveCount(0)
   await finish([
     { id: 'oldest', userId: other, message: 'Oldest message', createdAt: 1600000000000 },
   ])
-  await expect(loading).toBeHidden()
   await expect(page.getByText('Oldest message')).toBeAttached()
 })
 

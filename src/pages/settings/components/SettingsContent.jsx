@@ -60,6 +60,8 @@ export function SettingsContent() {
           </div>
 
           <SettingsMenuSections activeSection={activeSection} onSelect={setActiveSection} />
+          <button type="button" onClick={() => navigate('/terms')}>Terms of Service</button>
+          <button type="button" onClick={() => navigate('/privacy')}>Privacy Policy</button>
 
           <button className="danger" type="button" onClick={() => setIsDeleteOpen(true)}>
             Delete Account

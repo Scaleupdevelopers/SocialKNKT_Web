@@ -5,6 +5,7 @@ import { ForgotPassword } from './pages/password/ForgotPassword'
 import { VerifyCode } from './pages/verification/VerifyCode'
 import ResetPassword from './pages/password/ResetPassword'
 import PasswordSuccess from './pages/password/PasswordSuccess'
+import { LegalPage } from './pages/legal/LegalPage'
 import { ContactUs } from './pages/support/ContactUs'
 import { SignUp } from './pages/signup/SignUp'
 import { VerifyAccount } from './pages/verification/VerifyAccount'
@@ -45,6 +46,8 @@ function App() {
           <Route path="/verify-code" element={<VerifyCode />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/password-success" element={<PasswordSuccess />} />
+          <Route path="/privacy" element={<LegalPage type="privacy" />} />
+          <Route path="/terms" element={<LegalPage type="terms" />} />
           <Route path="/contact-us" element={<ContactUs />} />
           <Route path="/sign-up" element={<SignUp />} />
           <Route path="/verify-account" element={<VerifyAccount />} />

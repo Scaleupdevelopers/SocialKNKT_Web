@@ -160,3 +160,25 @@ it('shows unfiltered previews after switching from Professional posts to All', a
   fireEvent.click(screen.getAllByRole('button', { name: 'All', exact: true })[0])
   expect(screen.getByText('Personal preview')).toBeVisible()
 })
+
+it.each([
+  [true, 'none', 'Connected'],
+  [true, 'outgoing', 'Connected'],
+  [false, 'outgoing', 'Request sent'],
+  [false, 'incoming', 'Request received'],
+])('uses server relationship %s/%s without sending a duplicate request', async (isConnected, requestStatus, label) => {
+  searchContent.mockResolvedValue({ data: [{ id: 'person', fname: 'Person', isConnected, requestStatus }] })
+  render(<MemoryRouter initialEntries={['/search?q=person&type=people']}><Search /></MemoryRouter>)
+  const button = await screen.findByRole('button', { name: label, exact: true })
+  expect(button).toBeDisabled()
+  fireEvent.click(button)
+  expect(sendConnection).not.toHaveBeenCalled()
+})
+
+it('sends initial request for an explicitly unconnected search result', async () => {
+  searchContent.mockResolvedValue({ data: [{ id: 'person', fname: 'Person', isConnected: false, requestStatus: 'none' }] })
+  render(<MemoryRouter initialEntries={['/search?q=person&type=people']}><Search /></MemoryRouter>)
+  fireEvent.click(await screen.findByRole('button', { name: 'Connect', exact: true }))
+  expect(await screen.findByRole('button', { name: 'Request sent' })).toBeDisabled()
+  expect(sendConnection).toHaveBeenCalledExactlyOnceWith('person', 'initial')
+})

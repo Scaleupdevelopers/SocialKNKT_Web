@@ -242,7 +242,7 @@ function useConnectionMutation(userId, refreshProfile, onChanged, onClose, onPen
   return { pending, mutate, isPending: () => busy.current }
 }
 
-export function ConnectionDropdown({ profile, userId, onClose, onChanged, onPendingChange }) {
+export function ConnectionDropdown({ profile, userId, onClose, onChanged, onPendingChange, onAdd, disableAdd = false }) {
   const { refreshProfile } = useProfile()
   const [confirmation, setConfirmation] = useState(null)
   const menu = useRef(null)
@@ -261,6 +261,7 @@ export function ConnectionDropdown({ profile, userId, onClose, onChanged, onPend
 
   function choose(type) {
     if (type === 'both' || profile[type + 'Connection']) setConfirmation(type)
+    else if (onAdd) onAdd(type)
     else mutate([() => sendConnection(userId, type)])
   }
   function closeConfirmation() {
@@ -290,7 +291,7 @@ export function ConnectionDropdown({ profile, userId, onClose, onChanged, onPend
             key={type}
             role="menuitem"
             type="button"
-            disabled={pending}
+            disabled={pending || (disableAdd && !profile[type + 'Connection'] && type !== 'both')}
             onClick={() => choose(type)}
           >
             {type === 'both' || profile[type + 'Connection'] ? 'Remove' : 'Add'}{' '}
@@ -299,11 +300,18 @@ export function ConnectionDropdown({ profile, userId, onClose, onChanged, onPend
         ))}
       </div>
       {confirmation && (
-        <ModalShell title="Remove Connection" onClose={closeConfirmation}>
+        <ModalShell title="Remove Connection" onClose={closeConfirmation}
+          className="post-delete-modal connection-remove-confirmation" showHeading={false}>
+          <button className="post-delete-modal-close" type="button"
+            aria-label="Close Remove Connection" disabled={pending} onClick={closeConfirmation}>×</button>
+          <h2>Remove Connection</h2>
           <p>Are you sure you want to remove this connection?</p>
-          <button type="button" disabled={pending} onClick={confirm}>
-            Remove
-          </button>
+          <div className="post-delete-modal-actions">
+            <button type="button" disabled={pending} onClick={closeConfirmation}>Cancel</button>
+            <button className="post-delete-confirm" type="button" disabled={pending} onClick={confirm}>
+              {pending ? 'Removing…' : 'Remove'}
+            </button>
+          </div>
         </ModalShell>
       )}
     </div>

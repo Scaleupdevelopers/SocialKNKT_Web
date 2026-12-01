@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { Header } from '../../layouts/Header'
-import { getProfileConnections, sendConnection } from '../../action/action'
+import { getOtherUserProfile, getProfileConnections, sendConnection } from '../../action/action'
 
 import { connectionsChanged } from '../../utils/helper'
 import { useProfile } from '../../context/ProfileContext'
 import { usePagedList } from '../../utils/usePagedList'
-import { ConnectionManager } from '../../components/modals/ConnectionManager'
+import { ConnectionDropdown } from '../../components/modals/ConnectionManager'
 import { AutoLoadMore, LoadingSkeleton } from '../../components/common/RequestState'
 import './Connections.css'
 
@@ -17,7 +17,7 @@ const filters = [
   { value: 1, label: 'Professional' },
 ]
 
-function ConnectionRow({ connection, ownList, onManage, request = {}, onSend }) {
+function ConnectionRow({ connection, ownList, onChanged, request = {}, onSend }) {
   const navigate = useNavigate()
   const { userId, personalConnection, professionalConnection } = connection
   const name =
@@ -58,18 +58,71 @@ function ConnectionRow({ connection, ownList, onManage, request = {}, onSend }) 
               {connectionActionLabel(request.status, addType)}
             </button>
           )}
-          <button
-            className="connection-remove"
-            type="button"
-            disabled={pending}
-            aria-label={'Manage connection with ' + name}
-            onClick={onManage}
-          >
-            ×
-          </button>
+          <ConnectionRowMenu userId={userId} name={name} disabled={pending} disableAdd={pending || sent} onSend={onSend} onChanged={onChanged} />
         </div>
       )}
     </article>
+  )
+}
+
+function ConnectionRowMenu({ userId, name, disabled, disableAdd, onSend, onChanged }) {
+  const [open, setOpen] = useState(false)
+  const [profile, setProfile] = useState(null)
+  const [error, setError] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const [pending, setPending] = useState(false)
+  const wrap = useRef(null)
+  const trigger = useRef(null)
+  function close() {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+  useEffect(() => {
+    if (!open) return
+    let active = true
+    setProfile(null)
+    setError(false)
+    getOtherUserProfile(userId).then((response) => {
+      if (active) setProfile(response.data)
+    }).catch(() => { if (active) setError(true) })
+    return () => { active = false }
+  }, [open, userId, revision])
+  useEffect(() => {
+    if (!open || pending) return
+    function outside(event) {
+      if (!wrap.current?.contains(event.target)) setOpen(false)
+    }
+    function escape(event) {
+      if (event.key === 'Escape' && !event.target.closest?.('[role="dialog"]')) close()
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open, pending])
+  return (
+    <div className="connection-row-menu" ref={wrap}>
+      <button ref={trigger} className="connection-remove" type="button"
+        disabled={disabled || pending} aria-label={'Manage connection with ' + name}
+        aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+      </button>
+      {open && (profile ? (
+        <ConnectionDropdown profile={profile} userId={userId} onClose={close}
+          onPendingChange={setPending} onChanged={onChanged} disableAdd={disableAdd}
+          onAdd={(type) => { onSend(userId, type); close() }} />
+      ) : (
+        <div className="connection-type-menu profile-connection-menu">
+          {error ? <div role="alert">Unable to load this connection.
+            <button type="button" onClick={() => setRevision(value => value + 1)}>Try again</button>
+          </div> : <p role="status">Loading connection…</p>}
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -142,7 +195,6 @@ function ConnectionDetails({ connection }) {
 }
 
 function ConnectionList({ userId, ownList, query, filter, requests, onSend, onChanged }) {
-  const [selected, setSelected] = useState(null)
   const loadPage = useCallback(
     (page) => getProfileConnections(page, filter, query, 10, userId),
     [userId, filter, query],
@@ -158,7 +210,10 @@ function ConnectionList({ userId, ownList, query, filter, requests, onSend, onCh
             ownList={ownList}
             request={requests[connection.userId]}
             onSend={onSend}
-            onManage={() => setSelected(connection)}
+            onChanged={() => {
+              onChanged(connection.userId)
+              list.reload()
+            }}
           />
         ))}
         {list.loading && <LoadingSkeleton label="Loading connections…" />}
@@ -184,16 +239,7 @@ function ConnectionList({ userId, ownList, query, filter, requests, onSend, onCh
           label="Connections pagination"
         />
       </section>
-      {selected && (
-        <ConnectionManager
-          userId={selected.userId}
-          onClose={() => setSelected(null)}
-          onChanged={() => {
-            onChanged(selected.userId)
-            list.reload()
-          }}
-        />
-      )}
+
     </>
   )
 }

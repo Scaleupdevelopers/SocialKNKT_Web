@@ -20,6 +20,7 @@ export async function mockApi(page, profileOverrides = {}) {
     certificates_or_licences: [],
     ...profileOverrides,
   }
+  let chatFavorite = false
   let requests = [
     { _id: relationId, userId: other, fname: 'Sample', lname: 'Member', username: 'sample' },
   ]
@@ -99,12 +100,17 @@ export async function mockApi(page, profileOverrides = {}) {
         mediaType: 'text',
         createdAt: Date.now(),
       }
+    else if (path === 'user/chat/room/favorite' && method === 'PUT') {
+      chatFavorite = body.isFavorite
+      data = { roomId: body.roomId, isFavorite: chatFavorite }
+    } else if (path === 'user/chat/count') data = 0
     else if (path === 'user/chat/room')
       data = [
         {
           id: 'room',
           user: { id: other, fname: 'Sample', lname: 'Member', username: 'sample' },
           lastMessage: 'Hello',
+          isFavorite: chatFavorite,
         },
       ]
     else if (path === 'user/chat/messages')

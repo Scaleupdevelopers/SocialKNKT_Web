@@ -1,0 +1,837 @@
+{
+  "privacy": {
+    "title": "Privacy Policy for SocialKNKT Mobile Application",
+    "blocks": [
+      {
+        "type": "MetaText",
+        "text": "Effective Date: Oct. 01 2026"
+      },
+      {
+        "type": "MetaText",
+        "text": "Last Updated: Oct. 01 2026"
+      },
+      {
+        "type": "Paragraph",
+        "text": "Welcome to SocialKNKT (\"we\", \"us\", \"our\", or \"SocialKNKT\"). We respect your privacy and are committed to protecting the personal information you share with us through our mobile application (iOS and Android) and related services (collectively, the \"SocialKNKT App\" or \"App\")."
+      },
+      {
+        "type": "Paragraph",
+        "text": "This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you download, install, access, or use the SocialKNKT mobile application. Please read this Privacy Policy carefully. By creating an account or using the SocialKNKT App, you consent to the practices described in this policy."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "1. Information We Collect"
+      },
+      {
+        "type": "Paragraph",
+        "text": "We collect information to provide, personalize, and improve your experience on SocialKNKT, whether you are using our personal social feed or our professional networking features."
+      },
+      {
+        "type": "SubHeading",
+        "text": "A. Information You Provide to Us Directly"
+      },
+      {
+        "type": "LabelParagraph",
+        "text": "Account Registration & Profile Data",
+        "body": "Basic Info: Full name (first and last name), username, email address, mobile phone number, password, gender, and date of birth."
+      },
+      {
+        "type": "Paragraph",
+        "text": "Identity & Pronunciation: Optional bio, personal interests, website link, headshot photo, banner image, phonetic spelling of your name, and custom audio name pronunciation recordings."
+      },
+      {
+        "type": "LabelParagraph",
+        "text": "Professional & Career Portfolio Data",
+        "body": "Work Experience: Company names, job titles, employment types, start and end dates, and work descriptions."
+      },
+      {
+        "type": "Paragraph",
+        "text": "Education: School/university names, degrees earned, fields of study, start and end dates."
+      },
+      {
+        "type": "Paragraph",
+        "text": "Career Documents: Resumes, CVs, and professional certification documents uploaded to your profile."
+      },
+      {
+        "type": "LabelParagraph",
+        "text": "User-Generated Content (UGC)",
+        "body": "Text posts, short-form video clips (\"Flicks\"), Q&A threads, questions, comments, and replies."
+      },
+      {
+        "type": "Paragraph",
+        "text": "Photos, videos, documents, and link attachments uploaded to posts or threads."
+      },
+      {
+        "type": "Paragraph",
+        "text": "Likes, shares, saved posts, and post view interactions."
+      },
+      {
+        "type": "LabelParagraph",
+        "text": "Direct Messages & Chat",
+        "body": "Messages, photos, and media shared in private direct messaging chat rooms with other SocialKNKT users."
+      },
+      {
+        "type": "LabelParagraph",
+        "text": "Feedback & Moderation Reports",
+        "body": "Information provided when reporting inappropriate content, flagging abusive users, or reaching out to SocialKNKT customer support."
+      },
+      {
+        "type": "SubHeading",
+        "text": "B. Information Collected via Mobile Permissions & Device Features"
+      },
+      {
+        "type": "Paragraph",
+        "text": "When you use the SocialKNKT App, we may request access to certain features on your mobile device. You can manage these permissions at any time in your device's settings:"
+      },
+      {
+        "type": "LabelParagraph",
+        "text": "Contact List / Address Book Permission",
+        "body": "With your explicit consent, SocialKNKT accesses and uploads your device's address book contacts to help you find friends, colleagues, and mutual connections already on SocialKNKT, and to generate personalized connection recommendations."
+      },
+      {
+        "type": "LabelParagraph",
+        "text": "Camera & Photo Gallery Permission",
+        "body": "Required if you wish to take new photos/videos, record \"Flicks\", set profile headshots/banners, or upload images/documents to posts, threads, and chats."
+      },
+      {
+        "type": "LabelParagraph",
+        "text": "Microphone Permission",
+        "body": "Required to record video posts with audio or record custom audio name pronunciation clips for your profile."
+      },
+      {
+        "type": "LabelParagraph",
+        "text": "Location Services Permission",
+        "body": "With your permission, we collect precise or approximate geolocation data (city, state, country) to enable location-tagged Q&A threads, show local topics, and filter regional networking opportunities."
+      },
+      {
+        "type": "LabelParagraph",
+        "text": "Push Notifications Permission",
+        "body": "We request permission to send push notifications to your mobile device to alert you about new direct messages, connection requests, comments, post likes, and platform announcements."
+      },
+      {
+        "type": "SubHeading",
+        "text": "C. Information Collected Automatically"
+      },
+      {
+        "type": "Paragraph",
+        "text": "When you access the App, our servers automatically collect certain technical and usage data:"
+      },
+      {
+        "type": "LabelParagraph",
+        "text": "Device Information",
+        "body": "Mobile device hardware model, operating system type and version (iOS/Android), unique device identifiers, IP address, mobile network provider, and app version."
+      },
+      {
+        "type": "LabelParagraph",
+        "text": "App Usage & Interaction Data",
+        "body": "Features accessed, posts viewed, threads answered, search queries, socket connection logs, and app crash logs."
+      },
+      {
+        "type": "LabelParagraph",
+        "text": "Push Tokens",
+        "body": "Unique device push tokens (Apple Push Notification service / Firebase Cloud Messaging tokens) linked to your account."
+      },
+      {
+        "type": "SubHeading",
+        "text": "D. Information from Third Parties (Single Sign-On)"
+      },
+      {
+        "type": "Paragraph",
+        "text": "If you choose to log in or register using Single Sign-On (SSO) options such as Google Sign-In or Apple Sign-In, we receive authentication tokens, your email address, and profile name provided by those services."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "2. How We Use Your Information"
+      },
+      {
+        "type": "Paragraph",
+        "text": "We use the information collected through the SocialKNKT App for the following purposes:"
+      },
+      {
+        "type": "Bullet",
+        "text": "Core Service Operations: To set up your account, maintain your dual personal and professional profiles, process posts, deliver direct messages, and connect you with other users."
+      },
+      {
+        "type": "Bullet",
+        "text": "Contact Sync & Connection Discovery: To match your uploaded contact list against registered SocialKNKT users so you can build your network easily."
+      },
+      {
+        "type": "Bullet",
+        "text": "Location-Based Features: To display Q&A threads, local discussions, and events tailored to your city, state, or country."
+      },
+      {
+        "type": "Bullet",
+        "text": "Push Notifications & Alerts: To keep you updated on real-time activity such as new messages, comments, likes, and connection requests."
+      },
+      {
+        "type": "Bullet",
+        "text": "Safety, Security & Moderation: To enforce our Community Guidelines, investigate reported content or abusive chat behavior, block malicious users, and prevent fraud or unauthorized access."
+      },
+      {
+        "type": "Bullet",
+        "text": "Platform Personalization & Analytics: To customize your content feed, suggest relevant professional connections or popular topics, and analyze app performance to improve user experience."
+      },
+      {
+        "type": "Bullet",
+        "text": "Legal Compliance: To fulfill legal obligations, satisfy regulatory requirements, and respond to valid legal process or law enforcement inquiries."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "3. How We Share Your Information"
+      },
+      {
+        "type": "Paragraph",
+        "text": "We do NOT sell, rent, or trade your personal information to third parties or data brokers. We share your information only in the limited circumstances described below:"
+      },
+      {
+        "type": "SubHeading",
+        "text": "With Other SocialKNKT Users"
+      },
+      {
+        "type": "Bullet",
+        "text": "Public Profiles: Information on Public profiles (Public setting)—such as your name, bio, headshot, work experience, public posts, and threads—can be viewed by all SocialKNKT users."
+      },
+      {
+        "type": "Bullet",
+        "text": "Private Profiles: Information on Private profiles is restricted to users whose connection requests you have accepted."
+      },
+      {
+        "type": "Bullet",
+        "text": "Direct Chat: Messages sent in direct chat are visible only to participants in that specific chat room."
+      },
+      {
+        "type": "SubHeading",
+        "text": "With Cloud Infrastructure & Service Providers"
+      },
+      {
+        "type": "Bullet",
+        "text": "AWS S3: Secure cloud storage for user media uploads, photos, videos, resumes, and audio clips."
+      },
+      {
+        "type": "Bullet",
+        "text": "Firebase (Google Cloud): Delivering push notifications to your mobile device."
+      },
+      {
+        "type": "Bullet",
+        "text": "Authentication & Email Providers: Processing OTP verification emails/SMS and Single Sign-On logins."
+      },
+      {
+        "type": "SubHeading",
+        "text": "For Legal & Safety Reasons"
+      },
+      {
+        "type": "Paragraph",
+        "text": "We may disclose your information if required by law, court order, subpoena, or government regulation, or if we believe in good faith that disclosure is necessary to protect the rights, property, or safety of SocialKNKT, our users, or the public."
+      },
+      {
+        "type": "SubHeading",
+        "text": "Business Transfers"
+      },
+      {
+        "type": "Paragraph",
+        "text": "In the event of a merger, acquisition, corporate reorganization, or sale of assets, user data may be transferred as part of the business assets."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "4. Privacy Controls & Managing Your Choices"
+      },
+      {
+        "type": "Paragraph",
+        "text": "SocialKNKT provides you with controls to manage your privacy directly inside the App:"
+      },
+      {
+        "type": "Bullet",
+        "text": "Profile Visibility (Public vs. Private): You can switch your profile between Public and Private in your Account Settings."
+      },
+      {
+        "type": "Bullet",
+        "text": "Personal vs. Professional Posting: You can choose whether each post is labeled for Personal feed, Professional feed, or both."
+      },
+      {
+        "type": "Bullet",
+        "text": "Managing Device Permissions: You can revoke Camera, Microphone, Location, Contacts, or Push Notification permissions at any time through your mobile device's system settings."
+      },
+      {
+        "type": "Bullet",
+        "text": "Blocking & Unblocking Users: You can block any user directly from their profile or chat screen. Blocked users cannot view your profile, contact you, or see your posts."
+      },
+      {
+        "type": "Bullet",
+        "text": "Reporting Content: You can report any post, thread, comment, or message that violates your privacy or our guidelines using the in-app \"Report\" button."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "5. Account Deletion & Data Retention"
+      },
+      {
+        "type": "SubHeading",
+        "text": "A. How to Delete Your Account"
+      },
+      {
+        "type": "Paragraph",
+        "text": "You have the right to delete your SocialKNKT account at any time. You can initiate account deletion directly inside the App by navigating to:"
+      },
+      {
+        "type": "Bullet",
+        "text": "Settings > Account Settings > Delete Account"
+      },
+      {
+        "type": "Paragraph",
+        "text": "You may also submit a deletion request by emailing privacy@socialknkt.com."
+      },
+      {
+        "type": "SubHeading",
+        "text": "B. What Happens When You Delete Your Account"
+      },
+      {
+        "type": "Paragraph",
+        "text": "Upon confirming deletion:"
+      },
+      {
+        "type": "Bullet",
+        "text": "Your profile, work experience, education portfolio, uploaded resumes, headshot, and connection links will be permanently deactivated and removed from active app views."
+      },
+      {
+        "type": "Bullet",
+        "text": "Your posts, flicks, threads, comments, and direct chat messages will be removed or anonymized."
+      },
+      {
+        "type": "Bullet",
+        "text": "Backup logs and safety records may be retained for up to 30 days solely for security, fraud prevention, and legal compliance before complete purging."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "6. Security of Your Data"
+      },
+      {
+        "type": "Paragraph",
+        "text": "We employ robust physical, administrative, and technical safeguards designed to protect your personal information against unauthorized access, loss, misuse, or alteration:"
+      },
+      {
+        "type": "Bullet",
+        "text": "All data transmitted between the mobile app and our backend servers is encrypted using industry-standard HTTPS / TLS encryption."
+      },
+      {
+        "type": "Bullet",
+        "text": "Sensitive account passwords are encrypted using secure salted hashing algorithms (bcrypt)."
+      },
+      {
+        "type": "Bullet",
+        "text": "Media uploads are routed through secure pre-signed cloud storage links."
+      },
+      {
+        "type": "Paragraph",
+        "text": "Please note that no mobile app or internet transmission is 100% secure. You are responsible for keeping your device secure and your login credentials confidential."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "7. Children's Privacy"
+      },
+      {
+        "type": "Paragraph",
+        "text": "The SocialKNKT App is intended for a general audience of individuals who are at least 13 years of age (or 16 years of age in certain European jurisdictions). We do not knowingly collect or solicit personal information from children under 13. If we discover that a child under 13 has created an account, we will promptly delete the account and all associated personal data. If you believe a child under 13 has provided us with personal data, please contact us at privacy@socialknkt.com."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "8. International User Rights (GDPR / CCPA / CPRA)"
+      },
+      {
+        "type": "Paragraph",
+        "text": "Depending on your geographic location, you may have specific rights regarding your personal information:"
+      },
+      {
+        "type": "Bullet",
+        "text": "Right to Access & Know: Request details about the categories and specific pieces of personal data we have collected about you."
+      },
+      {
+        "type": "Bullet",
+        "text": "Right to Correction / Rectification: Update or correct incomplete or inaccurate profile details."
+      },
+      {
+        "type": "Bullet",
+        "text": "Right to Erasure / Right to be Forgotten: Request complete deletion of your account and personal data."
+      },
+      {
+        "type": "Bullet",
+        "text": "Right to Data Portability: Request a copy of your personal data in a structured, machine-readable format."
+      },
+      {
+        "type": "Bullet",
+        "text": "Right to Opt-Out of Contact Sharing: Revoke permission for contact list syncing at any time."
+      },
+      {
+        "type": "Bullet",
+        "text": "Non-Discrimination: We will never discriminate against you for exercising any of your privacy rights."
+      },
+      {
+        "type": "Paragraph",
+        "text": "To exercise any of these rights, please submit a request to privacy@socialknkt.com."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "9. Changes to This Privacy Policy"
+      },
+      {
+        "type": "Paragraph",
+        "text": "We may update this Privacy Policy from time to time to reflect changes in our mobile app features, legal requirements, or data practices. We will notify you of any material updates by updating the \"Last Updated\" date above and delivering an in-app notice or push notification."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "10. Contact Us"
+      },
+      {
+        "type": "Paragraph",
+        "text": "If you have questions, concerns, or privacy requests regarding the SocialKNKT App, please contact us:"
+      },
+      {
+        "type": "Bullet",
+        "text": "SocialKNKT Privacy Team"
+      },
+      {
+        "type": "Bullet",
+        "text": "Email: privacy@socialknkt.com"
+      },
+      {
+        "type": "Bullet",
+        "text": "Support Website: https://socialknkt.com/support"
+      },
+      {
+        "type": "Bullet",
+        "text": "Address: 2168 Darby St. Escondido, CA 92025"
+      }
+    ]
+  },
+  "terms": {
+    "title": "Terms & Conditions (Terms of Service) for SocialKNKT Mobile Application",
+    "blocks": [
+      {
+        "type": "MetaText",
+        "text": "Effective Date: Oct. 01 2026"
+      },
+      {
+        "type": "MetaText",
+        "text": "Last Updated: Oct. 01 2026"
+      },
+      {
+        "type": "Paragraph",
+        "text": "Welcome to SocialKNKT! These Terms & Conditions (\"Terms\", \"Agreement\") govern your access to and use of the SocialKNKT mobile application (available on iOS and Android), website, backend services, and associated features (collectively, the \"SocialKNKT App\" or \"Services\")."
+      },
+      {
+        "type": "Paragraph",
+        "text": "By downloading, installing, registering for, or using the SocialKNKT App, you agree to be bound by these Terms. If you do not agree to all of these Terms, you must not download, install, or use the App."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "1. Agreement & Account Eligibility"
+      },
+      {
+        "type": "SubHeading",
+        "text": "1.1 Acceptance of Terms"
+      },
+      {
+        "type": "Paragraph",
+        "text": "By creating an account or accessing the SocialKNKT App, you represent that you have read, understood, and agreed to be bound by this Agreement and our Privacy Policy."
+      },
+      {
+        "type": "SubHeading",
+        "text": "1.2 Minimum Age Requirement"
+      },
+      {
+        "type": "Paragraph",
+        "text": "You must be at least 13 years old (or the legal minimum age mandated in your jurisdiction) to create an account or use the App. If you are under the legal age of majority in your jurisdiction, you represent that you have received parental or legal guardian consent to use the App under these Terms."
+      },
+      {
+        "type": "SubHeading",
+        "text": "1.3 Account Security & Registration"
+      },
+      {
+        "type": "Bullet",
+        "text": "Account Credentials: You are responsible for maintaining the confidentiality of your account login credentials (password, OTPs, SSO logins). You are fully responsible for all activities, posts, and messages under your account."
+      },
+      {
+        "type": "Bullet",
+        "text": "Accurate Information: You agree to provide true, accurate, current, and complete information during registration and profile setup. You must not create accounts using false identities, fake credentials, or unauthorized contact information."
+      },
+      {
+        "type": "Bullet",
+        "text": "Single Account Policy: You may maintain one individual personal/professional account unless explicitly authorized by SocialKNKT."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "2. Personal & Professional Dual-Profile Rules"
+      },
+      {
+        "type": "Paragraph",
+        "text": "SocialKNKT provides a dual-profile networking platform allowing users to interact socially and professionally."
+      },
+      {
+        "type": "SubHeading",
+        "text": "2.1 Truthfulness of Professional Information"
+      },
+      {
+        "type": "Paragraph",
+        "text": "When utilizing SocialKNKT's professional networking features, you agree that all information submitted—including work experience, job titles, employer names, employment dates, degrees, certifications, and uploaded resumes/CVs—is factual, truthful, and accurate."
+      },
+      {
+        "type": "SubHeading",
+        "text": "2.2 Misrepresentation Prohibited"
+      },
+      {
+        "type": "Paragraph",
+        "text": "You are strictly prohibited from uploading fraudulent resumes, fabricating employment history, claiming false professional affiliations, or impersonating another professional, company, or institution."
+      },
+      {
+        "type": "SubHeading",
+        "text": "2.3 Audio Name Recording & Pronunciation"
+      },
+      {
+        "type": "Paragraph",
+        "text": "If you upload an audio name pronunciation recording (record_name) or phonetic spelling to your profile, you represent that the audio recording is your own voice or authorized for your profile and does not contain offensive, abusive, or copyrighted audio clips."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "3. User-Generated Content (UGC) & License Grant"
+      },
+      {
+        "type": "SubHeading",
+        "text": "3.1 Ownership of Your Content"
+      },
+      {
+        "type": "Paragraph",
+        "text": "You retain all ownership rights to the content you create, upload, post, share, or transmit through the SocialKNKT App, including text posts, \"Flicks\" (short-form videos), Q&A threads, comments, photos, videos, resumes, audio recordings, and direct chat messages (\"User Content\")."
+      },
+      {
+        "type": "SubHeading",
+        "text": "3.2 License Grant to SocialKNKT"
+      },
+      {
+        "type": "Paragraph",
+        "text": "By submitting, posting, or displaying User Content on or through the App, you grant SocialKNKT a worldwide, non-exclusive, royalty-free, sublicensable, and transferable license to host, store, run, display, reproduce, modify, format, translate, and distribute your User Content solely for the purpose of operating, hosting, promoting, and delivering the SocialKNKT App and its features."
+      },
+      {
+        "type": "SubHeading",
+        "text": "3.3 Public vs. Private Content Visibility"
+      },
+      {
+        "type": "Bullet",
+        "text": "Content posted on Public Profiles (profileType: Public) or in public Q&A threads may be viewed, liked, shared, and commented on by other users across the SocialKNKT network."
+      },
+      {
+        "type": "Bullet",
+        "text": "Content posted on Private Profiles (profileType: Private) will be visible only to connections you have approved."
+      },
+      {
+        "type": "Bullet",
+        "text": "Direct Messages: Private chat messages sent between users are intended solely for the recipient(s) in that chat room."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "4. Mobile Device Permissions & Carrier Rates"
+      },
+      {
+        "type": "SubHeading",
+        "text": "4.1 Mobile Permissions"
+      },
+      {
+        "type": "Paragraph",
+        "text": "To provide full app functionality, SocialKNKT may request access to your mobile device's camera, microphone, photo gallery, location services, address book contacts, and push notification services. You acknowledge that refusing certain permissions may limit your ability to use specific app features (e.g., uploading videos, contact matching, location tagging)."
+      },
+      {
+        "type": "SubHeading",
+        "text": "4.2 Mobile Data & Operator Charges"
+      },
+      {
+        "type": "Paragraph",
+        "text": "You are solely responsible for any mobile carrier data fees, SMS fees, or messaging charges incurred while using the SocialKNKT App on your mobile device."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "5. Code of Conduct & Prohibited Activities"
+      },
+      {
+        "type": "Paragraph",
+        "text": "You agree NOT to use the SocialKNKT App to:"
+      },
+      {
+        "type": "Bullet",
+        "text": "Abusive & Unlawful Content: Post, transmit, or share content that is illegal, abusive, defamatory, libelous, harassing, threatening, sexually explicit, pornographic, violent, hateful, or promoting discrimination based on race, gender, religion, nationality, disability, or sexual orientation."
+      },
+      {
+        "type": "Bullet",
+        "text": "Harassment & Bullying: Stalk, threaten, intimidate, humiliate, or harass any user in public posts, comments, Q&A threads, or private direct chats."
+      },
+      {
+        "type": "Bullet",
+        "text": "Impersonation & Fraud: Impersonate any person, brand, corporation, or entity, or falsely claim an employer or educational institution affiliation."
+      },
+      {
+        "type": "Bullet",
+        "text": "Spam & Commercial Solicitation: Send unauthorized commercial communications, spam, chain letters, pyramid schemes, or bulk mass messages to users."
+      },
+      {
+        "type": "Bullet",
+        "text": "Malware & Technical Interference: Upload viruses, Trojan horses, worms, logic bombs, or any malicious code intended to damage, interrupt, or limit the functionality of the App or servers."
+      },
+      {
+        "type": "Bullet",
+        "text": "Scraping & Reverse Engineering: Attempt to reverse-engineer, decompile, disassemble, scrape, or extract source code, data, or APIs (/api/v1/*) from the App using automated bots, crawlers, or scripts."
+      },
+      {
+        "type": "Bullet",
+        "text": "Unauthorized Contact Harvesting: Misuse the contact sync feature to harvest user phone numbers or emails for external marketing without consent."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "6. Content Moderation, Reporting & Account Action"
+      },
+      {
+        "type": "SubHeading",
+        "text": "6.1 In-App Reporting Tools"
+      },
+      {
+        "type": "Paragraph",
+        "text": "SocialKNKT is committed to maintaining a safe, respectful community. The App provides built-in reporting tools allowing you to flag:"
+      },
+      {
+        "type": "Bullet",
+        "text": "Inappropriate Posts or Flicks"
+      },
+      {
+        "type": "Bullet",
+        "text": "Offensive Q&A Threads or Comments"
+      },
+      {
+        "type": "Bullet",
+        "text": "Harassing Direct Chat Messages"
+      },
+      {
+        "type": "Bullet",
+        "text": "Impersonation or Abusive Accounts"
+      },
+      {
+        "type": "SubHeading",
+        "text": "6.2 User Blocking Features"
+      },
+      {
+        "type": "Paragraph",
+        "text": "You can block any user at any time using the in-app \"Block User\" feature. Blocking immediately prevents the blocked user from viewing your profile, sending you direct messages, or seeing your posts."
+      },
+      {
+        "type": "SubHeading",
+        "text": "6.3 Moderation & Removal Rights"
+      },
+      {
+        "type": "Paragraph",
+        "text": "SocialKNKT reserves the right, but has no obligation, to monitor, review, edit, flag, hide, or permanently remove any User Content at our sole discretion, without prior notice, if we believe it violates these Terms or our Community Guidelines."
+      },
+      {
+        "type": "SubHeading",
+        "text": "6.4 Account Suspension & Termination"
+      },
+      {
+        "type": "Paragraph",
+        "text": "SocialKNKT reserves the right to suspend, restrict, or permanently delete any user account without prior notice or liability if:"
+      },
+      {
+        "type": "Bullet",
+        "text": "You violate these Terms, Community Guidelines, or applicable laws."
+      },
+      {
+        "type": "Bullet",
+        "text": "We receive repeated complaints or reports regarding your account."
+      },
+      {
+        "type": "Bullet",
+        "text": "We detect security risks, fraudulent activity, or technical abuse originating from your account."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "7. Copyright & DMCA Takedown Policy"
+      },
+      {
+        "type": "Paragraph",
+        "text": "SocialKNKT respects the intellectual property rights of others. If you believe that any content on the SocialKNKT App infringes your copyright, you may submit a Notice of Alleged Infringement under the Digital Millennium Copyright Act (DMCA) to our Designated Copyright Agent at legal@socialknkt.com containing:"
+      },
+      {
+        "type": "Bullet",
+        "text": "A physical or electronic signature of the person authorized to act on behalf of the copyright owner."
+      },
+      {
+        "type": "Bullet",
+        "text": "Identification of the copyrighted work claimed to have been infringed."
+      },
+      {
+        "type": "Bullet",
+        "text": "Identification of the material claimed to be infringing (including post ID, URL, or screenshot within the App)."
+      },
+      {
+        "type": "Bullet",
+        "text": "Your contact details (full name, address, telephone number, and email address)."
+      },
+      {
+        "type": "Bullet",
+        "text": "A statement of good-faith belief that the disputed use is not authorized by the copyright owner, its agent, or the law."
+      },
+      {
+        "type": "Bullet",
+        "text": "A statement, made under penalty of perjury, that the information in your notice is accurate and that you are the copyright owner or authorized to act on the owner's behalf."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "8. Intellectual Property Rights of SocialKNKT"
+      },
+      {
+        "type": "Paragraph",
+        "text": "The SocialKNKT App name, logo, software design, mobile interface, trademarks, graphics, audio-visual elements, backend architecture, and proprietary features are owned exclusively by SocialKNKT and its licensors. Nothing in these Terms grants you any right, title, or interest in or to our trademarks, service marks, logos, or proprietary code."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "9. Third-Party Services & Links"
+      },
+      {
+        "type": "Paragraph",
+        "text": "The App may contain links to third-party websites, services, or resources (including links shared by users in posts or profiles). SocialKNKT is not responsible for the content, privacy practices, or availability of third-party services, and your use of such services is at your own risk."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "10. Disclaimer of Warranties"
+      },
+      {
+        "type": "Paragraph",
+        "text": "THE SOCIALKNKT APP IS PROVIDED ON AN \"AS IS\" AND \"AS AVAILABLE\" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED. TO THE FULLEST EXTENT PERMISSIBLE BY APPLICABLE LAW, SOCIALKNKT DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO:"
+      },
+      {
+        "type": "Bullet",
+        "text": "Implied warranties of merchantability, fitness for a particular purpose, and non-infringement."
+      },
+      {
+        "type": "Bullet",
+        "text": "That the App will be uninterrupted, timely, secure, bug-free, or error-free."
+      },
+      {
+        "type": "Bullet",
+        "text": "That any information, resume data, or User Content on the App is accurate, reliable, or factual."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "11. Limitation of Liability"
+      },
+      {
+        "type": "Paragraph",
+        "text": "TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL SOCIALKNKT, ITS DIRECTORS, OFFICERS, EMPLOYEES, AFFILIATES, AGENTS, OR LICENSORS BE LIABLE FOR ANY INDIRECT, PUNITIVE, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR EXEMPLARY DAMAGES, INCLUDING BUT NOT LIMITED TO DAMAGES FOR LOSS OF PROFITS, GOODWILL, DATA, USE, OR OTHER INTANGIBLE LOSSES, ARISING OUT OF OR IN CONNECTION WITH:"
+      },
+      {
+        "type": "Bullet",
+        "text": "Your use of or inability to use the SocialKNKT App;"
+      },
+      {
+        "type": "Bullet",
+        "text": "Any User Content or conduct of any third party on the App;"
+      },
+      {
+        "type": "Bullet",
+        "text": "Unauthorized access to or alteration of your account or transmissions;"
+      },
+      {
+        "type": "Bullet",
+        "text": "Any dispute or interaction between you and other users of the App."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "12. Indemnification"
+      },
+      {
+        "type": "Paragraph",
+        "text": "You agree to defend, indemnify, and hold harmless SocialKNKT, its parent company, officers, directors, employees, and agents from and against any claims, liabilities, damages, losses, costs, or expenses (including reasonable legal fees) arising out of or related to:"
+      },
+      {
+        "type": "Bullet",
+        "text": "Your access to or use of the SocialKNKT App;"
+      },
+      {
+        "type": "Bullet",
+        "text": "Your User Content submitted, posted, or transmitted through the App;"
+      },
+      {
+        "type": "Bullet",
+        "text": "Your breach or alleged breach of any provision of these Terms or Community Guidelines;"
+      },
+      {
+        "type": "Bullet",
+        "text": "Your violation of any third-party right, including copyright, trademark, privacy, or publicity rights."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "13. Governing Law & Dispute Resolution"
+      },
+      {
+        "type": "SubHeading",
+        "text": "13.1 Governing Law"
+      },
+      {
+        "type": "Paragraph",
+        "text": "These Terms shall be governed by and construed in accordance with the laws of [Insert State / Country], without giving effect to any principles of conflicts of law."
+      },
+      {
+        "type": "SubHeading",
+        "text": "13.2 Binding Individual Arbitration"
+      },
+      {
+        "type": "Paragraph",
+        "text": "Any dispute, controversy, or claim arising out of or relating to these Terms, the App, or your relationship with SocialKNKT shall be settled by binding individual arbitration administered by an established arbitration provider in accordance with its consumer arbitration rules, rather than in court. You agree to waive any right to participate in a class-action lawsuit or class-wide arbitration."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "14. Account Deletion & Termination of Agreement"
+      },
+      {
+        "type": "SubHeading",
+        "text": "14.1 Self-Service Deletion"
+      },
+      {
+        "type": "Paragraph",
+        "text": "You may terminate this Agreement at any time by deleting your account inside the App (Settings > Account Settings > Delete Account) and removing the App from your mobile device."
+      },
+      {
+        "type": "SubHeading",
+        "text": "14.2 Effect of Termination"
+      },
+      {
+        "type": "Paragraph",
+        "text": "Upon termination of your account or this Agreement, your license to use the App immediately terminates. Sections 3.1, 7, 8, 10, 11, 12, 13, and 14 shall survive any termination of these Terms."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "15. Modifications to Terms"
+      },
+      {
+        "type": "Paragraph",
+        "text": "We reserve the right to modify these Terms at any time. When we make material changes, we will update the \"Last Updated\" date at the top of these Terms and notify you via an in-app banner or push notification. Your continued use of the SocialKNKT App after such notice constitutes your acceptance of the revised Terms."
+      },
+      {
+        "type": "SectionHeading",
+        "text": "16. Contact Us"
+      },
+      {
+        "type": "Paragraph",
+        "text": "If you have questions, comments, or legal notices regarding these Terms & Conditions, please contact us:"
+      },
+      {
+        "type": "Bullet",
+        "text": "SocialKNKT Legal Department"
+      },
+      {
+        "type": "Bullet",
+        "text": "Email: legal@socialknkt.com"
+      },
+      {
+        "type": "Bullet",
+        "text": "Website: https://socialknkt.com/terms"
+      },
+      {
+        "type": "Bullet",
+        "text": "Address: 2168 Darby St. Escondido, CA 92025"
+      }
+    ]
+  }
+}

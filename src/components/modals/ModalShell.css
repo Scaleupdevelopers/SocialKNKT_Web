@@ -97,3 +97,65 @@
   align-items: center;
   text-transform: capitalize;
 }
+
+/* Use the existing post-delete layout within the accessible modal shell. */
+.community-modal.post-delete-modal {
+  width: min(552px, calc(100% - 32px));
+  padding: 54px 48px 44px;
+  border: 1px solid #454545;
+  border-radius: 3px;
+  background: #1b1b1b;
+}
+.community-modal.post-delete-modal .post-delete-modal-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+@media (max-width: 600px) {
+  .community-modal.post-delete-modal { padding: 60px 24px 32px; }
+  .community-modal.post-delete-modal h2 { font-size: 28px; }
+}
+
+.connection-remove-confirmation .post-delete-modal-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.connection-remove-confirmation .post-delete-modal-actions button {
+  display: block;
+  width: 140px;
+  max-width: calc(50% - 6px);
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 24px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.connection-remove-confirmation .post-delete-modal-actions button:first-child {
+  display: block;
+  border: 1px solid #777;
+  background: transparent;
+}
+
+.community-modal.connection-remove-confirmation {
+  width: min(420px, calc(100% - 32px));
+  min-height: 0;
+  padding: 46px 28px 28px;
+}
+.community-modal.connection-remove-confirmation h2 {
+  margin: 0 0 14px;
+  font-size: 24px;
+  line-height: 1.25;
+  letter-spacing: -0.4px;
+}
+.community-modal.connection-remove-confirmation p {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.connection-remove-confirmation .post-delete-modal-close {
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  font-size: 24px;
+}
+.connection-remove-confirmation .post-delete-modal-actions { margin-top: 22px; }

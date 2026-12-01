@@ -5,6 +5,7 @@ import {
   mergeResults,
   postRequest,
   putRequest,
+  request,
 } from '../utils/helper'
 
 //------------------|| USER AUTH ||------------------//
@@ -347,12 +348,22 @@ export const searchChatUsers = (q, page = 0, limit = 20) => {
   return getRequest('user/chat/search', { q, page, limit })
 }
 
-export const createChatRoom = (userId) => {
-  return postRequest('user/chat/room', { userId })
+export async function createChatRoom(userId) {
+  const response = await request('user/chat/room', { userId }, 'POST', true)
+  if (response.status === true || (response.status === false &&
+    response.message === 'Room already exists' && response.data?.id)) return response
+  throw new Error(response.message || 'Unable to start this conversation.')
 }
 
-export const getChatMessages = (roomId, page = 0, limit = 20) => {
-  return getRequest('user/chat/messages', { roomId, page, limit })
+export const setChatFavorite = (roomId, isFavorite) =>
+  putRequest('user/chat/room/favorite', { roomId, isFavorite })
+
+export const getChatCount = () => getRequest('user/chat/count')
+
+export const getChatMessages = (roomId, page = 0, limit = 20, beforeMessageId) => {
+  return getRequest('user/chat/messages', {
+    roomId, page, limit, ...(beforeMessageId ? { beforeMessageId } : {}),
+  })
 }
 
 export const deleteChat = (roomId, userId) => {
@@ -498,3 +509,5 @@ export function searchContent(kind, query, page = 0) {
 export const getContactDetails = async () => {
   return getRequest('user/profile/admin')
 }
+
+export const sendChatMessage = (roomId, message) => postRequest('user/chat/messages', { roomId, message })

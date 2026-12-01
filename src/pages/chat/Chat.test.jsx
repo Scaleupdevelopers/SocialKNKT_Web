@@ -11,28 +11,41 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Chat } from './Chat'
 import { CHAT_MESSAGE_LIMIT, useConversation } from './useConversation'
+import { usePhotoDraft } from './usePhotoDraft'
 import { useChatList } from './useChatList'
 import { mergeMessages } from './chatModel'
 import * as api from '../../action/action'
-import { io } from 'socket.io-client'
+import { useProfile } from '../../context/ProfileContext'
+import { createChatSocket as io } from './chatTransport'
 
 vi.mock('../../action/action', () => ({
   getChatRooms: vi.fn(),
+  getChatCount: vi.fn(),
+  setChatFavorite: vi.fn(),
   getChatMessages: vi.fn(),
   searchChatUsers: vi.fn(),
   createChatRoom: vi.fn(),
-  deleteChat: vi.fn(),
+  blockUser: vi.fn(),
+  reportUser: vi.fn(),
+  reportPost: vi.fn(),
+  uploadFile: vi.fn(),
 }))
 vi.mock('../../layouts/Header', () => ({ Header: () => <header>Header</header> }))
 vi.mock('../../context/ProfileContext', () => ({
-  useProfile: () => ({ profile: { id: 'me' } }),
+  useProfile: vi.fn(),
 }))
-vi.mock('socket.io-client', () => ({ io: vi.fn() }))
+vi.mock('./chatTransport', () => ({ createChatSocket: vi.fn() }))
+vi.mock('./ChatEmojiPicker', () => ({
+  default: ({ onSelect }) => <button type="button" onClick={() => onSelect('😊')}>😊</button>,
+}))
 let sockets
+let inboxSockets
 let intersections
 beforeEach(() => {
   vi.resetAllMocks()
+  useProfile.mockReturnValue({ profile: { id: 'me' } })
   sockets = []
+  inboxSockets = []
   intersections = []
   vi.stubGlobal(
     'IntersectionObserver',
@@ -49,7 +62,7 @@ beforeEach(() => {
   )
   vi.stubEnv('VITE_SOCKET_URL', 'https://socket.example.test')
   localStorage.setItem('socialknkt_auth', JSON.stringify({ token: 'test-only' }))
-  io.mockImplementation(() => {
+  io.mockImplementation((_url, { roomId }) => {
     const handlers = {}
     const socket = {
       connected: true,
@@ -62,7 +75,8 @@ beforeEach(() => {
       disconnect: vi.fn(),
       removeAllListeners: vi.fn(),
     }
-    sockets.push(socket)
+    if (roomId) sockets.push(socket)
+    else inboxSockets.push(socket)
     return socket
   })
   api.getChatRooms.mockResolvedValue({
@@ -74,6 +88,7 @@ beforeEach(() => {
       },
     ],
   })
+  api.getChatCount.mockResolvedValue({ data: 0 })
   api.getChatMessages.mockResolvedValue({ data: [] })
   api.searchChatUsers.mockResolvedValue({ data: [] })
 })
@@ -128,9 +143,7 @@ describe('chat flow', () => {
       observer.callback([{ isIntersecting: true }])
     })
     expect(olderCalls).toBe(1)
-    expect(screen.getByRole('status', { name: 'Loading messages…' })).toHaveClass(
-      'loading-skeleton',
-    )
+    expect(screen.queryByRole('status', { name: 'Loading messages…' })).toBeNull()
     await act(async () => failOlder(new Error('offline')))
     act(() => observer.callback([{ isIntersecting: true }]))
     expect(olderCalls).toBe(1)
@@ -165,7 +178,7 @@ describe('chat flow', () => {
     expect(api.searchChatUsers).toHaveBeenLastCalledWith('Bob', 1)
     expect(screen.queryByRole('button', { name: /Load more/i })).toBeNull()
   })
-  it('shows accessible row shimmers for rooms and message history', async () => {
+  it('shows plain inbox loading and shimmer for initial history', async () => {
     let finishRooms
     let finishHistory
     api.getChatRooms.mockImplementationOnce(
@@ -182,7 +195,7 @@ describe('chat flow', () => {
     )
     render(<Chat />)
     expect(screen.getByRole('status', { name: 'Loading…' })).toHaveClass(
-      'loading-skeleton-rows',
+      'chat-loading',
     )
     await waitFor(() => expect(finishRooms).toBeTypeOf('function'))
     await act(async () =>
@@ -190,14 +203,16 @@ describe('chat flow', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: /Alice/ }))
     expect(screen.getByRole('status', { name: 'Loading messages…' })).toHaveClass(
-      'loading-skeleton-rows',
+      'loading-skeleton-chat-history',
     )
+    expect(screen.getByRole('status', { name: 'Loading messages…' })
+      .querySelectorAll('.loading-skeleton-item')).toHaveLength(5)
     await act(async () => finishHistory({ data: [] }))
     expect(screen.queryByRole('status', { name: 'Loading messages…' })).not.toBeInTheDocument()
     expect(screen.getByText('Start your conversation.')).toBeVisible()
   })
 
-  it('renders rooms, opens history and sends only once over the mobile socket contract', async () => {
+  it('renders rooms, opens history and sends only once through the chat transport', async () => {
     render(<Chat />)
     fireEvent.click(await screen.findByRole('button', { name: /Alice/ }))
     await screen.findByText('Start your conversation.')
@@ -206,7 +221,7 @@ describe('chat flow', () => {
     expect(sockets[0].emit).toHaveBeenCalledWith('message', {
       roomId: 'a',
       message: 'Hi Alice',
-      access_token: 'test-only',
+      attempt: 1,
     })
     expect(screen.getByLabelText('Send message').disabled).toBe(true)
     const message = {
@@ -230,6 +245,7 @@ describe('chat flow', () => {
     render(<Chat />)
     fireEvent.click(await screen.findByRole('button', { name: /Alice/ }))
     expect(screen.getByText('You Blocked this User')).toBeTruthy()
+    expect(screen.getByText('You cannot chat with this user. Unblock them in Settings to resume the conversation.')).toBeVisible()
     expect(screen.queryByLabelText('Send message')).toBeNull()
   })
   it('opens an existing searched room without creating a duplicate', async () => {
@@ -241,16 +257,6 @@ describe('chat flow', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Alice/ }))
     await screen.findByText('Start your conversation.')
     expect(api.createChatRoom).not.toHaveBeenCalled()
-  })
-  it('deletes only after confirmation with both required identifiers', async () => {
-    api.deleteChat.mockResolvedValue({ status: true })
-    render(<Chat />)
-    fireEvent.click(await screen.findByRole('button', { name: /Alice/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Conversation options' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Delete chat' }))
-    expect(api.deleteChat).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }))
-    await waitFor(() => expect(api.deleteChat).toHaveBeenCalledWith('a', 'other'))
   })
 })
 
@@ -347,8 +353,8 @@ describe('conversation consistency', () => {
         'Updated preview',
       ),
     )
-    expect(sockets[0].emit).toHaveBeenCalledWith('read_room', { roomId: 'a', userId: 'me' })
-    expect(io).toHaveBeenCalledTimes(1)
+    expect(sockets[0].emit).toHaveBeenCalledWith('read_room', { roomId: 'a', userId: 'me', messageId: '667d6b42bc80fd586daf7cc2' })
+    expect(sockets).toHaveLength(1)
     expect(sockets[0].on.mock.calls.map(([event]) => event)).not.toContain('read_room')
   })
   it('coalesces activity, uses the latest callback, and cancels room refresh on unmount', async () => {
@@ -435,7 +441,7 @@ describe('conversation consistency', () => {
     await act(async () => result.current.loadMore())
     expect(result.current.error).toBe(true)
     await act(async () => result.current.loadMore())
-    expect(api.getChatMessages.mock.calls.map((c) => c[1])).toEqual([0, 0, 1, 1])
+    expect(api.getChatMessages.mock.calls.map((c) => c[1])).toEqual([0, 1, 1])
     expect(result.current.messages[0].id).toBe('older')
   })
   it('never automatically resends after an uncertain delivery', async () => {
@@ -504,19 +510,19 @@ it('uses the design header icons, hides delete in options and searches loaded me
   fireEvent.click(search)
   expect(screen.getByText('First message')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Conversation options' }))
-  expect(screen.getByRole('button', { name: 'Delete chat' })).toBeVisible()
-  expect(api.deleteChat).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: 'Delete chat' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Refresh messages' })).not.toBeInTheDocument()
 })
 
-it('adds an emoji to the draft without sending and keeps unsupported attachments disabled', async () => {
+it('adds an emoji to the draft without sending', async () => {
   render(<Chat />)
   fireEvent.click(await screen.findByRole('button', { name: /Alice/ }))
   fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Hello ' } })
   fireEvent.click(screen.getByRole('button', { name: 'Choose emoji' }))
-  fireEvent.click(screen.getByRole('button', { name: '😊' }))
+  fireEvent.click(await screen.findByRole('button', { name: '😊' }))
   expect(screen.getByLabelText('Message')).toHaveValue('Hello 😊')
   expect(screen.getByLabelText('Message')).toHaveFocus()
-  expect(screen.getByRole('button', { name: 'Attachments unavailable' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Attach photo' })).toBeEnabled()
   expect(sockets[0].emit.mock.calls.some(([event]) => event === 'message')).toBe(false)
 })
 
@@ -543,12 +549,8 @@ it('does not auto-page history while searching loaded messages and restores menu
   expect(api.getChatMessages).toHaveBeenCalledTimes(before)
   const options = screen.getByRole('button', { name: 'Conversation options' })
   fireEvent.click(options)
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh messages' }))
-  expect(options).toHaveFocus()
-  fireEvent.click(options)
-  fireEvent.click(screen.getByRole('button', { name: 'Delete chat' }))
-  expect(screen.getByRole('button', { name: 'Confirm delete' })).toHaveFocus()
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  fireEvent.keyDown(options, { key: 'Escape' })
+  expect(options).toHaveAttribute('aria-expanded', 'false')
   expect(options).toHaveFocus()
 })
 
@@ -614,8 +616,24 @@ describe('pending message confirmation', () => {
     expect(sockets[0].emit).toHaveBeenCalledWith('message', {
       roomId: 'a',
       message: 'x'.repeat(1200),
-      access_token: 'test-only',
+      attempt: 1,
     })
+  })
+
+  it('settles a confirmed request despite clock skew and ignores stale send failures', async () => {
+    const { result } = renderHook(() => useConversation('a', 'me', false))
+    await act(async () => {})
+    act(() => result.current.send('first'))
+    const handlers = sockets[0].handlers
+    const saved = { id: 'one', roomId: 'a', userId: 'me', message: 'first', createdAt: Date.now() - 60000 }
+    act(() => handlers.message(saved, 1))
+    expect(result.current.pending).toBeNull()
+    act(() => result.current.send('second'))
+    act(() => handlers.send_error(1))
+    expect(result.current.uncertain).toBe(false)
+    expect(result.current.pending.text).toBe('second')
+    act(() => handlers.send_error(2))
+    expect(result.current.uncertain).toBe(true)
   })
 
   it('cancels the uncertainty timeout when emit synchronously echoes the message', async () => {
@@ -640,59 +658,75 @@ describe('pending message confirmation', () => {
   })
 })
 
-describe('room list focus refresh', () => {
-  it('cancels the scheduled initial read when focus starts it early', async () => {
-    vi.useFakeTimers()
-    let finish
-    const fetchRooms = vi.fn(
-      () =>
-        new Promise((resolve) => {
-          finish = resolve
-        }),
-    )
-    renderHook(() => useChatList(fetchRooms, 'rooms', false))
-    act(() => window.dispatchEvent(new Event('focus')))
-    expect(fetchRooms).toHaveBeenCalledTimes(1)
-    await act(async () => vi.advanceTimersByTime(300))
-    expect(fetchRooms).toHaveBeenCalledTimes(1)
-    await act(async () => finish({ data: [] }))
-  })
+it('updates the inbox for a new message without opening a conversation', async () => {
+  render(<Chat />)
+  await screen.findByText('Hello')
+  api.getChatRooms.mockResolvedValue({ data: [{
+    id: 'a', user: { id: 'other', fname: 'Alice' },
+    lastMessage: 'A new message', unread: true,
+  }] })
+  act(() => inboxSockets[0].handlers.inbox())
+  expect(await screen.findByText('A new message')).toBeVisible()
+  expect(screen.getByText('Unread')).toBeVisible()
+  expect(sockets).toHaveLength(0)
+})
 
-  it('coalesces visible events, ignores hidden events and removes listeners on cleanup', async () => {
+it('reports and blocks the selected chat participant through confirmation dialogs', async () => {
+  api.reportUser.mockResolvedValue({})
+  api.blockUser.mockResolvedValue({})
+  render(<Chat />)
+  fireEvent.click(await screen.findByRole('button', { name: /Alice/ }))
+  const menu = screen.getByRole('button', { name: 'Conversation options' })
+  fireEvent.click(menu)
+  fireEvent.click(screen.getByRole('button', { name: 'Report', exact: true }))
+  const report = screen.getByRole('dialog', { name: 'Report User' })
+  expect(api.reportUser).not.toHaveBeenCalled()
+  expect(screen.queryByRole('textbox', { name: 'Report description' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Report', exact: true })).toBeDisabled()
+  fireEvent.click(screen.getByRole('radio', { name: 'Other', exact: true }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Report description' }), {
+    target: { value: 'Unwanted messages' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Report', exact: true }))
+  await waitFor(() => expect(report).not.toBeInTheDocument())
+  expect(api.reportUser).toHaveBeenCalledExactlyOnceWith('other', 'Unwanted messages')
+
+  fireEvent.click(menu)
+  fireEvent.click(screen.getByRole('button', { name: 'Block', exact: true }))
+  expect(screen.getByRole('dialog', { name: 'Block Alice' })).toBeVisible()
+  expect(api.blockUser).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Block', exact: true }))
+  expect(await screen.findByText('You Blocked this User')).toBeVisible()
+  expect(api.blockUser).toHaveBeenCalledExactlyOnceWith('other', true)
+  expect(screen.queryByRole('textbox', { name: 'Message' })).not.toBeInTheDocument()
+})
+
+describe('room list focus refresh', () => {
+  it('loads once despite startup focus and refreshes once on return to the tab', async () => {
     vi.useFakeTimers()
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
-    let finish
     const fetchRooms = vi.fn().mockResolvedValue({ data: [{ id: 'a' }] })
-    const { result, unmount } = renderHook(() => useChatList(fetchRooms, 'rooms', false))
+    const { result, unmount } = renderHook(() => useChatList(fetchRooms, 'session', false))
     try {
+      act(() => window.dispatchEvent(new Event('focus')))
       await act(async () => vi.advanceTimersByTime(250))
+      await act(async () => {
+        window.dispatchEvent(new Event('focus'))
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
       expect(fetchRooms).toHaveBeenCalledTimes(1)
-      fetchRooms.mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            finish = resolve
-          }),
-      )
-      act(() => {
-        window.dispatchEvent(new Event('focus'))
-        document.dispatchEvent(new Event('visibilitychange'))
-      })
-      expect(fetchRooms).toHaveBeenCalledTimes(2)
-      await act(async () => finish({ data: [{ id: 'updated' }] }))
-      expect(result.current.items).toEqual([{ id: 'updated' }])
+
       visibility.mockReturnValue('hidden')
-      act(() => {
-        window.dispatchEvent(new Event('focus'))
-        document.dispatchEvent(new Event('visibilitychange'))
-      })
-      expect(fetchRooms).toHaveBeenCalledTimes(2)
-      unmount()
+      act(() => document.dispatchEvent(new Event('visibilitychange')))
+      expect(fetchRooms).toHaveBeenCalledTimes(1)
+
+      fetchRooms.mockResolvedValueOnce({ data: [{ id: 'updated' }] })
       visibility.mockReturnValue('visible')
-      act(() => {
-        window.dispatchEvent(new Event('focus'))
-        document.dispatchEvent(new Event('visibilitychange'))
-      })
+      await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+      act(() => window.dispatchEvent(new Event('focus')))
       expect(fetchRooms).toHaveBeenCalledTimes(2)
+      expect(result.current.items).toEqual([{ id: 'updated' }])
+      unmount()
     } finally {
       visibility.mockRestore()
     }
@@ -710,4 +744,293 @@ describe('room list focus refresh', () => {
     })
     expect(fetchSearch).toHaveBeenCalledTimes(1)
   })
+})
+
+describe('photo attachments', () => {
+  const url = 'https://socialknkt-dev-buck.s3-accelerate.amazonaws.com/0123456789abcdef0123456789abcdef.jpg'
+  async function selectPhoto() {
+    render(<Chat />)
+    fireEvent.click(await screen.findByRole('button', { name: /Alice/ }))
+    const file = new File(['photo'], 'picture.jpg', { type: 'image/jpeg' })
+    fireEvent.change(screen.getByLabelText('Choose photo file'), { target: { files: [file] } })
+    return file
+  }
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => 'blob:selected')
+    URL.revokeObjectURL = vi.fn()
+  })
+
+  it('previews locally and retries a failed upload, sending only the durable URL once', async () => {
+    api.uploadFile.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(url)
+    const file = await selectPhoto()
+    expect(screen.getByAltText('Selected photo')).toBeVisible()
+    expect(api.uploadFile).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await screen.findByRole('alert')
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await screen.findByAltText('Shared photo')
+    expect(api.uploadFile).toHaveBeenCalledWith(file, 'jpg')
+    expect(sockets[0].emit.mock.calls.filter(([name]) => name === 'message')).toEqual([
+      ['message', expect.objectContaining({ message: url, roomId: 'a' })],
+    ])
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:selected')
+  })
+
+  it('uses the composer arrow, shows sending during upload and delivery, and preserves the text draft', async () => {
+    let finishUpload
+    api.uploadFile.mockReturnValue(new Promise(resolve => { finishUpload = resolve }))
+    render(<Chat />)
+    fireEvent.click(await screen.findByRole('button', { name: /Alice/ }))
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'My draft' } })
+    const file = new File(['photo'], 'chat.png', { type: 'image/png' })
+    fireEvent.change(screen.getByLabelText('Choose photo file'), { target: { files: [file] } })
+    const arrow = screen.getByRole('button', { name: 'Send message' })
+    expect(screen.getByLabelText('Message')).toHaveValue('My draft')
+    expect(screen.getByLabelText('Message')).toBeEnabled()
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Updated draft' } })
+    expect(arrow.closest('form')).toContainElement(screen.getByAltText('Selected photo'))
+    expect(screen.queryByRole('button', { name: 'Send photo' })).toBeNull()
+    fireEvent.click(arrow)
+    fireEvent.click(arrow)
+    expect(screen.getByLabelText('Messages')).toContainElement(screen.getByAltText('Outgoing photo'))
+    expect(screen.getByText('Sending…')).toBeVisible()
+    expect(api.uploadFile).toHaveBeenCalledTimes(1)
+    await act(async () => finishUpload(url))
+    expect(screen.getByText('Sending…')).toBeVisible()
+    const saved = { id: 'photo-id', userId: 'me', roomId: 'a', message: url, createdAt: Date.now() }
+    act(() => { sockets[0].handlers.message(saved); sockets[0].handlers.message(saved) })
+    expect(screen.getAllByAltText('Shared photo')).toHaveLength(1)
+    expect(screen.queryByText('Sending…')).toBeNull()
+    expect(screen.getByLabelText('Message')).toHaveValue('Updated draft')
+  })
+
+  it('discards a selection without uploading and never sends after leaving a room mid-upload', async () => {
+    let finish
+    api.uploadFile.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    const file = await selectPhoto()
+    const field = screen.getByLabelText('Message')
+    fireEvent.change(field, { target: { value: 'Keep this draft' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove selected photo' }))
+    expect(screen.queryByAltText('Selected photo')).toBeNull()
+    expect(field).toHaveValue('Keep this draft')
+    expect(field).toHaveFocus()
+    expect(api.uploadFile).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('Choose photo file'), { target: { files: [file] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to conversations' }))
+    await act(async () => finish(url))
+    expect(sockets[0].emit.mock.calls.some(([name]) => name === 'message')).toBe(false)
+  })
+
+  it('retries with a fresh upload after the signer returns an unsupported location', async () => {
+    api.uploadFile.mockResolvedValueOnce('https://example.org/image.jpg').mockResolvedValueOnce(url)
+    await selectPhoto()
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('upload location')
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await screen.findByAltText('Shared photo')
+    expect(api.uploadFile).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops the pending indicator on block and ignores an old upload during a later send', async () => {
+    const chat = { connected: true, pending: null, send: vi.fn(() => true) }
+    const { result, rerender } = renderHook(blocked => usePhotoDraft(chat, blocked), { initialProps: false })
+    const uploads = []
+    api.uploadFile.mockImplementation(() => new Promise(resolve => uploads.push(resolve)))
+    act(() => result.current.select(new File(['photo'], 'chat.png', { type: 'image/png' })))
+    act(() => { void result.current.send() })
+    rerender(true)
+    expect(result.current.sending).toBe(false)
+    rerender(false)
+    act(() => { void result.current.send() })
+    await act(async () => uploads[0](url))
+    expect(result.current.sending).toBe(true)
+    expect(chat.send).not.toHaveBeenCalled()
+    await act(async () => uploads[1](url))
+    expect(chat.send).toHaveBeenCalledExactlyOnceWith(url)
+  })
+
+  it('renders a photo from history and leaves external image URLs as plain text', async () => {
+    const external = 'https://example.com/external.jpg'
+    api.getChatMessages.mockResolvedValue({ data: [
+      { id: '1', userId: 'other', message: url }, { id: '2', userId: 'me', message: external },
+    ] })
+    render(<Chat />)
+    fireEvent.click(await screen.findByRole('button', { name: /Alice/ }))
+    expect(await screen.findByAltText('Shared photo')).toHaveAttribute('src', url)
+    expect(screen.getByText(external)).toBeVisible()
+    expect(screen.getAllByRole('link', { name: 'Open shared photo' })).toHaveLength(1)
+  })
+})
+
+
+it('saves favorites to the backend and restores the saved state after remount', async () => {
+  const alice = { id: 'a', user: { id: 'other', fname: 'Alice' } }
+  const bob = { id: 'b', user: { id: 'second', fname: 'Bob' } }
+  api.getChatRooms.mockResolvedValue({ data: [alice, bob] })
+  api.setChatFavorite.mockImplementation(async (roomId, isFavorite) => {
+    api.getChatRooms.mockResolvedValue({ data: [alice, { ...bob, isFavorite }] })
+    return { data: { roomId, isFavorite } }
+  })
+  const first = render(<Chat />)
+  const star = () => screen.getByRole('button', { name: 'Favorite chat' })
+  const firstRoom = () => document.querySelector('.chat-rooms .chat-room')
+  fireEvent.click(await screen.findByRole('button', { name: /^Bob/ }))
+  fireEvent.click(star())
+  await waitFor(() => expect(firstRoom()).toHaveTextContent('Bob'))
+  expect(api.setChatFavorite).toHaveBeenCalledWith('b', true)
+  first.unmount()
+  render(<Chat />)
+  fireEvent.click(await screen.findByRole('button', { name: /^Bob/ }))
+  expect(star()).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(star())
+  await waitFor(() => expect(firstRoom()).toHaveTextContent('Alice'))
+  expect(api.setChatFavorite).toHaveBeenLastCalledWith('b', false)
+})
+
+it('shows the new star immediately and rolls it back when saving fails', async () => {
+  let rejectFavorite
+  api.setChatFavorite.mockReturnValue(new Promise((_resolve, reject) => { rejectFavorite = reject }))
+  render(<Chat />)
+  fireEvent.click(await screen.findByRole('button', { name: /^Alice/ }))
+  const star = screen.getByRole('button', { name: 'Favorite chat' })
+  fireEvent.click(star)
+  expect(star).toHaveAttribute('aria-pressed', 'true')
+  await act(async () => rejectFavorite(new Error('Offline')))
+  expect(star).toHaveAttribute('aria-pressed', 'false')
+  expect(star).toBeEnabled()
+})
+
+it('updates outgoing receipts using the peer position and ignores older receipt data', async () => {
+  const room = { id: 'a', user: { id: 'other', fname: 'Alice' } }
+  const first = { id: 'aa', userId: 'me', roomId: 'a', createdAt: 100, message: 'First outgoing' }
+  const second = { ...first, id: 'bb', message: 'Second outgoing' }
+  api.getChatMessages.mockResolvedValue({ data: [second, first] })
+  api.getChatRooms.mockResolvedValue({ data: [room] })
+  render(<Chat />)
+  fireEvent.click(await screen.findByRole('button', { name: /^Alice/ }))
+  expect(await screen.findAllByText('Sent')).toHaveLength(2)
+  // Keep the room response stale to ensure the socket event itself updates the message.
+  act(() => inboxSockets[0].handlers.read({
+    roomId: 'a', readerUserId: 'other', lastReadMessageId: 'aa',
+  }))
+  expect(screen.getByText('Read')).toBeVisible()
+  expect(screen.getAllByText('Sent')).toHaveLength(1)
+  api.getChatRooms.mockResolvedValue({ data: [room] })
+  const calls = api.getChatRooms.mock.calls.length
+  act(() => inboxSockets[0].handlers.read({ roomId: 'a', readerUserId: 'other', lastReadMessageId: 'older' }))
+  await waitFor(() => expect(api.getChatRooms.mock.calls.length).toBeGreaterThan(calls))
+  expect(screen.getByText('Read')).toBeVisible()
+})
+
+
+it('keeps an early chat selection open when the signed-in profile finishes loading', async () => {
+  useProfile.mockReturnValue({ profile: null, authToken: 'session-a' })
+  const { rerender } = render(<Chat />)
+  fireEvent.click(await screen.findByRole('button', { name: /^Alice/ }))
+  expect(screen.getByRole('region', { name: 'Conversation with Alice' })).toBeVisible()
+
+  useProfile.mockReturnValue({ profile: { id: 'me' }, authToken: 'session-a' })
+  rerender(<Chat />)
+  expect(screen.getByRole('region', { name: 'Conversation with Alice' })).toBeVisible()
+
+  useProfile.mockReturnValue({ profile: null, authToken: 'session-b' })
+  rerender(<Chat />)
+  expect(screen.queryByRole('region', { name: 'Conversation with Alice' })).not.toBeInTheDocument()
+})
+
+
+it('recovers a multi-page disconnect gap without committing an interrupted checkpoint', async () => {
+  const message = (index) => ({
+    id: String(index), roomId: 'a', userId: 'other', createdAt: index, message: String(index),
+  })
+  api.getChatMessages.mockResolvedValue({ data: [message(1)] })
+  const { result } = renderHook(() => useConversation('a', 'me', false))
+  await waitFor(() => expect(result.current.loading).toBe(false))
+  let finishInterrupted
+  api.getChatMessages.mockImplementation(async (_roomId, _page, _limit, cursor) => {
+    if (cursor === '77' && !finishInterrupted) {
+      return new Promise(resolve => { finishInterrupted = resolve })
+    }
+    const newest = cursor ? Number(cursor) - 1 : 126
+    return { data: Array.from({ length: Math.min(newest, 50) }, (_, offset) => message(newest - offset)) }
+  })
+  act(() => { sockets[0].handlers.disconnect(); sockets[0].handlers.connect() })
+  await waitFor(() => expect(finishInterrupted).toBeTypeOf('function'))
+  expect(result.current.messages).toHaveLength(1)
+  act(() => { sockets[0].handlers.disconnect(); sockets[0].handlers.connect() })
+  await act(async () => finishInterrupted({ data: [message(76)] }))
+  await waitFor(() => expect(result.current.messages).toHaveLength(126))
+  expect(result.current.messages.map(({ createdAt }) => createdAt)).toEqual(
+    Array.from({ length: 126 }, (_, index) => index + 1),
+  )
+  expect(api.getChatMessages.mock.calls.filter(([, , limit, cursor]) => limit === 50 && !cursor)).toHaveLength(2)
+})
+
+it('finishes a queued unfavorite after leaving the inbox in the same session', async () => {
+  let finish
+  api.setChatFavorite
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    .mockResolvedValueOnce({ data: { isFavorite: false } })
+  const { unmount } = render(<Chat />)
+  fireEvent.click(await screen.findByRole('button', { name: /^Alice/ }))
+  const star = screen.getByRole('button', { name: 'Favorite chat' })
+  fireEvent.click(star)
+  fireEvent.click(star)
+  unmount()
+  await act(async () => finish({ data: { isFavorite: true } }))
+  expect(api.setChatFavorite.mock.calls).toEqual([['a', true], ['a', false]])
+})
+
+it('retries a failed read on visibility change and stops after acknowledgement', async () => {
+  api.getChatMessages.mockResolvedValue({
+    data: [{ id: 'peer-message', roomId: 'a', userId: 'other', createdAt: 1 }],
+  })
+  renderHook(() => useConversation('a', 'me', false))
+  await waitFor(() => expect(sockets[0].emit).toHaveBeenCalledWith(
+    'read_room', { roomId: 'a', userId: 'me', messageId: 'peer-message' },
+  ))
+  act(() => {
+    sockets[0].handlers.read_result('peer-message', false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    sockets[0].handlers.read_result('peer-message', true)
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  expect(sockets[0].emit.mock.calls.filter(([event]) => event === 'read_room')).toHaveLength(2)
+})
+
+it('retries a failed reconnect from the newest history page', async () => {
+  const saved = { id: 'saved', roomId: 'a', userId: 'other', createdAt: 1 }
+  api.getChatMessages.mockResolvedValue({ data: [saved] })
+  const { result } = renderHook(() => useConversation('a', 'me', false))
+  await waitFor(() => expect(result.current.messages).toHaveLength(1))
+  api.getChatMessages.mockRejectedValueOnce(new Error('Network failure'))
+  act(() => { sockets[0].handlers.disconnect(); sockets[0].handlers.connect() })
+  await waitFor(() => expect(result.current.error).toBe(true))
+  await act(async () => result.current.loadMore())
+  expect(api.getChatMessages).toHaveBeenLastCalledWith('a', 0, 50, undefined)
+  expect(result.current.error).toBe(false)
+})
+
+it('keeps one favorite queue when leaving and returning during a pending save', async () => {
+  let finish
+  api.setChatFavorite.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  const first = render(<Chat />)
+  const open = async () => fireEvent.click(await screen.findByRole('button', { name: /^Alice/ }))
+  const star = () => screen.getByRole('button', { name: 'Favorite chat' })
+  await open()
+  fireEvent.click(star())
+  fireEvent.click(star())
+  first.unmount()
+  render(<Chat />)
+  await open()
+  expect(star()).toHaveAttribute('aria-pressed', 'false')
+  fireEvent.click(star())
+  expect(star()).toHaveAttribute('aria-pressed', 'true')
+  api.getChatRooms.mockResolvedValue({ data: [
+    { id: 'a', user: { id: 'other', fname: 'Alice' }, isFavorite: true },
+  ] })
+  await act(async () => finish({ data: { isFavorite: true } }))
+  expect(api.setChatFavorite.mock.calls).toEqual([['a', true]])
+  expect(star()).toHaveAttribute('aria-pressed', 'true')
 })

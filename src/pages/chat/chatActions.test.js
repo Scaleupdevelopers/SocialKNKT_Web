@@ -5,11 +5,14 @@ import {
   getChatMessages,
   getChatRooms,
   searchChatUsers,
+  setChatFavorite,
+  getChatCount,
 } from '../../action/action'
-import { getRequest, postRequest, deleteRequest } from '../../utils/helper'
+import { getRequest, request, deleteRequest, putRequest } from '../../utils/helper'
 vi.mock('../../utils/helper', () => ({
   getRequest: vi.fn(),
-  postRequest: vi.fn(),
+  request: vi.fn(),
+  putRequest: vi.fn(),
   deleteRequest: vi.fn(),
 }))
 beforeEach(() => vi.clearAllMocks())
@@ -24,10 +27,15 @@ describe('verified backend chat contracts', () => {
       ['user/chat/search', { q: 'Alice', page: 3, limit: 20 }],
     ])
   })
-  it('passes the required create and delete bodies', () => {
-    createChatRoom('person')
+  it('reuses an existing room and passes favorite and delete requests', async () => {
+    request.mockResolvedValue({ status: false, message: 'Room already exists', data: { id: 'room' } })
+    await expect(createChatRoom('person')).resolves.toMatchObject({ data: { id: 'room' } })
+    setChatFavorite('room', true)
+    getChatCount()
     deleteChat('room', 'person')
-    expect(postRequest).toHaveBeenCalledWith('user/chat/room', { userId: 'person' })
+    expect(request).toHaveBeenCalledWith('user/chat/room', { userId: 'person' }, 'POST', true)
+    expect(putRequest).toHaveBeenCalledWith('user/chat/room/favorite', { roomId: 'room', isFavorite: true })
+    expect(getRequest).toHaveBeenCalledWith('user/chat/count')
     expect(deleteRequest).toHaveBeenCalledWith('user/chat/delete', {
       roomId: 'room',
       userId: 'person',

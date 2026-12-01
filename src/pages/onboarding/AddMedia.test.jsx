@@ -108,7 +108,7 @@ it('rejects unsupported files without uploading', () => {
   expect(screen.getByLabelText('Content photos').disabled).toBe(false)
 })
 
-it('uses a media shimmer for initial load and preserves the selected photo during refresh', () => {
+it('keeps the form without shimmer on initial load and preserves selected photos during refresh', () => {
   const context = { profile: null, authToken: 'same-account', setProfile, isLoading: true }
   useProfile.mockReturnValue(context)
   const view = render(
@@ -116,9 +116,9 @@ it('uses a media shimmer for initial load and preserves the selected photo durin
       <AddMedia />
     </MemoryRouter>,
   )
-  expect(screen.getByRole('status', { name: 'Loading profile…' })).toHaveClass(
-    'loading-skeleton-media',
-  )
+  expect(view.container.querySelector('.loading-skeleton')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   useProfile.mockReturnValue({ ...context, profile, isLoading: false })
   view.rerender(
     <MemoryRouter>
@@ -136,9 +136,7 @@ it('uses a media shimmer for initial load and preserves the selected photo durin
   )
   expect(screen.getByLabelText('Profile Picture')).toBe(input)
   expect(screen.getByAltText('photo.png')).toBe(preview)
-  expect(screen.getByRole('status', { name: 'Refreshing profile…' })).toHaveClass(
-    'loading-skeleton-field',
-  )
+  expect(view.container.querySelector('.loading-skeleton')).toBeNull()
 })
 
 function contentFiles(...files) {

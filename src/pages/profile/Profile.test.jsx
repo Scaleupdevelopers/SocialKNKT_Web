@@ -31,6 +31,7 @@ vi.mock('../../action/action', () => ({
   getAllMyFeed: vi.fn(),
   getOtherUserFeed: vi.fn(),
   getAllMyFlicks: vi.fn(),
+  getSavedPosts: vi.fn(),
   getOtherUserFlicks: vi.fn(),
 }))
 vi.mock('../../context/ProfileContext', () => ({
@@ -544,4 +545,42 @@ it('shows current education status and saved years for completed education', asy
   expect(screen.getByText('Legacy Degree')).toBeVisible()
   expect(screen.queryByText(/invalid|2024 – 2025/)).not.toBeInTheDocument()
   await screen.findByText('No posts yet')
+})
+
+it('loads saved flicks only after selecting the own-profile collection and previews them', async () => {
+  api.getSavedPosts.mockResolvedValue({ data: [{ id: 'saved', mediaType: 'flicks', media: 'https://example.test/saved.mp4' }] })
+  mount()
+  fireEvent.click(screen.getByRole('button', { name: 'Media', exact: true }))
+  expect(await screen.findByRole('button', { name: 'Saved Flicks' })).toBeVisible()
+  expect(api.getSavedPosts).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Saved Flicks' }))
+  const region = await screen.findByRole('region', { name: 'Saved Flicks media' })
+  const video = await within(region).findByLabelText('Preview Flick 1')
+  expect(video).toHaveAttribute('src', 'https://example.test/saved.mp4')
+  fireEvent.click(video)
+  expect(screen.getByRole('dialog', { name: 'Flick preview' })).toBeVisible()
+  expect(api.getSavedPosts).toHaveBeenCalledExactlyOnceWith(0, 10)
+})
+it('continues pagination past saved non-flick posts and deduplicates flicks', async () => {
+  api.getSavedPosts.mockResolvedValueOnce({ data: [{ id: 'post', mediaType: 'image' }] })
+    .mockResolvedValueOnce({ data: [{ id: 'f', mediaType: 'flicks', media: 'f.mp4' }] })
+    .mockResolvedValueOnce({ data: [{ id: 'f', mediaType: 'flicks', media: 'f.mp4' }] })
+    .mockResolvedValueOnce({ data: [] })
+  mount()
+  fireEvent.click(screen.getByRole('button', { name: 'Media', exact: true }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Saved Flicks' }))
+  await intersectPagination('flicks pagination')
+  await screen.findByLabelText('Preview Flick 1')
+  await intersectPagination('flicks pagination')
+  await intersectPagination('flicks pagination')
+  expect(screen.getAllByLabelText(/Preview Flick/)).toHaveLength(1)
+  expect(api.getSavedPosts.mock.calls.map(call => call[0])).toEqual([0, 1, 2, 3])
+})
+it('never exposes or fetches saved flicks on another profile', async () => {
+  mount('/profile?userId=other')
+  await screen.findByRole('heading', { name: 'Profile A' })
+  fireEvent.click(screen.getByRole('button', { name: 'Media', exact: true }))
+  await waitFor(() => expect(api.getOtherUserFlicks).toHaveBeenCalled())
+  expect(screen.queryByRole('button', { name: 'Saved Flicks' })).toBeNull()
+  expect(api.getSavedPosts).not.toHaveBeenCalled()
 })

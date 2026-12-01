@@ -87,9 +87,9 @@ export function ReportPostModal({
         className="community-gradient-button"
         type="button"
         onClick={handleSubmit}
-        disabled={isSubmitting}
+        disabled={isSubmitting || (contentLabel === 'User' && !descriptionOnly && !selectedReason)}
       >
-        {isSubmitting ? 'Reporting...' : descriptionOnly ? 'Report' : 'Post'}
+        {isSubmitting ? 'Reporting...' : contentLabel === 'User' || descriptionOnly ? 'Report' : 'Post'}
       </button>
     </ModalShell>
   )

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { io } from 'socket.io-client'
+import { createChatSocket } from './chatTransport'
 import { getChatMessages } from '../../action/action'
 import { readAuth } from '../../utils/helper'
-import { itemId, mergeMessages } from './chatModel'
+import { compareMessages, itemId, mergeMessages } from './chatModel'
 
 export const CHAT_MESSAGE_LIMIT = 1200
 
@@ -17,6 +17,26 @@ function confirmsSend(message, sent, userId) {
   )
 }
 
+const RECOVERY_LIMIT = 50
+
+async function recoverHistory(roomId, checkpoint, isCurrent) {
+  let cursor
+  let recovered = []
+  while (isCurrent()) {
+    const { data: batch = [] } = await getChatMessages(roomId, 0, RECOVERY_LIMIT, cursor)
+    if (!isCurrent()) return null
+    recovered = recovered.concat(batch)
+    const oldest = batch.at(-1)
+    if (batch.length < RECOVERY_LIMIT || (checkpoint && compareMessages(oldest, checkpoint) <= 0)) {
+      return recovered
+    }
+    const next = itemId(oldest)
+    if (!next || next === cursor) throw new Error('History cursor did not advance')
+    cursor = next
+  }
+  return null
+}
+
 export function useConversation(roomId, userId, blocked, onRoomsChanged) {
   const [messages, setMessages] = useState([])
   const [loading, setLoading] = useState(false)
@@ -26,11 +46,20 @@ export function useConversation(roomId, userId, blocked, onRoomsChanged) {
   const [pending, setPending] = useState(null)
   const [uncertain, setUncertain] = useState(false)
   const channel = useRef(null)
+  const checkpoint = useRef(undefined)
+  const recoveryNeeded = useRef(false)
+  const connectionEpoch = useRef(0)
+  const latestVisible = useRef(null)
+  const oldestLoaded = useRef(null)
+  const useHistoryCursor = useRef(false)
+  const lastReadConfirmed = useRef('')
+  const readPending = useRef('')
   const version = useRef(0)
   const page = useRef(-1)
   const busy = useRef(false)
   const refreshQueued = useRef(false)
   const pendingRef = useRef(null)
+  const nextAttempt = useRef(0)
   const observedIds = useRef(new Set())
   const timer = useRef(null)
   const roomsTimer = useRef(null)
@@ -39,18 +68,19 @@ export function useConversation(roomId, userId, blocked, onRoomsChanged) {
     roomsChanged.current = onRoomsChanged
   }, [onRoomsChanged])
   // Coalesce history/read/message activity on this socket into one room-list read.
-  // read_room is an outgoing command; the mobile contract defines no read acknowledgement.
   const notifyRooms = useCallback(() => {
     clearTimeout(roomsTimer.current)
     roomsTimer.current = setTimeout(() => roomsChanged.current?.(), 300)
   }, [])
 
   const reconcile = useCallback(
-    (incoming) => {
+    (incoming, confirmedAttempt) => {
       const sent = pendingRef.current
       incoming.forEach((message) => observedIds.current.add(itemId(message)))
       if (!sent) return
-      const found = incoming.some((message) => confirmsSend(message, sent, userId))
+      const found = confirmedAttempt === undefined
+        ? incoming.some(message => confirmsSend(message, sent, userId))
+        : confirmedAttempt === sent.attempt
       if (found) {
         clearTimeout(timer.current)
         pendingRef.current = null
@@ -60,14 +90,47 @@ export function useConversation(roomId, userId, blocked, onRoomsChanged) {
     },
     [userId],
   )
+  const markRead = useCallback(() => {
+    const messageId = itemId(latestVisible.current)
+    if (!userId || !messageId || messageId === lastReadConfirmed.current ||
+      messageId === readPending.current ||
+      document.visibilityState !== 'visible' || !channel.current?.connected) return
+    readPending.current = messageId
+    channel.current.emit('read_room', { roomId, userId, messageId })
+    notifyRooms()
+  }, [roomId, userId, notifyRooms])
+
+  useEffect(() => {
+    latestVisible.current = messages.at(-1) || null
+    if (connected) markRead()
+  }, [messages, connected, markRead])
+
   const readPage = useCallback(
     async (next, current) => {
-      const response = await getChatMessages(roomId, next)
-      if (current !== version.current) return
-      const incoming = response.data || []
+      const recovering = next === 0 && recoveryNeeded.current && checkpoint.current !== undefined
+      const epoch = connectionEpoch.current
+      const isCurrent = () => current === version.current && epoch === connectionEpoch.current
+      const cursor = next > 0 && useHistoryCursor.current ? itemId(oldestLoaded.current) : null
+      const incoming = recovering
+        ? await recoverHistory(roomId, checkpoint.current, isCurrent)
+        : (await (cursor ? getChatMessages(roomId, 0, 20, cursor) : getChatMessages(roomId, next))).data || []
+      if (!incoming || current !== version.current || (recovering && !isCurrent())) return
+
+      const sorted = mergeMessages([], incoming)
+      const oldest = sorted[0]
+      if (oldest && (!oldestLoaded.current || compareMessages(oldest, oldestLoaded.current) < 0)) {
+        oldestLoaded.current = oldest
+      }
+      if (recovering) useHistoryCursor.current = true
       setMessages((items) => mergeMessages(items, incoming))
-      page.current = next
-      setMore(incoming.length >= 20)
+      if (!recovering) {
+        page.current = next
+        setMore(incoming.length >= 20)
+      }
+      if (next === 0 && isCurrent()) {
+        checkpoint.current = sorted.at(-1) || checkpoint.current || null
+        recoveryNeeded.current = false
+      }
       reconcile(incoming)
       notifyRooms()
     },
@@ -104,6 +167,13 @@ export function useConversation(roomId, userId, blocked, onRoomsChanged) {
   useEffect(() => {
     version.current++
     page.current = -1
+    checkpoint.current = undefined
+    recoveryNeeded.current = false
+    latestVisible.current = null
+    oldestLoaded.current = null
+    useHistoryCursor.current = false
+    lastReadConfirmed.current = ''
+    readPending.current = ''
     busy.current = false
     refreshQueued.current = false
     pendingRef.current = null
@@ -112,62 +182,75 @@ export function useConversation(roomId, userId, blocked, onRoomsChanged) {
     setUncertain(false)
     setMessages([])
     setConnected(false)
-    load(true)
+    setLoading(true)
     const token = readAuth()?.token
     const url = import.meta.env.VITE_SOCKET_URL
-    if (!url || !token || !roomId)
+    if (!url || !token || !roomId) {
+      load(true)
       return () => {
         version.current++
         clearTimeout(roomsTimer.current)
       }
-    const socket = io(url, {
+    }
+    const socket = createChatSocket(url, {
+      roomId,
       transports: ['websocket'],
       query: { token },
       autoConnect: false,
       reconnectionAttempts: 5,
     })
     channel.current = socket
-    const read = () => {
-      if (document.visibilityState === 'visible' && userId) {
-        socket.emit('read_room', { roomId, userId })
-        notifyRooms()
-      }
-    }
     socket.on('connect', () => {
       setConnected(true)
       socket.emit('join_room', { roomId })
-      read()
       load(true)
     })
-    socket.on('disconnect', () => setConnected(false))
-    socket.on('connect_error', () => setConnected(false))
-    socket.on('message', (message) => {
+    socket.on('send_error', attempt => {
+      if (pendingRef.current?.attempt === attempt && pendingRef.current) setUncertain(true)
+    })
+    socket.on('read_result', (messageId, success) => {
+      if (readPending.current !== messageId) return
+      readPending.current = ''
+      if (success) lastReadConfirmed.current = messageId
+    })
+    socket.on('disconnect', () => {
+      connectionEpoch.current++
+      recoveryNeeded.current = true
+      lastReadConfirmed.current = ''
+      readPending.current = ''
+      setConnected(false)
+    })
+    socket.on('connect_error', () => {
+      setConnected(false)
+      if (page.current < 0 && !busy.current) load(true)
+    })
+    socket.on('message', (message, confirmedAttempt) => {
       // If this server also delivers another room's event, refresh its preview too.
       if (message?.roomId) notifyRooms()
       if (message?.roomId !== roomId) return
       setMessages((items) => mergeMessages(items, [message]))
-      reconcile([message])
-      read()
+      reconcile([message], confirmedAttempt)
     })
-    document.addEventListener('visibilitychange', read)
+    document.addEventListener('visibilitychange', markRead)
     socket.connect()
     return () => {
       version.current++
       clearTimeout(timer.current)
       clearTimeout(roomsTimer.current)
-      document.removeEventListener('visibilitychange', read)
+      document.removeEventListener('visibilitychange', markRead)
       socket.emit('leave_room', { roomId })
       socket.removeAllListeners()
       socket.disconnect()
       channel.current = null
     }
-  }, [roomId, userId, load, reconcile, notifyRooms])
+  }, [roomId, userId, load, reconcile, notifyRooms, markRead])
 
   function send(text) {
     const trimmed = text.trim()
     if (!trimmed || trimmed.length > CHAT_MESSAGE_LIMIT) return false
     if (blocked || pendingRef.current || !channel.current?.connected) return false
     const value = {
+      attempt: ++nextAttempt.current,
       text: trimmed,
       startedAt: Date.now() - 1000,
       observedIds: new Set(observedIds.current),
@@ -179,7 +262,7 @@ export function useConversation(roomId, userId, blocked, onRoomsChanged) {
     channel.current.emit('message', {
       roomId,
       message: value.text,
-      access_token: readAuth()?.token,
+      attempt: value.attempt,
     })
     return true
   }
@@ -201,8 +284,7 @@ export function useConversation(roomId, userId, blocked, onRoomsChanged) {
     uncertain,
     send,
     restoreDraft,
-    loadMore: () => load(),
+    loadMore: () => load(recoveryNeeded.current || page.current < 0),
     refresh: () => load(true),
-    reconnect: () => channel.current?.connect(),
   }
 }

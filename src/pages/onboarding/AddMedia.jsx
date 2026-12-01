@@ -1,4 +1,3 @@
-import { LoadingSkeleton } from '../../components/common/RequestState'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPost, getAllMyFeed, updateBannerImage, updateProfile, uploadFile } from '../../action/action'
@@ -141,19 +140,11 @@ function MediaSetup({ context }) {
         </div>
         <h1 id="media-title">You’re almost there!</h1>
         <p>Add a few details to finish setting up your account</p>
-        {!profile &&
-          (isLoading ? (
-            <LoadingSkeleton label="Loading profile…" variant="media" count={1} />
-          ) : (
-            <p role="alert">
-              Unable to load profile.{' '}
-              <button type="button" onClick={refreshProfile}>
-                Retry
-              </button>
-            </p>
-          ))}
-        {profile && isLoading && (
-          <LoadingSkeleton label="Refreshing profile…" variant="field" count={1} />
+        {!profile && !isLoading && (
+          <p role="alert">
+            Unable to load profile.{' '}
+            <button type="button" onClick={refreshProfile}>Retry</button>
+          </p>
         )}
         <form className="media-form" onSubmit={submit}>
           <h2>Profile</h2>

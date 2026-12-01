@@ -279,14 +279,18 @@ function SearchPerson({ item }) {
           {item.username && <p>@{item.username}</p>}
           <SearchPersonDetails item={item} />
         </div>
-        <SearchConnectionButton userId={id} />
+        <SearchConnectionButton userId={id} item={item} />
       </article>
     </>
   )
 }
-function SearchConnectionButton({ userId }) {
+function SearchConnectionButton({ userId, item }) {
   const { states, sendRequest } = useContext(SearchConnections)
-  const requestState = states.get(connectionRequestKey(userId))
+  const localState = states.get(connectionRequestKey(userId))
+  const requestState = item.isConnected === true
+    ? 'connected'
+    : ({ incoming: 'incoming', outgoing: 'sent' }[item.requestStatus] || localState)
+  const labels = { connected: 'Connected', incoming: 'Request received', sent: 'Request sent' }
   return (
     <button
       type="button"
@@ -295,7 +299,7 @@ function SearchConnectionButton({ userId }) {
       aria-busy={requestState === 'pending'}
       onClick={() => sendRequest(userId)}
     >
-      {requestState === 'sent' ? 'Request sent' : 'Connect'}
+      {labels[requestState] || 'Connect'}
     </button>
   )
 }

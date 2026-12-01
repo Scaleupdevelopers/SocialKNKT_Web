@@ -130,10 +130,10 @@
 }
 
 .header-nav-item.is-active {
-  color: #ffffff;
+  color: #fff !important;
 }
 
-.header-nav-item:hover,
+.header-nav-item:not(.is-active):hover,
 .header-new-post:hover {
   color: #adadad !important;
 }

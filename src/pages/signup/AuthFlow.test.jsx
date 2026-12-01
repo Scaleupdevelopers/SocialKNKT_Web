@@ -289,7 +289,7 @@ it.each([null, { ...user, email: 'someone-else@example.com' }])(
 it('opens the verified Terms URL without selecting consent', () => {
   flow()
   const link = screen.getByRole('link', { name: 'Terms and conditions.' })
-  expect(link).toHaveAttribute('href', 'https://socialknkt.com/terms')
+  expect(link).toHaveAttribute('href', '/terms')
   expect(link).toHaveAttribute('target', '_blank')
   fireEvent.click(link)
   expect(screen.getByRole('checkbox')).not.toBeChecked()

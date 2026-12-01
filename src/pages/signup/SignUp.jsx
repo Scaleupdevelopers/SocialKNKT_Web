@@ -296,7 +296,7 @@ export function SignUp() {
             />
             <span>
               I accept the{' '}
-              <a href="https://socialknkt.com/terms" target="_blank" rel="noopener noreferrer">
+              <a href="/terms" target="_blank" rel="noopener noreferrer">
                 <strong>Terms and conditions.</strong>
               </a>
             </span>

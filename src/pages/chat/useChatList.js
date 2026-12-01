@@ -25,6 +25,7 @@ export function useChatList(fetchPage, key, paginated = true) {
         const items = Array.isArray(response.data) ? response.data : []
         page.current = next
         setState((s) => ({
+          unreadCount: response.unreadCount,
           items: reset ? items : mergeItems(s.items, items),
           loading: false,
           error: false,
@@ -51,17 +52,22 @@ export function useChatList(fetchPage, key, paginated = true) {
   }, [key, load]) // The latest callback is installed by the preceding effect.
   useEffect(() => {
     if (paginated) return
+    let wasHidden = document.visibilityState === 'hidden'
     const refreshVisibleRooms = () => {
-      if (document.visibilityState !== 'visible' || busy.current) return
+      const returned = wasHidden && document.visibilityState === 'visible'
+      wasHidden = document.visibilityState === 'hidden'
+      if (!returned || busy.current) return
       clearTimeout(initialTimer.current)
       load(true)
     }
-    window.addEventListener('focus', refreshVisibleRooms)
     document.addEventListener('visibilitychange', refreshVisibleRooms)
     return () => {
-      window.removeEventListener('focus', refreshVisibleRooms)
       document.removeEventListener('visibilitychange', refreshVisibleRooms)
     }
   }, [paginated, key, load])
-  return { ...state, refresh: () => load(true), loadMore: () => load(page.current < 0) }
+  const updateItem = (id, update) => setState((current) => ({
+    ...current,
+    items: current.items.map(item => item.id === id ? { ...item, ...update } : item),
+  }))
+  return { ...state, updateItem, refresh: () => load(true), loadMore: () => load(page.current < 0) }
 }

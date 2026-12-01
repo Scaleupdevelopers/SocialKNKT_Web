@@ -1,12 +1,38 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { toast } from 'react-toastify'
+import { ProfileBlockConfirmation } from '../../components/modals/ProfileBlockConfirmation'
+import { ReportPostModal } from '../../components/modals/ReportPostModal/ReportPostModal'
+import '../settings/Settings.css'
 import { Header } from '../../layouts/Header'
 import { AutoLoadMore, LoadingSkeleton } from '../../components/common/RequestState'
 import { useProfile } from '../../context/ProfileContext'
-import { createChatRoom, deleteChat, getChatRooms, searchChatUsers } from '../../action/action'
-import { formatTime, itemId, userName } from './chatModel'
+import { blockUser, createChatRoom, getChatCount, getChatRooms, reportUser, searchChatUsers } from '../../action/action'
+import { compareMessages, formatInboxTime, formatTime, itemId, userName } from './chatModel'
 import { useChatList } from './useChatList'
+import { useChatFavorites } from './useChatFavorites'
+import { useInboxUpdates } from './useInboxUpdates'
 import { CHAT_MESSAGE_LIMIT, useConversation } from './useConversation'
+import { ChatMessageBody, ChatPhotoAttachment } from './ChatPhoto'
+import { isChatPhoto } from './chatPhotoUrl.js'
+import { usePhotoDraft } from './usePhotoDraft'
 import './Chat.css'
+
+const loadEmojiPicker = () => import('./ChatEmojiPicker')
+const ChatEmojiPicker = lazy(loadEmojiPicker)
+
+function useDismissOnOutsidePress(open, setOpen) {
+  const boundary = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    function dismiss(event) {
+      if (!event.composedPath().includes(boundary.current)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss, true)
+    return () => document.removeEventListener('pointerdown', dismiss, true)
+  }, [open, setOpen])
+  return boundary
+}
 
 function Avatar({ user }) {
   return (
@@ -20,7 +46,7 @@ function Avatar({ user }) {
 function ListFeedback({ list, empty }) {
   return (
     <>
-      {list.loading && <LoadingSkeleton />}
+      {list.loading && !list.items.length && <p className="chat-loading" role="status" aria-label="Loading…">Loading…</p>}
       {list.error && (
         <p role="alert">
           Unable to load. <button onClick={list.loadMore}>Retry</button>
@@ -105,45 +131,34 @@ function NewConversation({ onSelect, query, existingUsers }) {
   )
 }
 
-function Conversation({ room, userId, onBack, onDeleted, onRoomsChanged }) {
-  const chat = useConversation(room.id, userId, Boolean(room.blockedBy), onRoomsChanged)
+function Conversation({ room, userId, onBack, onRoomsChanged, favorite, onFavorite, liveReceipt }) {
+  const [blockedHere, setBlockedHere] = useState(false)
+  const blockedBy = room.blockedBy || (blockedHere ? userId : null)
+  const chat = useConversation(room.id, userId, Boolean(blockedBy), onRoomsChanged)
   const [draft, setDraft] = useState('')
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const attachment = usePhotoDraft(chat, blockedBy)
+  const [peerRead, setPeerRead] = useState(null)
+  const liveRead = liveReceipt?.roomId === room.id && liveReceipt.readerUserId === itemId(room.user)
+    ? chat.messages.find((message) => itemId(message) === liveReceipt.lastReadMessageId)
+    : null
+  useEffect(() => {
+    const saved = room.peerLastReadMessageId && room.peerLastReadMessageCreatedAt != null
+      ? { id: room.peerLastReadMessageId, createdAt: room.peerLastReadMessageCreatedAt }
+      : null
+    setPeerRead((previous) => [saved, liveRead].reduce((latest, position) =>
+      position && (!latest || compareMessages(position, latest) > 0) ? position : latest, previous))
+  }, [room.peerLastReadMessageId, room.peerLastReadMessageCreatedAt, liveRead])
   const [messageQuery, setMessageQuery] = useState('')
-  const [deleting, setDeleting] = useState(false)
-  const [deleteError, setDeleteError] = useState(false)
-  const deleteLock = useRef(false)
-  const mounted = useRef(true)
   const end = useRef(null)
   const optionsTrigger = useRef(null)
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
-  }, [])
   const lastId = itemId(chat.messages.at(-1))
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [lastId])
-  async function remove() {
-    if (deleteLock.current) return
-    deleteLock.current = true
-    setDeleting(true)
-    setDeleteError(false)
-    try {
-      await deleteChat(room.id, itemId(room.user))
-      if (mounted.current) onDeleted()
-    } catch {
-      if (mounted.current) setDeleteError(true)
-    } finally {
-      deleteLock.current = false
-      if (mounted.current) setDeleting(false)
-    }
-  }
+  }, [lastId, attachment.sending, chat.pending])
   function submit(event) {
     event.preventDefault()
-    if (chat.send(draft)) setDraft('')
+    if (attachment.photo) attachment.send()
+    else if (chat.send(draft)) setDraft('')
   }
   return (
     <section
@@ -152,38 +167,26 @@ function Conversation({ room, userId, onBack, onDeleted, onRoomsChanged }) {
     >
       <ConversationHeader
         user={room.user}
+        favorite={favorite}
+        onFavorite={onFavorite}
+        canBlock={!blockedBy}
+        onBlocked={() => {
+          setBlockedHere(true)
+          onRoomsChanged()
+        }}
         onBack={onBack}
         menuTrigger={optionsTrigger}
-        onDelete={() => setConfirmDelete(true)}
-        onRefresh={chat.refresh}
         query={messageQuery}
         setQuery={setMessageQuery}
       />
-      {confirmDelete && (
-        <div className="chat-notice" role="alert">
-          <p>Delete this conversation history for your account?</p>
-          <button autoFocus disabled={deleting} onClick={remove}>
-            {deleting ? 'Deleting…' : 'Confirm delete'}
-          </button>
-          <button
-            disabled={deleting}
-            onClick={() => {
-              setConfirmDelete(false)
-              optionsTrigger.current?.focus()
-            }}
-          >
-            Cancel
-          </button>
-          {deleteError && <p>Unable to delete. Try again.</p>}
-        </div>
-      )}
-      <ConversationHistory chat={chat} userId={userId} end={end} query={messageQuery} />
+      <ConversationHistory uploading={attachment.sending && attachment.photo} chat={chat} userId={userId} peerRead={peerRead} end={end} query={messageQuery} />
       <ConversationComposer
-        room={room}
+        room={{ ...room, blockedBy }}
         userId={userId}
         chat={chat}
         draft={draft}
         setDraft={setDraft}
+        attachment={attachment}
         submit={submit}
       />
     </section>
@@ -192,15 +195,27 @@ function Conversation({ room, userId, onBack, onDeleted, onRoomsChanged }) {
 
 function ConversationHeader({
   user,
+  favorite,
+  onFavorite,
+  canBlock,
+  onBlocked,
   onBack,
-  onDelete,
-  onRefresh,
   query,
   setQuery,
   menuTrigger,
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuBoundary = useDismissOnOutsidePress(menuOpen, setMenuOpen)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [moderation, setModeration] = useState(null)
+  function openModeration(action) {
+    setMenuOpen(false)
+    setModeration(action)
+  }
+  function closeModeration() {
+    setModeration(null)
+    menuTrigger.current?.focus()
+  }
   return (
     <>
       <div className="chat-title chat-conversation-title">
@@ -215,6 +230,14 @@ function ConversationHeader({
           </div>
         </div>
         <div className="chat-header-actions">
+          <button type="button" className="chat-favorite" aria-label="Favorite chat"
+            aria-pressed={favorite} disabled={!onFavorite} onClick={onFavorite}>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+              <path d="M12 2 15 8.5 22 9.4 16.9 14.4 18.1 21.5 12 18.1 5.9 21.5 7.1 14.4 2 9.4 9 8.5Z"
+                stroke="currentColor"
+                strokeWidth="2" strokeLinejoin="round" />
+            </svg>
+          </button>
           <button
             className="chat-icon-button"
             aria-label="Search messages"
@@ -227,6 +250,7 @@ function ConversationHeader({
             <img src="/assets/logo_icons/chat-search.svg" alt="" />
           </button>
           <div
+            ref={menuBoundary}
             className="chat-menu-wrap"
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false)
@@ -249,29 +273,34 @@ function ConversationHeader({
               <img src="/assets/logo_icons/chat-more.svg" alt="" />
             </button>
             {menuOpen && (
-              <div className="chat-options">
-                <button
-                  onClick={() => {
-                    setMenuOpen(false)
-                    menuTrigger.current?.focus()
-                    onRefresh()
-                  }}
-                >
-                  Refresh messages
+              <div className="profile-more-menu chat-options">
+                <button type="button" onClick={() => openModeration('report')}>
+                  <img src="/assets/logo_icons/report.svg" alt="" />
+                  Report
                 </button>
-                <button
-                  onClick={() => {
-                    setMenuOpen(false)
-                    onDelete()
-                  }}
-                >
-                  Delete chat
-                </button>
+                {canBlock && (
+                  <button type="button" onClick={() => openModeration('block')}>
+                    <span className="profile-block-icon" aria-hidden="true" />
+                    Block
+                  </button>
+                )}
               </div>
             )}
           </div>
         </div>
       </div>
+      {moderation === 'report' && createPortal(
+        <ReportPostModal
+          postId={itemId(user)}
+          contentLabel="User"
+          reportAction={reportUser}
+          onClose={closeModeration}
+        />, document.body,
+      )}
+      {moderation === 'block' && createPortal(
+        <ChatBlockDialog user={user} onClose={closeModeration} onBlocked={onBlocked} />,
+        document.body,
+      )}
       {searchOpen && (
         <div className="chat-message-search">
           <input
@@ -287,7 +316,36 @@ function ConversationHeader({
   )
 }
 
-function ConversationHistory({ chat, userId, end, query }) {
+function ChatBlockDialog({ user, onClose, onBlocked }) {
+  const lock = useRef(false)
+  const [isBlocking, setIsBlocking] = useState(false)
+  const [blockError, setBlockError] = useState('')
+  function close() {
+    if (!lock.current) onClose()
+  }
+  async function confirm() {
+    if (lock.current) return
+    lock.current = true
+    setIsBlocking(true)
+    setBlockError('')
+    try {
+      await blockUser(itemId(user), true)
+    } catch {
+      lock.current = false
+      setIsBlocking(false)
+      setBlockError('Unable to block this user. Please try again.')
+      return
+    }
+    toast.success('User blocked successfully.')
+    onBlocked()
+    onClose()
+  }
+  return <ProfileBlockConfirmation profile={{ fullName: userName(user) }} actions={{
+    closeBlockConfirmation: close, handleBlockUser: confirm, isBlocking, blockError,
+  }} />
+}
+
+function ConversationHistory({ uploading, chat, userId, peerRead, end, query }) {
   const history = useRef(null)
   const scrollAnchor = useRef(null)
   function loadOlder() {
@@ -310,13 +368,13 @@ function ConversationHistory({ chat, userId, end, query }) {
         onLoadMore={loadOlder}
         label="Older messages pagination"
       />
-      {chat.loading && <LoadingSkeleton label="Loading messages…" />}
+      {chat.loading && !chat.messages.length && <LoadingSkeleton label="Loading messages…" variant="chat-history" count={5} />}
       {chat.error && (
         <p role="alert">
           Unable to load messages. <button onClick={loadOlder}>Retry</button>
         </p>
       )}
-      {!chat.loading && !chat.error && !chat.messages.length && (
+      {!chat.loading && !chat.error && !chat.messages.length && !uploading && !chat.pending && (
         <p className="chat-empty">Start your conversation.</p>
       )}
       {chat.messages
@@ -328,16 +386,27 @@ function ConversationHistory({ chat, userId, end, query }) {
             className={`chat-message ${message.userId === userId ? 'chat-mine' : ''}`}
             key={itemId(message)}
           >
-            <p>
-              {typeof message.message === 'string' ? message.message : 'Unsupported message'}
-            </p>
-            <time>{formatTime(message.createdAt)}</time>
+            <ChatMessageBody text={message.message} />
+            <time>
+              {formatTime(message.createdAt)}
+              {userId && message.userId === userId && (
+                <span className="chat-message-receipt">
+                  {peerRead && compareMessages(message, peerRead) <= 0 ? 'Read' : 'Sent'}
+                </span>
+              )}
+            </time>
           </article>
         ))}
+      {uploading && (
+        <article className="chat-message chat-mine">
+          <img className="chat-photo" src={uploading.preview} alt="Outgoing photo" />
+          <small role="status">Sending…</small>
+        </article>
+      )}
       {chat.pending && (
         <article className="chat-message chat-mine">
-          <p>{chat.pending.text}</p>
-          <small>{chat.uncertain ? 'Delivery unconfirmed' : 'Sending…'}</small>
+          <ChatMessageBody text={chat.pending.text} />
+          <small role="status">{chat.uncertain ? 'Delivery unconfirmed' : 'Sending…'}</small>
         </article>
       )}
       <div ref={end} />
@@ -345,9 +414,21 @@ function ConversationHistory({ chat, userId, end, query }) {
   )
 }
 
-function ConversationComposer({ room, userId, chat, draft, setDraft, submit }) {
+function ConversationComposer({ room, userId, chat, draft, setDraft, submit, attachment }) {
   const [emojiOpen, setEmojiOpen] = useState(false)
+  const emojiBoundary = useDismissOnOutsidePress(emojiOpen, setEmojiOpen)
+  useEffect(() => {
+    void loadEmojiPicker().catch(() => {})
+  }, [])
+  const [emojiError, setEmojiError] = useState('')
+  const emojiTrigger = useRef(null)
   const inputRef = useRef(null)
+  const busy = attachment.sending || Boolean(chat.pending)
+  function restoreDraft() {
+    const text = chat.restoreDraft()
+    if (isChatPhoto(text)) attachment.restore(text)
+    else setDraft(text)
+  }
   return room.blockedBy ? (
     <div className="chat-blocked">
       <strong>
@@ -357,17 +438,12 @@ function ConversationComposer({ room, userId, chat, draft, setDraft, submit }) {
       </strong>
       <p>
         {room.blockedBy === userId
-          ? 'You cannot chat with this user. Unblock them from settings to resume.'
+          ? 'You cannot chat with this user. Unblock them in Settings to resume the conversation.'
           : 'You cannot chat with this user.'}
       </p>
     </div>
   ) : (
     <>
-      {!chat.connected && (
-        <div className="chat-notice" role="status">
-          Chat is offline. <button onClick={chat.reconnect}>Reconnect</button>
-        </div>
-      )}
       {chat.uncertain && (
         <div className="chat-notice" role="alert">
           Delivery could not be confirmed. Check messages before sending again; resending may
@@ -375,47 +451,61 @@ function ConversationComposer({ room, userId, chat, draft, setDraft, submit }) {
           <button disabled={chat.loading} onClick={chat.refresh}>
             Check delivery
           </button>
-          <button onClick={() => setDraft(chat.restoreDraft())}>Restore draft</button>
+          <button onClick={restoreDraft}>Restore draft</button>
         </div>
       )}
+      {attachment.error && <p className="chat-notice" role="alert">{attachment.error}</p>}
       <form className="chat-composer" onSubmit={submit}>
-        <div className="chat-composer-tools">
+        {attachment.photo && !attachment.sending && (
+          <div className="chat-photo-draft">
+            <div className="chat-photo-thumbnail">
+              <img src={attachment.photo.preview} alt="Selected photo" />
+              <button type="button" aria-label="Remove selected photo" onClick={() => {
+                attachment.remove()
+                inputRef.current?.focus()
+              }}>×</button>
+            </div>
+            {draft.trim() && <small>Photo sends first. Your text stays in the draft.</small>}
+          </div>
+        )}
+        <div className="chat-composer-tools" ref={emojiBoundary}>
           <button
             type="button"
             className="chat-icon-button"
+            ref={emojiTrigger}
             aria-label="Choose emoji"
             aria-expanded={emojiOpen}
-            disabled={Boolean(chat.pending)}
-            onClick={() => setEmojiOpen(!emojiOpen)}
+            disabled={busy}
+            onClick={() => {
+              setEmojiError('')
+              setEmojiOpen(!emojiOpen)
+            }}
           >
             <img src="/assets/logo_icons/chat-emoji.svg" alt="" />
           </button>
-          <button
-            type="button"
-            className="chat-icon-button"
-            aria-label="Attachments unavailable"
-            title="Attachments unavailable"
-            disabled
-          >
-            <img src="/assets/logo_icons/chat-add.svg" alt="" />
-          </button>
-          {emojiOpen && (
-            <div className="chat-emoji-menu" aria-label="Emojis">
-              {['😀', '😊', '❤️', '👍', '🎉', '🙏', '👋', '😂'].map((emoji) => (
-                <button
-                  type="button"
-                  key={emoji}
-                  aria-label={emoji}
-                  disabled={draft.length + emoji.length > CHAT_MESSAGE_LIMIT}
-                  onClick={() => {
-                    setDraft(draft + emoji)
-                    setEmojiOpen(false)
-                    inputRef.current?.focus()
-                  }}
-                >
-                  {emoji}
-                </button>
-              ))}
+          <ChatPhotoAttachment disabled={busy || !chat.connected} onSelect={file => {
+            setEmojiOpen(false)
+            attachment.select(file)
+          }} />
+          {emojiOpen && !busy && (
+            <div className="chat-emoji-menu" aria-label="Emojis" onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                setEmojiOpen(false)
+                emojiTrigger.current?.focus()
+              }
+            }}>
+              <Suspense fallback={<div className="chat-emoji-placeholder" aria-hidden="true" />}>
+                <ChatEmojiPicker onSelect={(emoji) => {
+                  if (!emoji || draft.length + emoji.length > CHAT_MESSAGE_LIMIT) {
+                    setEmojiError('Message is too long to add this emoji.')
+                    return
+                  }
+                  setDraft(draft + emoji)
+                  setEmojiOpen(false)
+                  inputRef.current?.focus()
+                }} />
+              </Suspense>
+              {emojiError && <p role="alert">{emojiError}</p>}
             </div>
           )}
         </div>
@@ -426,13 +516,13 @@ function ConversationComposer({ room, userId, chat, draft, setDraft, submit }) {
           maxLength={CHAT_MESSAGE_LIMIT}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          disabled={Boolean(chat.pending)}
+          disabled={busy}
         />
         <button
           className="chat-send"
           type="submit"
           aria-label="Send message"
-          disabled={!draft.trim() || !chat.connected || Boolean(chat.pending)}
+          disabled={(!draft.trim() && !attachment.photo) || !chat.connected || busy}
         >
           <img src="/assets/logo_icons/chat-send.svg" alt="" />
         </button>
@@ -442,24 +532,41 @@ function ConversationComposer({ room, userId, chat, draft, setDraft, submit }) {
 }
 
 export function Chat() {
-  const { profile } = useProfile()
+  const { profile, authToken } = useProfile()
   const userId = itemId(profile)
-  const rooms = useChatList(() => getChatRooms(), userId, false)
+  const session = authToken ?? userId
+  return <ChatInbox key={session} session={session} userId={userId} />
+}
+
+function ChatInbox({ session, userId }) {
+  const [unreadCount, setUnreadCount] = useState(0)
+  const rooms = useChatList(async () => {
+    const [roomsResult, countResult] = await Promise.allSettled([getChatRooms(), getChatCount()])
+    if (roomsResult.status === 'rejected') throw roomsResult.reason
+    return {
+      ...roomsResult.value,
+      unreadCount: countResult.status === 'fulfilled' ? countResult.value.data : undefined,
+    }
+  }, session, false)
+  useEffect(() => {
+    if (Number.isInteger(rooms.unreadCount)) setUnreadCount(rooms.unreadCount)
+  }, [rooms.unreadCount])
+  const [liveReceipt, setLiveReceipt] = useState(null)
+  useInboxUpdates(session, rooms.refresh, setLiveReceipt)
   const [selected, setSelected] = useState(null)
   const [query, setQuery] = useState('')
   const room = rooms.items.find((r) => r.id === selected?.id) || selected
+  const { isFavorite, toggleFavorite } = useChatFavorites(rooms)
+
   const shown = rooms.items.filter((r) =>
     `${userName(r.user)} ${r.user?.username}`
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
-  )
+  ).sort((a, b) => Number(isFavorite(b)) - Number(isFavorite(a)))
 
-  useEffect(() => {
-    setSelected(null)
-  }, [userId])
   return (
     <div className="chat-page">
-      <Header />
+      <Header chatUnreadCount={unreadCount} />
       <main className={`chat-shell ${room ? 'chat-selected' : ''}`}>
         <aside className="chat-sidebar">
           <div className="chat-title">
@@ -483,18 +590,17 @@ export function Chat() {
                 onClick={() => setSelected(r)}
               >
                 <Avatar user={r.user} />
-                <span>
-                  <strong>{userName(r.user)}</strong>
-                  {r.lastMessage && r.readBy !== userId && room?.id !== r.id && (
-                    <small className="chat-unread">Unread</small>
-                  )}
-                  <small>{r.lastMessage || 'Start a conversation'}</small>
-                  <time>
-                    <span className="chat-time-icon">
-                      <img src="/assets/logo_icons/chat-time.svg" alt="" />
-                    </span>
-                    {formatTime(r.lastMessageTime)}
-                  </time>
+                <span className="chat-room-copy">
+                  <span className="chat-room-heading">
+                    <strong>{userName(r.user)}</strong>
+                    <time>{formatInboxTime(r.lastMessageTime)}</time>
+                  </span>
+                  <span className="chat-room-preview">
+                    <small className="chat-room-message">{isChatPhoto(r.lastMessage) ? 'Photo' : r.lastMessage || 'Start a conversation'}</small>
+                    {r.lastMessage && (r.unread ?? (r.readBy !== userId)) && room?.id !== r.id && (
+                      <small className="chat-unread">Unread</small>
+                    )}
+                  </span>
                 </span>
               </button>
             ))}
@@ -518,15 +624,14 @@ export function Chat() {
         </aside>
         {room ? (
           <Conversation
-            key={`${userId}:${room.id}`}
+            key={room.id}
             room={room}
             userId={userId}
+            favorite={isFavorite(room)}
+            liveReceipt={liveReceipt}
+            onFavorite={userId ? () => toggleFavorite(room) : undefined}
             onRoomsChanged={rooms.refresh}
             onBack={() => {
-              setSelected(null)
-              rooms.refresh()
-            }}
-            onDeleted={() => {
               setSelected(null)
               rooms.refresh()
             }}

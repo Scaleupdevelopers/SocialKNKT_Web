@@ -3,10 +3,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'react-toastify'
 import { Connections } from './Connections'
-import { getProfileConnections, sendConnection } from '../../action/action'
+import { getOtherUserProfile, removeConnection, getProfileConnections, sendConnection } from '../../action/action'
 import { useProfile } from '../../context/ProfileContext'
 
-vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }))
+vi.mock('react-toastify', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('../../layouts/Header', () => ({ Header: () => null }))
 vi.mock('../../context/ProfileContext', () => ({
   useProfile: vi.fn(),
@@ -249,4 +249,51 @@ it('does not toast a stale request failure after switching accounts', async () =
   await act(async () => reject(new Error('Request already exists')))
   expect(toast.error).not.toHaveBeenCalled()
   expect(screen.getByRole('button', { name: 'Add Professional' })).toBeEnabled()
+})
+
+it('opens the shared dropdown and removes using the profile relationship ID', async () => {
+  getOtherUserProfile.mockResolvedValue({ data: { personalConnection: 'personal-id', professionalConnection: null } })
+  removeConnection.mockResolvedValue({ status: true })
+  mount()
+  fireEvent.click(await screen.findByRole('button', { name: 'Manage connection with Sample Member' }))
+  expect(await screen.findByRole('menu', { name: 'Manage Connection' })).toBeVisible()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('menuitem', { name: 'Add Professional' })).toBeVisible()
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Remove Personal' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove', exact: true }))
+  await waitFor(() => expect(removeConnection).toHaveBeenCalledWith('personal-id', 'personal'))
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+  expect(getProfileConnections).toHaveBeenCalledTimes(2)
+})
+it('closes the dropdown on Escape and restores trigger focus', async () => {
+  getOtherUserProfile.mockResolvedValue({ data: { personalConnection: 'personal-id' } })
+  mount()
+  const trigger = await screen.findByRole('button', { name: 'Manage connection with Sample Member' })
+  fireEvent.click(trigger)
+  const option = await screen.findByRole('menuitem', { name: 'Remove Personal' })
+  fireEvent.keyDown(option, { key: 'Escape' })
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(trigger).toHaveFocus()
+})
+it('allows retry after loading the relationship fails', async () => {
+  getOtherUserProfile.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ data: { personalConnection: 'personal-id' } })
+  mount()
+  fireEvent.click(await screen.findByRole('button', { name: 'Manage connection with Sample Member' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('menuitem', { name: 'Remove Personal' })).toBeVisible()
+})
+
+it('shares pending and sent request state between dropdown and row actions', async () => {
+  getOtherUserProfile.mockResolvedValue({ data: { personalConnection: 'personal-id' } })
+  let finish
+  sendConnection.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  mount()
+  fireEvent.click(await screen.findByRole('button', { name: 'Manage connection with Sample Member' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Add Professional' }))
+  expect(screen.getByRole('button', { name: 'Sending…' })).toBeDisabled()
+  expect(screen.queryByRole('menu')).toBeNull()
+  await act(async () => finish({ status: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Manage connection with Sample Member' }))
+  expect(await screen.findByRole('menuitem', { name: 'Add Professional' })).toBeDisabled()
+  expect(sendConnection).toHaveBeenCalledExactlyOnceWith('other', 'professional')
 })

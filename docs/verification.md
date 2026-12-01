@@ -456,13 +456,13 @@ sample-portrait references have been removed from application source. Supplied
 user photos keep their existing precedence. Five new component regressions cover
 the affected surfaces; all 65 tests across PostCard, Knkt, Flicks and CommentsModal
 pass. Build passes with the existing bundle-size warning. Live signed-in Chrome
-confirmed the reported Abhay home post now uses the neutral icon matching the
+confirmed the reported test-account home post now uses the neutral icon matching the
 header/sidebar. Independent review found no blockers. No backend changes.
 
 Avatar browser follow-up: live signed-in Chrome KNKT showed the neutral icon for
 Narendra's missing photo and the composer, while Nancy and other uploaded author
 photos loaded. The thread Comments modal showed the neutral post-author icon and
-loaded commenter photos (including Aman). Current live Flicks feed was empty;
+loaded commenter photos. Current live Flicks feed was empty;
 Flicks missing/uploaded-photo verification therefore uses controlled API fixtures.
 `npm run test:e2e -- --grep 'flick avatars preserve'`: 2 passed (Chrome desktop and
 emulated mobile), checking exact sources, visibility, decoded images, and no sample
@@ -592,3 +592,52 @@ workflow/dependency changes. Profile-type selectors reuse User and Briefcase for
 Both. Preview is capped at 600px, caption focus stays grey, image fills without
 border/background, and content tiles are equal-sized. Only the feature branch
 is being pushed; the unchanged deployment workflow triggers on main only.
+
+Signup verification (2026-12-01, source 97ffd59): signed-in Chrome live geography
+reads selected India > Madhya Pradesh > Bhopal and showed loading inside dropdowns.
+Empty signup and work forms displayed required-field errors. Fresh live registration
+is pending a user-supplied test email/phone, OTP and Terms acceptance; existing
+account data was not overwritten. 95 signup/onboarding unit tests passed. Six
+focused Chrome desktop/mobile checks passed: work > education > location > typed
+pronunciation > Add Media navigation and save payloads, reloaded work/education,
+profile/banner uploads, content publication and partial-failure retry. Those writes
+use controlled APIs and do not establish a new live account's persistence. Added
+one reusable browser regression for the complete onboarding route sequence. No
+production code change or push in this verification task.
+
+### Legal pages (1 Dec 2026)
+- `/terms` and `/privacy` are public routes; Settings, account menu and signup links point to these pages.
+- Content copied without wording changes from `Scaleupdevelopers/SocialKNKT_Mobile_App`, branch `feat/profile-editProfile`, commit `e11f2c7f8ea21c0f5a71b6e27bd09e0052d1da05`, files `lib/view/screens/dashboard/settings/{terms_conditions,privacy_policy}.dart`. Stored as structured text in `src/pages/legal/legalContent.json`.
+- Source has 16 terms sections and 10 privacy sections. The source Terms section 13.1 contains `[Insert State / Country]`; this is preserved, not an approved jurisdiction chosen by the web implementation. Content owner should resolve it before publication.
+- Run `npm run test:e2e -- tests/e2e/legal.spec.js` to verify public access, full sections, footer, reload, document navigation and mobile overflow.
+
+### Web chat transport (1 Dec 2026)
+- Backend reference: `codex/chat-socket-integration` commit `321203b9093209cd6483cd1b369c4cad5ce08e89`. This differs from the legacy mobile handoff.
+- Text messages use REST `POST user/chat/messages`; Sails socket requests authenticate with Bearer headers for `POST user/chat/inbox/subscription`, `POST user/chat/room/subscription`, `POST user/chat/room/read` (roomId/messageId) and `DELETE user/chat/room/subscription`. Receive `chat:message` and `chat:inbox`.
+- `chatTransport.js` adapts conversation commands to Sails socket request envelopes. Readiness waits for subscriptions, auth changes discard callbacks, and REST/event IDs merge through existing message state. No automatic message-write retries.
+- Set matching `VITE_API_URL` (ending `/api`) and `VITE_SOCKET_URL` only after deployment confirmation. Prod HTTPS `/api/v1/check` returned 404 during this task; no authenticated live send was verified. Mobile-only message/join_room events are not sent by the web transport.
+- Run `npm test -- src/pages/chat`; includes transport subscription failure, auth/disposal, message send and read contract checks. Full live moderation/media verification remains pending deployment confirmation.
+- Sails hook uses Socket.IO 2.x; dedicated `socket.io-client-sails` alias pins client 2.5.0. Existing v4 dependency stays available to other callers. npm install reports 9 audit findings overall (3 moderate, 6 high); legacy socket dependency needs security review before release.
+
+### Two-profile live chat verification (1 Dec 2026)
+- Tested two separate Chrome test profiles against the configured test API; local ignored `.env.local` supplies the socket URL.
+- Sent test messages in both directions; each appeared live without reload. Reloaded both profiles and reopened history; messages persisted once each.
+- With the recipient viewing another room, the next test message produced Unread. Opening the conversation cleared it; after reload the unread marker stayed cleared.
+- Verified received/own bubble alignment in the sender’s profile (left/right respectively). Removed animated room/history skeletons; retain plain initial loading text and preserve loaded messages during refresh/pagination.
+- Chat unit/transport checks: 33 passed. No backend/mobile edits or push. Test messages remain in the test conversation.
+
+### Web chat photo sharing (2026-12-01)
+
+In a conversation, choose **Attach photo**, select a JPG, PNG or WebP, then use the message send arrow. A removable preview appears above the message field. The field stays editable. Sending the photo preserves any typed text for the next message. The outgoing photo appears in history with **Sending…** during upload and delivery confirmation. The web client uploads through the existing signer and sends the resulting object URL as the message text. Chat participants see an inline photo on web and can open the original. The URL can be opened by anyone who has it. For another storage environment, set `VITE_CHAT_MEDIA_ORIGIN` to the HTTPS origin returned by its upload signer.
+
+On local branch feature/web-completion (working tree based on 97ffd59), One test account sent a photo through the test API. The recipient’s open Chrome conversation received it live. After reloading both profiles and reopening the room, both histories contained one photo, both inboxes displayed “Photo”, and the original opened from the recipient’s history. The live message remains in the conversation. Run `npm test -- src/pages/chat` for selection, cancellation, upload failures, retry, room switching and history coverage.
+
+The unified composer was exercised in Chrome at 1440 × 1024 and 390 × 844 with synthetic data. Delayed upload and message responses covered both pending stages. Cancel, send and reload produced one upload and one persisted photo in each run. The inbox places the timestamp beside the name and truncates a long last-message preview.
+
+### Chat favorites, receipts and reconnect recovery
+
+The web client uses the backend contract from PR #2 (`dac6325`). Stars persist per account through `PUT /user/chat/room/favorite`. Inbox updates refresh rooms and unread count. Outgoing messages use the peer's saved read position and `chat:read` events. On reconnect, cursor reads recover messages back to the last completed checkpoint before advancing it.
+
+Run `npm test -- src/pages/chat` for the API contract, favorites, read receipts and interrupted recovery. Run the chat and inbox Playwright cases for desktop and mobile. The production WebSocket handshake returned HTTP 502 on 1 December 2026.
+
+Local verification passed 46 chat tests, eight desktop/mobile Playwright checks, and the production build. The signed-in Chrome test verified star persistence after reload and restored the original star state. After the peer opened the conversation, the sender showed saved Read receipts after reloading. The live Sent-to-Read transition was not observed in that run.

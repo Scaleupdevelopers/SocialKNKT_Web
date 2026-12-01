@@ -66,7 +66,7 @@ const navigationItems = [
   },
 ]
 
-export function Header({ onQuestionCreated }) {
+export function Header({ onQuestionCreated, chatUnreadCount }) {
   const { profile, isLoading } = useProfile()
   const navigate = useNavigate()
   const location = useLocation()
@@ -100,7 +100,9 @@ export function Header({ onQuestionCreated }) {
   }
 
   const isActive = (path) => {
-    return location.pathname === path
+    const currentPath = location.pathname.replace(/\/+$/, '')
+    return currentPath === path || currentPath.startsWith(path + '/') ||
+      (path === '/profile' && currentPath === '/edit-profile')
   }
 
   function renderAccountMenu() {
@@ -129,10 +131,10 @@ export function Header({ onQuestionCreated }) {
         >
           View Profile
         </button>
-        <a href="https://socialknkt.com/privacy" target="_blank" rel="noreferrer">
+        <a href="/privacy" target="_blank" rel="noreferrer">
           Privacy Policy
         </a>
-        <a href="https://socialknkt.com/terms" target="_blank" rel="noreferrer">
+        <a href="/terms" target="_blank" rel="noreferrer">
           Terms of Service
         </a>
         <button className="account-logout" type="button" onClick={logout}>
@@ -169,6 +171,7 @@ export function Header({ onQuestionCreated }) {
             className={`header-nav-item ${item.combined ? 'header-nav-item-combined' : ''} ${isActive(item.path) ? 'is-active' : ''}`}
             type="button"
             key={item.label}
+            aria-current={isActive(item.path) ? 'page' : undefined}
             onClick={() => navigate(item.path)}
           >
             <img src={item.icon} alt="" />
@@ -184,6 +187,7 @@ export function Header({ onQuestionCreated }) {
 
         <HeaderAction
           label="Messages"
+          count={chatUnreadCount || undefined}
           icon="/assets/logo_icons/Chat.svg"
           onClick={() => navigate('/chat')}
         />

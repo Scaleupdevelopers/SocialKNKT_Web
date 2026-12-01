@@ -9,6 +9,7 @@ import {
   getConnectedProfileContent,
   getAllMyFeed,
   getAllMyFlicks,
+  getSavedPosts,
   getMyAllPosts,
   getOtherUserFeed,
   getOtherUserFlicks,
@@ -555,9 +556,10 @@ function MediaContent({ profile, isOwnProfile, viewedUserId }) {
     <section className="profile-media-content" aria-label="Profile media">
       <FeedMediaSection feed={feed} onPreview={setPreviewImage} />
 
-      <FlickMediaSection flicks={flicks} onPreview={setPreviewFlick} />
+      {isOwnProfile ? <OwnFlickMedia flicks={flicks} onPreview={setPreviewFlick} />
+        : <FlickMediaSection flicks={flicks} onPreview={setPreviewFlick} />}
 
-      {mediaCollectionsEmpty(feed, flicks) && (
+      {!isOwnProfile && mediaCollectionsEmpty(feed, flicks) && (
         <div className="profile-media-empty">
           <img src="/assets/logo_icons/noposticon.svg" alt="" />
           <h2>No records found</h2>
@@ -733,28 +735,50 @@ function FeedMediaItem({ item, index, onPreview }) {
   )
 }
 
-function FlickMediaSection({ flicks, onPreview }) {
+function OwnFlickMedia({ flicks, onPreview }) {
+  const [saved, setSaved] = useState(false)
+  const tabs = (
+    <div className="profile-flicks-tabs" aria-label="Flick collections">
+      <button type="button" className={!saved ? 'active' : ''} aria-pressed={!saved}
+        onClick={() => setSaved(false)}>Your Flicks</button>
+      <button type="button" className={saved ? 'active' : ''} aria-pressed={saved}
+        onClick={() => setSaved(true)}>Saved Flicks</button>
+    </div>
+  )
+  return saved ? <SavedFlickMedia tabs={tabs} onPreview={onPreview} />
+    : <FlickMediaSection flicks={flicks} onPreview={onPreview} tabs={tabs} alwaysShow />
+}
+
+function SavedFlickMedia({ tabs, onPreview }) {
+  const loadPage = useCallback(async (page) => {
+    const response = await getSavedPosts(page, PROFILE_PAGE_SIZE)
+    const rows = getResponseList(response)
+    return { data: rows.filter(item => item.mediaType === 'flicks'), hasMore: rows.length > 0 }
+  }, [])
+  const flicks = usePagedList(loadPage, PROFILE_PAGE_SIZE)
+  return <FlickMediaSection flicks={flicks} onPreview={onPreview} tabs={tabs} alwaysShow saved />
+}
+
+function FlickMediaSection({ flicks, onPreview, tabs, alwaysShow = false, saved = false }) {
   const myFlicks = flicks.items
   return (
     <>
       {' '}
-      {(flicks.loading || flicks.error || flicks.hasMore || myFlicks.length > 0) && (
+      {(alwaysShow || flicks.loading || flicks.error || flicks.hasMore || myFlicks.length > 0) && (
         <>
           <div className="profile-flicks-heading">
             <h2>Flicks</h2>
-            <Link to="/flicks">See All</Link>
+            <Link to={saved ? "/flicks?saved=true" : "/flicks"}>See All</Link>
           </div>
 
-          <div className="profile-flicks-tabs">
-            <button className="active" type="button">
-              Your Flicks
-            </button>
-          </div>
+          {tabs || <div className="profile-flicks-tabs">
+            <button className="active" type="button">Your Flicks</button>
+          </div>}
 
           <div
             className="profile-media-scroll"
             role="region"
-            aria-label="Your Flicks media"
+            aria-label={saved ? "Saved Flicks media" : "Your Flicks media"}
             tabIndex={0}
           >
             <div className="profile-flicks-grid">
@@ -762,21 +786,25 @@ function FlickMediaSection({ flicks, onPreview }) {
                 <ProfileMediaSkeleton count={5} className="profile-flick-skeleton-cell" />
               ) : (
                 myFlicks.map((flick, index) => (
+                  <button type="button" key={flick._id || flick.id || index}
+                    className="profile-flick-tile" aria-label={`Open Flick ${index + 1}`}
+                    onClick={() => onPreview(flick)}>
                   <video
-                    key={flick._id || flick.id || index}
                     className="profile-flick-preview-trigger"
                     src={flick.media}
                     poster={flick.thumbnail || undefined}
                     muted
                     playsInline
-                    controls
                     preload="metadata"
                     aria-label={`Preview Flick ${index + 1}`}
-                    onClick={() => onPreview(flick)}
                   />
+                  </button>
                 ))
               )}
             </div>
+            {!flicks.loading && !flicks.error && !flicks.hasMore && !myFlicks.length && (
+              <p className="profile-flicks-empty">{saved ? 'No saved flicks yet.' : 'No flicks available yet.'}</p>
+            )}
             <ListFeedback list={flicks} label="flicks" variant="media" />
           </div>
         </>
