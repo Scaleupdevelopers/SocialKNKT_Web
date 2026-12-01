@@ -9,6 +9,10 @@
   background: #111111;
   color: #eeeeee;
 }
+.header-action:is([aria-current='page'], [aria-expanded='true']) .header-action-icon > img {
+  filter: brightness(1.35) drop-shadow(0 0 4px rgb(255 255 255 / 70%));
+}
+
 .header-panel {
   max-height: min(75vh, 650px);
   overflow-y: auto;

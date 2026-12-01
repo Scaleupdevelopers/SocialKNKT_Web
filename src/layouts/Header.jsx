@@ -187,18 +187,21 @@ export function Header({ onQuestionCreated, chatUnreadCount }) {
 
         <HeaderAction
           label="Messages"
+          current={isActive('/chat')}
           count={chatUnreadCount || undefined}
           icon="/assets/logo_icons/Chat.svg"
           onClick={() => navigate('/chat')}
         />
         <HeaderAction
           label="Connections"
+          expanded={openPanel === 'connections'}
           icon="/assets/logo_icons/connection.svg"
           count={counts.connections || undefined}
           onClick={() => setOpenPanel(openPanel === 'connections' ? null : 'connections')}
         />
         <HeaderAction
           label="Notifications"
+          expanded={openPanel === 'notifications'}
           icon="/assets/logo_icons/notification.svg"
           count={counts.notifications || undefined}
           onClick={() => setOpenPanel(openPanel === 'notifications' ? null : 'notifications')}
@@ -248,9 +251,10 @@ export function Header({ onQuestionCreated, chatUnreadCount }) {
   )
 }
 
-function HeaderAction({ label, icon, count, onClick }) {
+function HeaderAction({ label, icon, count, current, expanded, onClick }) {
   return (
-    <button className="header-action" type="button" aria-label={label} onClick={onClick}>
+    <button className="header-action" type="button" aria-label={label}
+      aria-current={current ? 'page' : undefined} aria-expanded={expanded} onClick={onClick}>
       <span className="header-action-icon">
         <img src={icon} alt="" />
         {count && <span className="header-badge">{count}</span>}

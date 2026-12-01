@@ -132,6 +132,23 @@ test('search is reachable and editable through real route', async ({ page }, inf
   await expect(page.getByRole('link', { name: 'Search Result', exact: true })).toBeVisible()
   await page.screenshot({ path: info.outputPath('search-after.png'), fullPage: true })
 })
+test('header action icons highlight the open panel or chat page', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/home')
+  for (const name of ['Connections', 'Notifications']) {
+    const action = page.getByRole('button', { name, exact: true }).and(page.getByLabel(name, { exact: true }))
+    await action.click()
+    await expect(action).toHaveAttribute('aria-expanded', 'true')
+    await expect(action.locator('img')).toHaveCSS('filter', /drop-shadow\(rgba\(255, 255, 255, 0\.7\)/)
+    await action.click()
+    await expect(action.locator('img')).toHaveCSS('filter', 'none')
+  }
+  const messages = page.getByRole('button', { name: 'Messages', exact: true })
+  await messages.click()
+  await expect(messages).toHaveAttribute('aria-current', 'page')
+  await expect(messages.locator('img')).toHaveCSS('filter', /drop-shadow\(rgba\(255, 255, 255, 0\.7\)/)
+})
+
 test('header highlights the current navigation section', async ({ page }) => {
   await mockApi(page)
   await page.goto('/home')
