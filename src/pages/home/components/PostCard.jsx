@@ -128,7 +128,14 @@ export function PostCard({
     const postId = post._id || post.id
     if (!postId || shareBusy.current) return
     shareBusy.current = true
-    const shareText = `📢 Social Knkt Notification\nNew Post Shared by: ${authorName}\nPost: ${postDescription || ''}\nMedia:\n${mediaUrl || ''}\nStay connected and check out the latest activity on Social Knkt.`
+    const shareText = [
+      '📢 Social Knkt Notification',
+      `New Post Shared by: ${authorName}`,
+      `Post: ${postDescription || ''}`,
+      'Media:',
+      mediaUrl || '',
+      'Stay connected and check out the latest activity on Social Knkt.',
+    ].join('\n')
     try {
       if (navigator.share) {
         await navigator.share({ title: `${authorName}'s post`, text: shareText, url: shareUrl })

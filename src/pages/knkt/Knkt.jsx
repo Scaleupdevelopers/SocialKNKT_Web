@@ -501,7 +501,13 @@ function KnktContent() {
   const getThreadShareText = (thread) => {
     const authorName =
       [thread.fname, thread.lname].filter(Boolean).join(' ') || thread.username || 'User'
-    return `📢 Social Knkt Notification\nNew Thread Shared by: ${authorName}\nThread: ${thread.title || thread.body || thread.question || ''}\nStay connected and check out the latest activity on Social Knkt.`
+    const title = thread.title || thread.body || thread.question || ''
+    return [
+      '📢 Social Knkt Notification',
+      `New Thread Shared by: ${authorName}`,
+      `Thread: ${title}`,
+      'Stay connected and check out the latest activity on Social Knkt.',
+    ].join('\n')
   }
 
   const handleShareThread = async () => {
@@ -1373,7 +1379,6 @@ function KnktContent() {
             )}
           </section>
           <aside className="knkt-sidebar">
-            {/* <div className="knkt-side-card"><h3>Who to follow</h3>{['Steve Jobs', 'Ryan Rolansky', 'Dylan Field', 'Dianne Russell'].map((name) => <div className="knkt-follow" key={name}><img src="/assets/logo_icons/profile_alt.avif" alt="" /><div><strong>{name}</strong><small>Professional</small></div><button type="button">Connect</button></div>)}<a href="/connections">See All</a></div> */}
             <div className="knkt-side-card knkt-question">
               <h3>
                 Ask a question <b>＋</b>

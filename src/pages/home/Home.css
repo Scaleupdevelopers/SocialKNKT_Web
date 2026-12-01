@@ -340,14 +340,61 @@
   grid-template-columns: 1fr 1.15fr;
 }
 
-.video-link-modal-backdrop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .72); }
-.video-link-modal { position: relative; width: min(500px, 100%); padding: 34px 30px 28px; border: 1px solid #4a4a4a; border-radius: 10px; background: #1b1b1b; color: #fff; }
-.video-link-modal-close { position: absolute; top: 12px; right: 16px; border: 0; background: transparent; color: #ccc; cursor: pointer; font-size: 26px; }
+.video-link-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, .72);
+}
+
+.video-link-modal {
+  position: relative;
+  width: min(500px, 100%);
+  padding: 34px 30px 28px;
+  border: 1px solid #4a4a4a;
+  border-radius: 10px;
+  background: #1b1b1b;
+  color: #fff;
+}
+
+.video-link-modal-close {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  border: 0;
+  background: transparent;
+  color: #ccc;
+  cursor: pointer;
+  font-size: 26px;
+}
 .video-link-modal h2 { margin: 0 0 10px; font-size: 25px; }
 .video-link-modal p { margin: 0 0 20px; color: #aaa; }
-.video-link-modal input { width: 100%; box-sizing: border-box; padding: 14px; border: 1px solid #666; border-radius: 6px; outline: 0; background: #141414; color: #fff; font: inherit; }
+
+.video-link-modal input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px;
+  border: 1px solid #666;
+  border-radius: 6px;
+  outline: 0;
+  background: #141414;
+  color: #fff;
+  font: inherit;
+}
 .video-link-modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 22px; }
-.video-link-modal-actions button { padding: 10px 18px; border: 1px solid #555; border-radius: 6px; background: transparent; color: #fff; cursor: pointer; font: inherit; }
+
+.video-link-modal-actions button {
+  padding: 10px 18px;
+  border: 1px solid #555;
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+}
 .video-link-modal-actions button:last-child { border: 0; background: linear-gradient(100deg, #ff6046, #f719a0, #a442d4); }
 .video-link-modal-actions button:disabled { cursor: default; opacity: .5; }
 
@@ -545,11 +592,51 @@
   background: linear-gradient(100deg, #ff6046 0%, #ff199d 48%, #a442d4 100%);
 }
 
-.post-share-backdrop { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .7); }
-.post-share-modal { position: relative; width: min(360px, 100%); padding: 30px; border: 1px solid #444; border-radius: 12px; background: #1b1b1b; color: #fff; text-align: center; }
+.post-share-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, .7);
+}
+
+.post-share-modal {
+  position: relative;
+  width: min(360px, 100%);
+  padding: 30px;
+  border: 1px solid #444;
+  border-radius: 12px;
+  background: #1b1b1b;
+  color: #fff;
+  text-align: center;
+}
 .post-share-modal h2 { margin: 0 0 24px; font-size: 24px; }
-.post-share-close { position: absolute; top: 10px; right: 14px; border: 0; background: transparent; color: #bbb; cursor: pointer; font-size: 25px; }
-.post-share-action { width: 100%; margin-top: 10px; padding: 12px; border: 0; border-radius: 24px; background: linear-gradient(100deg, #ff6046, #f719a0, #a442d4); color: #fff; cursor: pointer; font: inherit; font-weight: 600; }
+
+.post-share-close {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  border: 0;
+  background: transparent;
+  color: #bbb;
+  cursor: pointer;
+  font-size: 25px;
+}
+
+.post-share-action {
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px;
+  border: 0;
+  border-radius: 24px;
+  background: linear-gradient(100deg, #ff6046, #f719a0, #a442d4);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
 
 .post-delete-modal-actions button:first-child {
   display: none;
