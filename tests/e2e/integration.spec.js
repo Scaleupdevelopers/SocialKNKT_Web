@@ -40,6 +40,9 @@ test('connection requests accept and reset the panel', async ({ page }, info) =>
   const { calls } = await mockApi(page)
   await page.goto('/connections')
   await page.getByLabel('Connections', { exact: true }).click()
+  const requestPanel = page.getByRole('complementary', { name: 'Connection requests' })
+  await expect(requestPanel.getByRole('button', { name: 'Connection request options' })).toBeVisible()
+  expect(await requestPanel.evaluate(panel => panel.scrollWidth <= panel.clientWidth)).toBe(true)
   await page.getByRole('button', { name: 'Accept', exact: true }).click()
   await page.screenshot({ path: info.outputPath('connection-menu.png'), fullPage: true })
   const menu = page.locator('.connection-type-menu')
@@ -53,6 +56,11 @@ test('connection requests accept and reset the panel', async ({ page }, info) =>
       fits: element.scrollWidth <= element.clientWidth }
   }))
   expect(boxes).toHaveLength(3)
+  await expect(buttons.first()).toHaveCSS('height', '36px')
+  await expect(requestPanel.locator('.panel-heading')).toHaveCSS('border-bottom-width', '1px')
+  const acceptBox = await requestPanel.getByRole('button', { name: 'Accept', exact: true }).boundingBox()
+  expect(boxes[0].top).toBeGreaterThan(acceptBox.y + acceptBox.height)
+  expect(Math.abs(boxes[0].left - acceptBox.x)).toBeLessThan(1)
   for (let index = 0; index < boxes.length; index++) {
     expect(boxes[index].fits).toBe(true)
     await expect(buttons.nth(index)).toBeInViewport()
@@ -153,6 +161,40 @@ test('search trailing slash keeps header input and narrow navigation visible', a
   await expect(input).toHaveValue('New query')
   await page.goBack()
   await expect(input).toHaveValue('Sample')
+})
+
+test('notification panel groups activity and answers a connection request inline', async ({ page }, info) => {
+  await mockApi(page)
+  const yesterday = new Date()
+  yesterday.setDate(yesterday.getDate() - 1)
+  await page.route('**/user/notifications?*', route => route.fulfill({ json: {
+    status: true,
+    data: [
+      { id: 'recent', entityId: 'request-id', type: 'connection', connectionStatus: 0,
+        connectionType: 'initial', connectionUser: { id: other, fname: 'Sample' }, createdAt: Date.now() },
+      { id: 'yesterday', entityId: postId, type: 'post', user1: { fname: 'Another' },
+        createdAt: yesterday.getTime(), mediaType: 'image', media: '/assets/logo_icons/profile_alt.avif' },
+    ],
+  } }))
+  let answer
+  await page.route('**/user/connection-request', route => {
+    answer = route.request().postDataJSON()
+    return route.fulfill({ json: { status: true, data: { status: answer.status } } })
+  })
+  await page.goto('/home')
+  await page.getByRole('button', { name: /^Notifications/ }).click()
+  const panel = page.getByRole('complementary', { name: 'Notifications' })
+  await expect(panel.getByRole('heading', { name: 'Recent' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'Yesterday' })).toBeVisible()
+  await expect(panel.locator('.notification-thumbnail')).toBeVisible()
+  expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await panel.screenshot({ path: info.outputPath('notification-panel.png') })
+  await panel.getByRole('button', { name: 'Accept', exact: true }).click()
+  const both = panel.getByRole('button', { name: 'Both', exact: true })
+  await expect(both).toHaveCSS('height', '36px')
+  await both.click()
+  await expect(panel.getByText('Accepted', { exact: true })).toBeVisible()
+  expect(answer).toEqual({ connectionId: 'request-id', status: 3 })
 })
 
 test('notifications open a real post detail link', async ({ page }) => {

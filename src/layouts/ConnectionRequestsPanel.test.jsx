@@ -80,3 +80,31 @@ it('keeps declined request visible on failure and can retry', async () => {
   await screen.findByText('No pending requests.')
   expect(answerConnection).toHaveBeenLastCalledWith('rel', 4)
 })
+
+
+it('shows the timestamp and accepts a typed request through its dropdown', async () => {
+  getConnectionRequests.mockResolvedValue({ data: [
+    { _id: 'rel', fname: 'Test', lname: 'Person', connectionType: 'personal', createdAt: Date.now() },
+  ] })
+  mount()
+  expect(await screen.findByText('Now')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Accept', exact: true }))
+  expect(screen.queryByRole('button', { name: 'Both', exact: true })).toBeNull()
+  expect(answerConnection).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Personal', exact: true }))
+  await waitFor(() => expect(answerConnection).toHaveBeenCalledExactlyOnceWith('rel', 2))
+})
+
+
+it('shows acceptance progress on the button while the request is saving', async () => {
+  let finish
+  answerConnection.mockReturnValue(new Promise(resolve => { finish = resolve }))
+  mount()
+  fireEvent.click(await screen.findByRole('button', { name: 'Accept', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Professional', exact: true }))
+  expect(screen.getByRole('button', { name: 'Accepting…', exact: true })).toBeDisabled()
+  expect(screen.queryByText('Updating…')).not.toBeInTheDocument()
+  getConnectionRequests.mockResolvedValue({ data: [] })
+  await act(async () => finish({ status: true }))
+  expect(await screen.findByText('No pending requests.')).toBeVisible()
+})

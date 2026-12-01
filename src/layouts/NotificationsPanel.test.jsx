@@ -2,9 +2,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { NotificationsPanel } from './NotificationsPanel'
-import { getNotifications, getPostComment } from '../action/action'
+import { answerHeaderConnection } from './answerHeaderConnection'
+import { answerConnection, getNotifications, getPostComment } from '../action/action'
 
-vi.mock('../action/action', () => ({ getNotifications: vi.fn(), getPostComment: vi.fn() }))
+vi.mock('../action/action', () => ({ getNotifications: vi.fn(), getPostComment: vi.fn(), answerConnection: vi.fn() }))
 
 const postId = '1234567890abcdef12345678'
 const commentId = 'abcdef1234567890abcdef12'
@@ -34,6 +35,7 @@ function mount(item = notification) {
 let intersect
 beforeEach(() => {
   vi.resetAllMocks()
+  intersect = undefined
   vi.stubGlobal(
     'IntersectionObserver',
     class {
@@ -57,6 +59,7 @@ it('automatically pages notifications and stops observing after failure until re
     })
   mount()
   await screen.findAllByText('Test liked your comment.')
+  await waitFor(() => expect(intersect).toBeTypeOf('function'))
   expect(screen.queryByRole('button', { name: /Load more/i })).toBeNull()
   act(() => {
     intersect([{ isIntersecting: true }])
@@ -163,4 +166,64 @@ it('preserves explicit parent routing and inaccessible notification gating', asy
   fireEvent.click(await screen.findByRole('button', { name: 'Test liked your comment.' }))
   expect(screen.getByLabelText('Current location')).toHaveTextContent('/home?postId=' + postId)
   expect(getPostComment).not.toHaveBeenCalled()
+})
+
+
+it('shows mobile-style request actions and saves the chosen type', async () => {
+  answerConnection.mockResolvedValue({ status: true, data: { status: 1 } })
+  const peer = { id: 'peer', fname: 'Test' }
+  mount({ id: 'request', entityId: 'relationship', type: 'connection', connectionUser: peer,
+    connectionStatus: 0, connectionType: 'initial' })
+  fireEvent.click(await screen.findByRole('button', { name: 'Accept', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Professional', exact: true }))
+  expect(await screen.findByText('Accepted')).toBeVisible()
+  expect(answerConnection).toHaveBeenCalledExactlyOnceWith('relationship', 1)
+  expect(screen.getByLabelText('Current location')).toHaveTextContent('/home')
+})
+
+it('accepts a typed request through its dropdown and keeps failed declines retryable', async () => {
+  answerConnection.mockRejectedValueOnce(new Error('Failed')).mockResolvedValueOnce({ status: true, data: { status: 2 } })
+  mount({ id: 'request', entityId: 'relationship', type: 'connection',
+    connectionUser: { id: 'peer', fname: 'Test' }, connectionStatus: 0, connectionType: 'personal' })
+  fireEvent.click(await screen.findByRole('button', { name: 'Decline connection request' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Unable to update request')
+  fireEvent.click(screen.getByRole('button', { name: 'Accept', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Personal', exact: true }))
+  expect(await screen.findByText('Accepted')).toBeVisible()
+  expect(answerConnection.mock.calls).toEqual([['relationship', 4], ['relationship', 2]])
+})
+
+
+it('does not route reply IDs as post or thread IDs without a parent', async () => {
+  mount({ ...notification, type: 'thread-comment-reply' })
+  expect(await screen.findByRole('button', { name: /Content is no longer available/ })).toBeDisabled()
+  expect(screen.getByLabelText('Current location')).toHaveTextContent('/home')
+})
+
+it('refreshes an empty acceptance response before showing the request status', async () => {
+  const request = { id: 'request', entityId: 'relationship', type: 'connection',
+    connectionUser: { id: 'peer', fname: 'Test' }, connectionStatus: 0, connectionType: 'personal' }
+  answerConnection.mockResolvedValue({ status: true, data: [] })
+  mount(request)
+  const accept = await screen.findByRole('button', { name: 'Accept', exact: true })
+  getNotifications.mockResolvedValue({ data: [{ ...request, connectionStatus: 4 }] })
+  fireEvent.click(accept)
+  fireEvent.click(screen.getByRole('button', { name: 'Personal', exact: true }))
+  expect(await screen.findByText('Declined')).toBeVisible()
+  expect(screen.queryByText('Accepted')).not.toBeInTheDocument()
+})
+
+
+it('locks conflicting answers even when the notification panel closes', async () => {
+  let finish
+  answerConnection.mockReturnValue(new Promise(resolve => { finish = resolve }))
+  const view = mount({ id: 'request', entityId: 'relationship', type: 'connection',
+    connectionUser: { id: 'peer', fname: 'Test' }, connectionStatus: 0, connectionType: 'personal' })
+  fireEvent.click(await screen.findByRole('button', { name: 'Accept', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Personal', exact: true }))
+  expect(screen.getByRole('button', { name: 'Accepting…', exact: true })).toBeDisabled()
+  view.unmount()
+  await expect(answerHeaderConnection('relationship', 4)).rejects.toThrow('already being updated')
+  await act(async () => finish({ status: true, data: { status: 2 } }))
+  expect(answerConnection).toHaveBeenCalledExactlyOnceWith('relationship', 2)
 })

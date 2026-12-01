@@ -28,23 +28,6 @@
   background: #303030;
   border-radius: 20px;
 }
-.notification-link {
-  width: 100%;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  padding: 12px 0;
-}
-.notification-link img {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-.notification-link small {
-  display: block;
-  color: #aaa;
-}
 .account-menu > a {
   display: block;
   padding: 12px 18px;
@@ -202,17 +185,6 @@
   box-shadow: 0 14px 28px #0008;
 }
 
-.notifications-panel,
-.connections-panel {
-  width: 370px;
-  padding: 22px;
-}
-
-.connections-panel .panel-heading {
-  padding-bottom: 12px;
-  border-bottom: 1px solid #555;
-}
-
 .panel-heading {
   display: flex;
   align-items: center;
@@ -227,7 +199,8 @@
   font-weight: 600;
 }
 
-.panel-heading button {
+.panel-heading > button,
+.panel-heading > .notification-menu > button {
   display: grid;
   width: 34px;
   height: 34px;
@@ -249,7 +222,6 @@
   font-weight: 600;
 }
 
-.notification-item,
 .connection-request {
   display: flex;
   min-height: 50px;
@@ -259,7 +231,6 @@
   margin-bottom: 12px;
 }
 
-.notification-item > img,
 .connection-request > img {
   width: 36px;
   height: 36px;
@@ -268,7 +239,6 @@
   object-fit: cover;
 }
 
-.notification-item p,
 .connection-request p {
   display: flex;
   align-items: flex-start;
@@ -279,7 +249,6 @@
   line-height: 1.25;
 }
 
-.notification-item p span,
 .connection-request p span {
   display: block;
   color: #888888;
@@ -289,14 +258,6 @@
   margin-left: auto;
   padding-left: 4px;
   white-space: nowrap;
-}
-
-.notification-thumbnail {
-  width: 34px;
-  height: 40px;
-  flex: 0 0 34px;
-  border-radius: 3px;
-  background: linear-gradient(145deg, #8b7653, #39462b);
 }
 
 .accept-button,
@@ -1154,4 +1115,215 @@
     transform: none;
     max-height: calc(100dvh - 32px);
   }
+}
+
+
+.site-header :is(.notifications-panel, .connections-panel) {
+  width: min(var(--panel-width, 407px), calc(100vw - 24px));
+  max-height: min(var(--panel-height, 624px), calc(100dvh - 112px));
+  padding: 24px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 15px;
+  background: #1c1c1c;
+  box-shadow: 0 8px 32px rgb(255 255 255 / 8%);
+}
+:is(.notifications-panel, .connections-panel) .panel-heading {
+  padding-bottom: 0;
+}
+:is(.notifications-panel, .connections-panel) .panel-heading > .notification-menu > button {
+  width: 32px;
+  height: 32px;
+  background: #353535;
+  font-size: 16px;
+}
+.notifications-panel section + section {
+  margin-top: 16px;
+}
+.notifications-panel .panel-section-title {
+  margin: 12px 0 8px;
+}
+.notification-row + .notification-row {
+  margin-top: 8px;
+}
+.notification-row-main,
+.notification-link,
+.notification-request-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.notification-link {
+  flex: 1;
+  min-width: 0;
+  min-height: 54px;
+  padding: 4px 0;
+  background: transparent;
+  text-align: left;
+}
+.notification-link:hover:not(:disabled) .notification-copy {
+  color: #fff;
+}
+.notification-link:focus-visible {
+  outline: 2px solid #f715a8;
+  outline-offset: 2px;
+}
+.notification-copy {
+  flex: 1;
+  min-width: 0;
+  color: #d1d1d1;
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.notification-copy small:not(.notification-time) {
+  display: block;
+  color: #aaa;
+}
+.notification-time {
+  margin-inline-start: 6px;
+  color: #a2a2a2;
+  white-space: nowrap;
+}
+.notification-avatars {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+}
+.notification-avatars img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 1px solid #888;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.notification-avatars.is-grouped img {
+  position: absolute;
+  inset: auto 0 0 auto;
+  width: 34px;
+  height: 34px;
+}
+.notification-avatars.is-grouped img:first-child {
+  inset: 0 auto auto 0;
+}
+.notification-thumbnail {
+  width: 43px;
+  height: 43px;
+  flex: 0 0 43px;
+  border-radius: 3px;
+  object-fit: cover;
+}
+.notification-request-controls,
+.notification-menu {
+  position: relative;
+  flex: none;
+}
+.notification-request-buttons {
+  gap: 6px;
+}
+.notifications-panel .accept-button {
+  font-size: 12px;
+}
+.notifications-panel .notification-decline {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  font-size: 16px;
+}
+.notification-request-status {
+  color: #bbb;
+  font-size: 12px;
+}
+.notification-options {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 2;
+  width: 205px;
+}
+.notification-request-controls [role='alert'] {
+  display: block;
+  max-width: 108px;
+}
+@media (max-width: 600px) {
+  .site-header :is(.notifications-panel, .connections-panel) {
+    width: auto;
+    max-height: calc(100dvh - 128px);
+    padding: 16px;
+  }
+}
+
+
+.connections-panel {
+  --panel-width: 408px;
+  --panel-height: 600px;
+}
+.connections-panel .connection-request {
+  gap: 10px;
+  min-height: 68px;
+  margin: 0;
+  padding: 12px 0;
+}
+.connections-panel .connection-request > img {
+  width: 44px;
+  height: 44px;
+  flex-basis: 44px;
+  border: 1px solid #888;
+}
+.connection-request-message {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.connection-request-message .notification-time {
+  font-size: 12px;
+}
+.connections-panel .connection-request-message p {
+  display: block;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.connections-panel .connection-request-actions {
+  position: relative;
+  gap: 8px;
+  margin-top: 8px;
+}
+.connections-panel .connection-request-actions > button {
+  min-width: min(100%, 110px);
+  justify-content: center;
+  font-size: 12px;
+}
+
+
+.connections-panel .panel-heading {
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgb(255 255 255 / 24%);
+}
+.request-accept-menu {
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  left: 0;
+  width: 110px;
+  margin-top: 10px;
+}
+.notification-request-controls .request-accept-menu {
+  right: 0;
+  left: auto;
+}
+.connections-panel .connection-request-actions > .accept-button {
+  justify-content: center;
+  gap: 6px;
+  padding-inline: 15px;
+}
+.request-accept-menu button {
+  height: 36px;
+  padding-inline: 12px;
+  font-size: 12px;
+}
+/* Keep the final row's popup reachable inside the scrolling panel. */
+.connections-panel .connection-request:has(.request-accept-menu):not(:has(~ .connection-request)),
+.notification-list section:last-child .notification-row:last-child:has(.request-accept-menu) {
+  padding-bottom: 120px;
 }

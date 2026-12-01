@@ -67,7 +67,7 @@ const navigationItems = [
 ]
 
 export function Header({ onQuestionCreated, chatUnreadCount }) {
-  const { profile, isLoading } = useProfile()
+  const { profile, isLoading, authToken } = useProfile()
   const navigate = useNavigate()
   const location = useLocation()
   const [openPanel, setOpenPanel] = useState(null)
@@ -223,10 +223,18 @@ export function Header({ onQuestionCreated, chatUnreadCount }) {
         {isAccountMenuOpen && renderAccountMenu()}
 
         {openPanel === 'notifications' && (
-          <NotificationsPanel onClose={() => setOpenPanel(null)} />
+          <NotificationsPanel
+            key={authToken}
+            onClose={() => setOpenPanel(null)}
+            onOpenConnections={() => setOpenPanel('connections')}
+          />
         )}
         {openPanel === 'connections' && (
-          <ConnectionRequestsPanel onClose={() => setOpenPanel(null)} />
+          <ConnectionRequestsPanel
+            key={authToken}
+            onClose={() => setOpenPanel(null)}
+            onOpenNotifications={() => setOpenPanel('notifications')}
+          />
         )}
       </div>
 

@@ -641,3 +641,9 @@ The web client uses the backend contract from PR #2 (`dac6325`). Stars persist p
 Run `npm test -- src/pages/chat` for the API contract, favorites, read receipts and interrupted recovery. Run the chat and inbox Playwright cases for desktop and mobile. The production WebSocket handshake returned HTTP 502 on 1 December 2026.
 
 Local verification passed 46 chat tests, eight desktop/mobile Playwright checks, and the production build. The signed-in Chrome test verified star persistence after reload and restored the original star state. After the peer opened the conversation, the sender showed saved Read receipts after reloading. The live Sent-to-Read transition was not observed in that run.
+
+### Header notification panel
+
+The web panel follows the Figma Notifications frame at `213:6439`. It uses the existing paginated notifications API, groups activity by date, and displays image or video thumbnails supplied by the API. The Flutter notification screen supplies the request flow. Initial requests let users choose Personal, Professional, or Both, while typed requests show only the requested type under Accept. Acceptance and decline reuse the web connection-request endpoint and refresh the header count.
+
+Run `npm test -- src/layouts/NotificationsPanel.test.jsx src/layouts/ConnectionRequestsPanel.test.jsx`. The desktop and mobile notification Playwright tests cover grouped activity, inline request acceptance, post and thread routing, and comment lookup recovery.

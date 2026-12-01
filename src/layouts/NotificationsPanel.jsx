@@ -1,25 +1,27 @@
+import { connectionAcceptanceOptions } from './connectionAcceptanceOptions'
+import { notificationDate, NotificationTime } from './NotificationTime'
+import { answerHeaderConnection } from './answerHeaderConnection'
 import { useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { getNotifications, getPostComment } from '../action/action'
 import { usePagedList } from '../utils/usePagedList'
 import { AutoLoadMore, LoadingSkeleton, RequestState } from '../components/common/RequestState'
-import { readAuth } from '../utils/helper'
+import { connectionsChanged, readAuth } from '../utils/helper'
 
 export function notificationTarget(item) {
   if (item.connectionExists === false) return null
-  if (item.type === 'connection')
-    return (
-      '/profile?userId=' +
-      encodeURIComponent(item.connectionUser?._id || item.connectionUser?.id || '')
-    )
+  if (item.type === 'connection') {
+    const peerId = item.connectionUser?._id || item.connectionUser?.id
+    return peerId ? '/profile?userId=' + encodeURIComponent(peerId) : null
+  }
   return contentTarget(item)
 }
 
 function contentTarget(item) {
   if (item.parentThreadId) return '/knkt?threadId=' + encodeURIComponent(item.parentThreadId)
   if (item.parentPostId) return '/home?postId=' + encodeURIComponent(item.parentPostId)
-  if (item.type === 'comment-like') return null
-  if (item.type?.toLowerCase().includes('thread'))
+  if (item.type === 'comment-like' || item.type?.endsWith('-reply')) return null
+  if (item.entityId && item.type?.toLowerCase().includes('thread'))
     return '/knkt?threadId=' + encodeURIComponent(item.entityId)
   return item.entityId ? '/home?postId=' + encodeURIComponent(item.entityId) : null
 }
@@ -28,13 +30,44 @@ function notificationSubject(item) {
   if (item.parentThreadId || item.type?.toLowerCase().includes('thread')) return ' your thread.'
   return ' your post.'
 }
+function personName(person) {
+  return [person?.fname, person?.lname].filter(Boolean).join(' ') || person?.username || 'Someone'
+}
+
 function notificationText(item) {
-  const person = item.connectionUser || item.user1 || {}
-  const name =
-    [person.fname, person.lname].filter(Boolean).join(' ') || person.username || 'Someone'
-  if (item.type === 'connection') return name + ' sent a connection request.'
-  const action = item.type?.toLowerCase().includes('like') ? 'liked' : 'commented on'
-  return name + (item.more > 0 ? ' and others ' : ' ') + action + notificationSubject(item)
+  const name = personName(item.connectionUser || item.user1)
+  if (item.type === 'connection') {
+    const kind = ['personal', 'professional'].includes(item.connectionType) ? item.connectionType + ' ' : ''
+    return `${name} sent a ${kind}connection request.`
+  }
+  const actors = item.user2 ? `${name}, ${personName(item.user2)}` : name
+  const people = item.more > 0 ? actors + ' and others' : actors
+  if (item.type?.endsWith('-reply')) return people + ' replied to your comment.'
+  const action = item.type === 'post' || item.type?.includes('like') ? 'liked' : 'commented on'
+  return people + ' ' + action + notificationSubject(item)
+}
+
+function notificationGroup(item, today, yesterday) {
+  const date = notificationDate(item)?.toDateString()
+  if (date === yesterday) return 'Yesterday'
+  if (date && date !== today) return 'Earlier'
+  return 'Recent'
+}
+
+const avatarFallback = '/assets/logo_icons/profile_alt.avif'
+function NotificationAvatars({ person, secondary }) {
+  return <span className={`notification-avatars${secondary ? ' is-grouped' : ''}`}>
+    {secondary && <img src={secondary.image || avatarFallback} alt="" />}
+    <img src={person?.image || avatarFallback} alt="" />
+  </span>
+}
+
+function NotificationThumbnail({ item }) {
+  const source = item.mediaThumbnail || (item.mediaType === 'image' ? item.media : '')
+  const [failedSource, setFailedSource] = useState('')
+  if (!source || source === failedSource) return null
+  return <img className="notification-thumbnail" src={source} alt=""
+    onError={() => setFailedSource(source)} />
 }
 
 function needsCommentLookup(item) {
@@ -47,7 +80,7 @@ function commentTarget(comment) {
   return '/home?postId=' + encodeURIComponent(comment.postId)
 }
 
-function NotificationRow({ item, onClose }) {
+function NotificationRow({ item, onClose, status, onAnswered }) {
   const navigate = useNavigate()
   const [state, setState] = useState('idle')
   const busy = useRef(false)
@@ -63,6 +96,7 @@ function NotificationRow({ item, onClose }) {
   const unavailable =
     item.connectionExists === false || state === 'unavailable' || (!target && !lookup)
   const person = item.connectionUser || item.user1
+  const connection = item.type === 'connection'
 
   async function open() {
     if (busy.current) return
@@ -93,20 +127,82 @@ function NotificationRow({ item, onClose }) {
   }
 
   return (
-    <>
-      <button
-        className="notification-item notification-link"
-        disabled={unavailable || state === 'loading'}
-        onClick={open}
-      >
-        <img src={person?.image || '/assets/logo_icons/profile_alt.avif'} alt="" />
-        <span>
-          {notificationText(item)}
-          <NotificationFeedback state={state} unavailable={unavailable} />
-        </span>
-      </button>
+    <div className="notification-row">
+      <div className="notification-row-main">
+        <button
+          type="button"
+          className="notification-link"
+          disabled={unavailable || state === 'loading'}
+          onClick={open}
+        >
+          <NotificationAvatars person={person} secondary={connection ? null : item.user2} />
+          <span className="notification-copy">
+            {notificationText(item)}
+            <NotificationTime item={item} />
+            <NotificationFeedback state={state} unavailable={unavailable} />
+          </span>
+          {!connection && <NotificationThumbnail item={item} />}
+        </button>
+        {connection && !unavailable && item.entityId && status != null && (
+          <NotificationConnectionActions item={item} status={status} onAnswered={onAnswered} />
+        )}
+      </div>
       {state === 'loading' && <LoadingSkeleton label="Opening notification…" count={1} />}
-    </>
+    </div>
+  )
+}
+
+function NotificationConnectionActions({ item, status, onAnswered }) {
+  const [expanded, setExpanded] = useState(false)
+  const [pendingStatus, setPendingStatus] = useState(null)
+  const pending = pendingStatus !== null
+  const [error, setError] = useState(false)
+  const busy = useRef(false)
+  const options = connectionAcceptanceOptions(item.connectionType)
+
+  async function answer(nextStatus) {
+    if (busy.current) return
+    busy.current = true
+    setExpanded(false)
+    setPendingStatus(nextStatus)
+    setError(false)
+    const token = readAuth()?.token
+    try {
+      const response = await answerHeaderConnection(item.entityId, nextStatus)
+      if (token !== readAuth()?.token) return
+      const record = Array.isArray(response.data) ? response.data[0] : response.data
+      onAnswered(item.entityId, record?.status)
+      connectionsChanged()
+    } catch {
+      setError(true)
+    } finally {
+      busy.current = false
+      setPendingStatus(null)
+    }
+  }
+
+  if (status !== 0) return <small className="notification-request-status">{status === 4 ? 'Declined' : 'Accepted'}</small>
+  return (
+    <div className="notification-request-controls" onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false)
+    }}>
+      <div className="notification-request-buttons">
+        <button type="button" className="accept-button" disabled={pending}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}>
+          {pending && pendingStatus !== 4 ? 'Accepting…' : 'Accept'}
+          {!pending && <img src="/assets/logo_icons/dropdownHeader.svg" alt="" />}
+        </button>
+        <button type="button" className="decline-button notification-decline"
+          aria-label="Decline connection request" disabled={pending} onClick={() => answer(4)}>×</button>
+      </div>
+      {expanded && <div className="connection-type-menu request-accept-menu">
+        {options.map(([label, value]) => (
+          <button type="button" key={value} onClick={() => answer(value)}>{label}</button>
+        ))}
+      </div>}
+      {error && <small role="alert">Unable to update request. Try again.</small>}
+    </div>
   )
 }
 
@@ -123,15 +219,38 @@ const loadNotifications = async (page) => {
     window.dispatchEvent(new CustomEvent('notifications-read', { detail: { token } }))
   return response
 }
-export function NotificationsPanel({ onClose }) {
+export function NotificationsPanel({ onClose, onOpenConnections }) {
   const list = usePagedList(loadNotifications)
+  const [answers, setAnswers] = useState({})
+  const [menuOpen, setMenuOpen] = useState(false)
+  function requestAnswered(id, status) {
+    if (status >= 1 && status <= 4) {
+      setAnswers((current) => ({ ...current, [id]: Number(status) }))
+    } else {
+      list.reload()
+    }
+  }
+  const today = new Date()
+  const yesterday = new Date(today)
+  yesterday.setDate(yesterday.getDate() - 1)
+  const groups = { Recent: [], Yesterday: [], Earlier: [] }
+  for (const item of list.items) {
+    groups[notificationGroup(item, today.toDateString(), yesterday.toDateString())].push(item)
+  }
   return (
     <aside className="header-panel notifications-panel" aria-label="Notifications">
       <div className="panel-heading">
-        <h2>Notifications</h2>
-        <button type="button" aria-label="Close notifications" onClick={onClose}>
-          ×
-        </button>
+        <h2>Notification</h2>
+        <div className="notification-menu" onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false)
+        }}>
+          <button type="button" aria-label="Notification options" aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(!menuOpen)}>···</button>
+          {menuOpen && <div className="connection-type-menu notification-options">
+            {onOpenConnections && <button type="button" onClick={onOpenConnections}>Connection requests</button>}
+            <button type="button" onClick={onClose}>Close notifications</button>
+          </div>}
+        </div>
       </div>
       <RequestState
         loading={list.loading && !list.items.length}
@@ -140,8 +259,17 @@ export function NotificationsPanel({ onClose }) {
         empty={!list.items.length && 'No notifications yet.'}
       >
         <div className="notification-list">
-          {list.items.map((item) => (
-            <NotificationRow key={item._id || item.id} item={item} onClose={onClose} />
+          {['Recent', 'Yesterday', 'Earlier'].map((label) => groups[label].length > 0 && (
+            <section key={label} aria-label={label}>
+              <h3 className="panel-section-title">{label}</h3>
+              {groups[label].map((item) => <NotificationRow
+                key={item._id || item.id}
+                item={item}
+                status={answers[item.entityId] ?? item.connectionStatus}
+                onAnswered={requestAnswered}
+                onClose={onClose}
+              />)}
+            </section>
           ))}
         </div>
       </RequestState>
