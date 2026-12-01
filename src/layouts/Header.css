@@ -49,7 +49,7 @@
   }
 }
 
-.site-header button {
+.site-header button:where(:not(:is(.action-dropdown, .connection-type-menu) > button)) {
   border: 0;
   color: inherit;
   cursor: pointer;
@@ -314,47 +314,8 @@
 }
 
 .connection-type-menu {
-  display: flex;
-  flex-direction: column;
   width: min(205px, 100%);
   margin-top: 8px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: #151515;
-  box-shadow: 0 12px 22px #0008;
-}
-
-.connection-type-menu button,
-.settings-profile-actions .connection-type-menu button {
-  display: block;
-  width: 100%;
-  height: 52px;
-  padding: 0 22px;
-  border: 0;
-  border-radius: 0;
-  border-bottom: 1px solid #555;
-  background: transparent;
-  color: #eeeeee;
-  cursor: pointer;
-  font: inherit;
-  font-size: 14px;
-  text-align: left;
-}
-
-.connection-type-menu button:last-child,
-.settings-profile-actions .connection-type-menu button:last-child {
-  border-bottom: 0;
-}
-
-.connection-type-menu button:hover,
-.settings-profile-actions .connection-type-menu button:hover {
-  background: #292929;
-}
-
-.connection-type-menu button:focus-visible,
-.settings-profile-actions .connection-type-menu button:focus-visible {
-  outline: 2px solid #f715a8;
-  outline-offset: -3px;
 }
 
 .close-request-button {
@@ -654,36 +615,6 @@
   top: 30px;
   left: 0;
   z-index: 30;
-  width: 190px;
-  overflow: hidden;
-  border-radius: 5px;
-  background: #151515;
-  box-shadow: 0 12px 24px #0009;
-}
-
-.post-profile-menu button {
-  display: flex;
-  width: 100%;
-  height: 46px;
-  align-items: center;
-  gap: 10px;
-  padding: 0 14px;
-  border: 0;
-  border-bottom: 1px solid #444;
-  background: transparent;
-  color: #c3c3c3;
-  cursor: pointer;
-  font: inherit;
-  font-size: 14px;
-  text-align: left;
-}
-
-.post-profile-menu button:last-child {
-  border-bottom: 0;
-}
-
-.post-profile-menu button:hover {
-  background: #292929;
 }
 
 .post-modal-editor {
@@ -791,51 +722,12 @@
   filter: brightness(0) invert(1);
 }
 
-.post-add-menu {
+.post-add-menu.action-dropdown {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
   z-index: 5;
-  box-sizing: border-box;
-  width: min(290px, 100%);
-  padding: 8px 12px;
-  border-radius: 0 0 6px 6px;
-  background: #161616;
-  box-shadow: 0 10px 24px #0007;
-}
-
-.post-add-menu button {
-  display: flex;
-  width: 100%;
-  height: 45px;
-  align-items: center;
-  gap: 16px;
-  border: 0;
-  border-bottom: 1px solid #444;
-  background: transparent;
-  color: #bcbcbc;
-  cursor: pointer;
-  font: inherit;
-  font-size: 15px;
-  text-align: left;
-}
-
-.post-add-menu button:last-child {
-  border-bottom: 0;
-}
-
-.post-add-menu button img {
-  width: 22px;
-  height: 22px;
-  flex: 0 0 22px;
-  object-fit: contain;
-}
-
-.post-add-menu button span {
-  width: 26px;
-  color: #999999;
-  font-size: 23px;
-  text-align: center;
+  width: min(190px, 100%);
 }
 
 .header-video-link-backdrop {
@@ -1238,7 +1130,10 @@
   top: 100%;
   right: 0;
   z-index: 2;
-  width: 205px;
+  width: max-content;
+  min-width: 138px;
+  max-width: calc(100vw - 48px);
+  margin-top: 8px;
 }
 .notification-request-controls [role='alert'] {
   display: block;
@@ -1314,11 +1209,6 @@
   justify-content: center;
   gap: 6px;
   padding-inline: 15px;
-}
-.request-accept-menu button {
-  height: 36px;
-  padding-inline: 12px;
-  font-size: 12px;
 }
 /* Keep the final row's popup reachable inside the scrolling panel. */
 .connections-panel .connection-request:has(.request-accept-menu):not(:has(~ .connection-request)),

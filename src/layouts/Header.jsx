@@ -450,7 +450,7 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
           </button>
 
           {isAddMenuOpen && (
-            <div className="post-add-menu">
+            <div className="post-add-menu action-dropdown">
               {addOptions
                 .filter(
                   ([, label]) => label !== 'Add a document' || profileType !== 'Personal',

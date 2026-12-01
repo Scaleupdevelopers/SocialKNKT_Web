@@ -50,7 +50,7 @@ export function PostComposerUser({ profile, isLoading, value, onChange, disabled
             {showAudienceIcon && <ProfileTypeIcon type={value} />}{value}
             <img className="post-modal-caret" src="/assets/logo_icons/postadddropdown.svg" alt="" />
           </button>
-          {open && <div className="post-profile-menu" role="menu" aria-label="Audience">
+          {open && <div className="post-profile-menu action-dropdown" role="menu" aria-label="Audience">
             {['Both', 'Personal', 'Professional'].map(type => (
               <button type="button" key={type} role="menuitem" onClick={() => {
                 onChange(type)

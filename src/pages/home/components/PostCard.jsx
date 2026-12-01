@@ -310,7 +310,7 @@ function PostOptions({
             ⋮
           </button>
           {isOptionsOpen && (
-            <div className="post-options-menu" role="menu">
+            <div className="post-options-menu action-dropdown" role="menu">
               {isOwnPost ? (
                 <button
                   className="post-delete-option"

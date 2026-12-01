@@ -15,7 +15,7 @@
   border-radius: 12px;
   overflow: hidden;
 }
-.chat-shell button,
+.chat-shell button:where(:not(.action-dropdown button)),
 .chat-shell input {
   font: inherit;
   color: inherit;
@@ -290,7 +290,6 @@
 }
 .profile-more-menu.chat-options {
   top: calc(100% + 6px);
-  width: 180px;
 }
 .chat-emoji-menu {
   bottom: calc(100% + 12px);

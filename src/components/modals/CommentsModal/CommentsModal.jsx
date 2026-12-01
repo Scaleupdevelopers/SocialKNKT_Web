@@ -788,7 +788,7 @@ function replaceComment(items, tempId, saved) {
 
 function CommentMenu({ canDelete, canReport, onReport, onDelete }) {
   return (
-    <div className="comment-options-menu">
+    <div className="comment-options-menu action-dropdown">
       {canDelete && (
         <button type="button" onClick={onDelete}>
           <img src="/assets/logo_icons/red_delete_icon.svg" alt="" />

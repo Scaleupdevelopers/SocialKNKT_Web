@@ -639,8 +639,8 @@ function FlickOptions({ actions }) {
     else actions.setIsReportOpen(true)
   }
   return (
-    <div className="flick-options-menu">
-      <button type="button" onClick={open}>
+    <div className="flick-options-menu action-dropdown">
+      <button className={actions.isOwnFlick ? 'action-dropdown-danger' : undefined} type="button" onClick={open}>
         <img
           src={
             actions.isOwnFlick

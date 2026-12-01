@@ -236,7 +236,7 @@
   color: #888;
   font-size: 12px;
 }
-.comment-meta button {
+.comment-meta > button {
   border: 0;
   padding: 0;
   background: transparent;
@@ -356,40 +356,8 @@
   z-index: 4;
   right: 0;
   bottom: 20px;
-  width: 190px;
-  overflow: hidden;
-  border: 1px solid #444;
-  border-radius: 12px;
-  background: #171717;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
 }
-.comment-options-menu button {
-  display: block;
-  width: 100%;
-  padding: 13px 16px;
-  border: 0;
-  border-bottom: 1px solid #444;
-  background: transparent;
-  color: #fff;
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
-}
-.comment-options-menu button img {
-  width: 20px;
-  height: 20px;
-  margin-right: 10px;
-  vertical-align: middle;
-  object-fit: contain;
-}
-.comment-options-menu button:last-child {
-  border-bottom: 0;
-  color: #ff3838;
-}
-.comment-options-menu span {
-  margin-left: 8px;
-  color: #fff;
-}
+
 .comment-report-backdrop {
   position: fixed;
   inset: 0;

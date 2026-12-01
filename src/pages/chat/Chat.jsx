@@ -273,13 +273,13 @@ function ConversationHeader({
               <img src="/assets/logo_icons/chat-more.svg" alt="" />
             </button>
             {menuOpen && (
-              <div className="profile-more-menu chat-options">
+              <div className="profile-more-menu chat-options action-dropdown">
                 <button type="button" onClick={() => openModeration('report')}>
                   <img src="/assets/logo_icons/report.svg" alt="" />
                   Report
                 </button>
                 {canBlock && (
-                  <button type="button" onClick={() => openModeration('block')}>
+                  <button className="action-dropdown-danger" type="button" onClick={() => openModeration('block')}>
                     <span className="profile-block-icon" aria-hidden="true" />
                     Block
                   </button>

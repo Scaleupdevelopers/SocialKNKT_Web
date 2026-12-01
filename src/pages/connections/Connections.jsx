@@ -302,7 +302,7 @@ function ConnectionsView({ profile }) {
                 <img src="/assets/logo_icons/solar_sort-linear.svg" alt="" />
               </button>
               {filterOpen && (
-                <div className="connections-filter-menu">
+                <div className="connections-filter-menu action-dropdown">
                   {filters.map((option) => (
                     <button
                       key={option.label}

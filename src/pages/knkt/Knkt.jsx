@@ -1037,7 +1037,7 @@ function KnktContent() {
                 ⋮
               </button>
               {openThreadMenu === threadId && (
-                <div className="post-options-menu" role="menu">
+                <div className="post-options-menu action-dropdown" role="menu">
                   <button
                     className="post-delete-option"
                     type="button"
@@ -1335,7 +1335,7 @@ function KnktContent() {
                     <img src="/assets/logo_icons/solar_sort-linear.svg" alt="" />
                   </button>
                   {threadFilterOpen && (
-                    <div className="knkt-filter-menu">
+                    <div className="knkt-filter-menu action-dropdown">
                       {Object.entries(threadLabels).map(([value, label]) => (
                         <button
                           className={threadFilter === Number(value) ? 'active' : ''}

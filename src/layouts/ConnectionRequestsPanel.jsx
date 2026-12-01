@@ -96,7 +96,7 @@ export function ConnectionRequestsPanel({ onClose, onOpenNotifications }) {
         }}>
           <button type="button" aria-label="Connection request options" aria-expanded={menuOpen}
             onClick={() => setMenuOpen(!menuOpen)}>···</button>
-          {menuOpen && <div className="connection-type-menu notification-options">
+          {menuOpen && <div className="notification-options action-dropdown">
             {onOpenNotifications && <button type="button" onClick={onOpenNotifications}>Notifications</button>}
             <button type="button" onClick={onClose}>Close connection requests</button>
           </div>}

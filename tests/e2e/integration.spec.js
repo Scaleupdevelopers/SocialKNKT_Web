@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { mockApi, other, relationId, postId } from './fixtures'
+import { mockApi, me, other, relationId, postId } from './fixtures'
 test('connections persist requests, filter correctly and stay responsive', async ({
   page,
 }, info) => {
@@ -82,6 +82,94 @@ test('connection requests accept and reset the panel', async ({ page }, info) =>
     page.getByRole('complementary', { name: 'Connection requests' }),
   ).not.toBeVisible()
 })
+test('three-dot action menus share the Accept dropdown appearance', async ({ page }, info) => {
+  await mockApi(page)
+  await page.route('**/user/post?*', route => route.fulfill({ json: { status: true, data: [
+    { id: postId, userId: me, fname: 'Test', description: 'Example post', mediaType: 'text' },
+  ] } }))
+  await page.route('**/user/post/comment?*', route => route.fulfill({ json: { status: true, data: [
+    { id: 'example-comment', userId: other, comment: 'Example comment' },
+  ] } }))
+  await page.route('**/user/flick?*', route => route.fulfill({ json: { status: true, data: [
+    { id: 'example-flick', userId: other, username: 'example', description: 'Example Flick' },
+  ] } }))
+  await page.route('**/user/threads?*', route => route.fulfill({ json: { status: true, data: [
+    { id: 'example-thread', userId: other, title: 'Example thread', topic: [] },
+  ] } }))
+  await page.goto('/home')
+  const postOptions = page.getByRole('button', { name: 'More options', exact: true })
+  await postOptions.click()
+  await page.screenshot({ path: info.outputPath('post-options.png') })
+
+  const appearance = menu => menu.evaluate(element => {
+    const panel = getComputedStyle(element)
+    const row = getComputedStyle(element.querySelector('button'))
+    return [panel.backgroundColor, panel.borderRadius, panel.boxShadow, row.height, row.fontSize, row.paddingInlineStart]
+  })
+  const expectFilterColors = async menu => {
+    for (const option of await menu.getByRole('button').all()) {
+      await expect(option).toHaveCSS('color', 'rgb(238, 238, 238)')
+    }
+    await expect(menu.locator('button.active')).toHaveCSS('background-color', 'rgb(41, 41, 41)')
+  }
+  const postMenu = page.locator('.post-options-menu')
+  const expected = await appearance(postMenu)
+  await expect(postMenu).toHaveCSS('width', '138px')
+  await page.getByRole('menuitem', { name: 'Delete Post' }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Delete Post' })
+  await expect(confirmation).toBeVisible()
+  await confirmation.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByLabel('Connections', { exact: true }).click()
+  await page.getByRole('button', { name: 'Accept', exact: true }).click()
+  expect(await appearance(page.locator('.request-accept-menu'))).toEqual(expected)
+
+  await page.getByLabel('Connections', { exact: true }).click()
+  await page.getByRole('button', { name: /\d+ Comments/ }).click()
+  await page.getByRole('button', { name: 'Comment options' }).click()
+  expect(await appearance(page.locator('.comment-options-menu'))).toEqual(expected)
+
+  await page.goto('/home')
+  await page.locator('.create-post').getByRole('button', { name: 'Add', exact: true }).click()
+  expect(await appearance(page.locator('.home-add-menu'))).toEqual(expected)
+  await page.getByRole('button', { name: 'New Post', exact: true }).click()
+  const composer = page.getByRole('dialog', { name: 'Post', exact: true })
+  await composer.getByRole('button', { name: 'Audience: Professional' }).click()
+  expect(await appearance(composer.getByRole('menu', { name: 'Audience' }))).toEqual(expected)
+  await composer.getByRole('button', { name: 'Add', exact: true }).click()
+  expect(await appearance(composer.locator('.post-add-menu'))).toEqual(expected)
+
+  await page.goto('/flicks')
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  expect(await appearance(page.locator('.flick-options-menu'))).toEqual(expected)
+
+  await page.goto('/knkt')
+  await page.getByRole('button', { name: 'Thread options' }).click()
+  expect(await appearance(page.locator('.post-options-menu'))).toEqual(expected)
+
+  await page.getByRole('button', { name: 'Filter threads' }).click()
+  const threadFilter = page.locator('.knkt-filter-menu')
+  expect(await appearance(threadFilter)).toEqual(expected)
+  await expectFilterColors(threadFilter)
+  await page.screenshot({ path: info.outputPath('knkt-filter-colors.png') })
+
+  await page.goto('/connections')
+  await page.getByRole('button', { name: 'Filter connections' }).click()
+  const connectionFilter = page.locator('.connections-filter-menu')
+  expect(await appearance(connectionFilter)).toEqual(expected)
+  await expectFilterColors(connectionFilter)
+
+  await page.goto('/chat')
+  await page.getByRole('button', { name: /Sample Member/ }).click()
+  await page.getByRole('button', { name: 'Conversation options' }).click()
+  expect(await appearance(page.locator('.chat-options'))).toEqual(expected)
+
+  await page.goto(`/profile?userId=${other}`)
+  await page.getByRole('button', { name: 'More profile actions' }).click()
+  expect(await appearance(page.locator('.profile-more-menu'))).toEqual(expected)
+  await expect(page.locator('.profile-more-menu').getByRole('button', { name: 'Report' }))
+    .toHaveCSS('border-bottom-color', 'rgb(85, 85, 85)')
+})
+
 test('edit profile loads real values, saves and preserves unrelated data', async ({
   page,
 }, info) => {
@@ -290,6 +378,33 @@ test('notification panel groups activity and answers a connection request inline
   await both.click()
   await expect(panel.getByText('Accepted', { exact: true })).toBeVisible()
   expect(answer).toEqual({ connectionId: 'request-id', status: 3 })
+})
+
+test('notification and connection menus fit labels in shared compact rows', async ({ page }, info) => {
+  await mockApi(page)
+  await page.goto('/home')
+  await page.getByLabel('Notifications', { exact: true }).click()
+  for (const name of ['Notification options', 'Connection request options']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    const menu = page.locator('.notification-options')
+    await expect(menu).toHaveCSS('background-color', 'rgb(21, 21, 21)')
+    const options = menu.getByRole('button')
+    await expect(options).toHaveCount(2)
+    await expect(options.first()).toHaveCSS('border-bottom-width', '1px')
+    for (const option of await options.all()) {
+      await expect(option).toHaveCSS('font-size', '12px')
+      await expect(option).toHaveCSS('height', '36px')
+      const lines = await option.evaluate(button => {
+        const range = document.createRange()
+        range.selectNodeContents(button)
+        return range.getClientRects().length
+      })
+      expect(lines).toBe(1)
+    }
+    await page.screenshot({ path: info.outputPath(name === 'Notification options' ? 'notification-menu.png' : 'connection-request-menu.png') })
+    await options.nth(name === 'Notification options' ? 0 : 1).click()
+  }
+  await expect(page.getByRole('complementary', { name: 'Connection requests' })).toHaveCount(0)
 })
 
 test('notifications open a real post detail link', async ({ page }) => {

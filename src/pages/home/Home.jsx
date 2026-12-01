@@ -528,7 +528,7 @@ function ProfileTypeSelector({ value, isOpen, onToggle, onSelect }) {
         <img className="post-add-dropdown" src={dropdownIcon} alt="" />
       </button>
       {isOpen && (
-        <div className="home-profile-menu">
+        <div className="home-profile-menu action-dropdown">
           {['Both', 'Personal', 'Professional'].map((type) => (
             <button type="button" key={type} onClick={() => onSelect(type)}>
               <img src={profileTypeIcons[type]} alt="" />
@@ -559,7 +559,7 @@ function AddContentMenu({
     'Add a document': onDocument,
   }
   return (
-    <div className="home-add-menu">
+    <div className="home-add-menu action-dropdown">
       {addOptions
         .filter(([, label]) => label !== 'Add a document' || showDocument)
         .map(([icon, label]) => (

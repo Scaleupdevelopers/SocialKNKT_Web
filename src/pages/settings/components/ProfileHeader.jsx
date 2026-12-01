@@ -446,7 +446,7 @@ function ProfileMoreMenu({ actions }) {
     actions.setIsMoreMenuOpen(false)
   }
   return (
-    <div className="profile-more-menu">
+    <div className="profile-more-menu action-dropdown">
       <button type="button" onClick={openReport}>
         <img src="/assets/logo_icons/report.svg" alt="" />
         Report
@@ -455,6 +455,7 @@ function ProfileMoreMenu({ actions }) {
         <button
           type="button"
           disabled={actions.isBlocking || !actions.userId}
+          className="action-dropdown-danger"
           onClick={actions.openBlockConfirmation}
         >
           <span className="profile-block-icon" aria-hidden="true" />
