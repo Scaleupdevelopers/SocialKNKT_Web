@@ -302,8 +302,6 @@ export function ConnectionDropdown({ profile, userId, onClose, onChanged, onPend
       {confirmation && (
         <ModalShell title="Remove Connection" onClose={closeConfirmation}
           className="post-delete-modal connection-remove-confirmation" showHeading={false}>
-          <button className="post-delete-modal-close" type="button"
-            aria-label="Close Remove Connection" disabled={pending} onClick={closeConfirmation}>×</button>
           <h2>Remove Connection</h2>
           <p>Are you sure you want to remove this connection?</p>
           <div className="post-delete-modal-actions">
