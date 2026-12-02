@@ -7,7 +7,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://3.145.54.3:8080',
+        target: 'https://api.socialknkt.com',
         changeOrigin: true,
       },
     },
