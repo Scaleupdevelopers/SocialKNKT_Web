@@ -2278,9 +2278,11 @@ test('onboarding work education location and media persist through the full rout
     ['get-cities', [{ id: 'bh', name: 'Bhopal' }]],
   ]) await page.route(`**/user/${path}`, route => route.fulfill({ json: { status: true, data } }))
   async function pick(label, value) {
-    const combo = page.getByRole('combobox', { name: label, exact: true })
-    if (await combo.count()) await combo.click()
-    else await page.locator('.education-year-field, .location-year-field').filter({ has: page.getByText(label, { exact: true }) }).getByRole('button').click()
+    const trigger = label.endsWith(' Year')
+      ? page.locator('.education-year-field, .location-year-field')
+        .filter({ has: page.getByText(label, { exact: true }) }).getByRole('button')
+      : page.getByRole('combobox', { name: label, exact: true })
+    await trigger.click()
     await page.getByRole('listbox').getByText(value, { exact: true }).click()
   }
   async function geography() {
