@@ -231,15 +231,10 @@ export function Header({ onQuestionCreated, chatUnreadCount }) {
           <NotificationsPanel
             key={authToken}
             onClose={() => setOpenPanel(null)}
-            onOpenConnections={() => setOpenPanel('connections')}
           />
         )}
         {openPanel === 'connections' && (
-          <ConnectionRequestsPanel
-            key={authToken}
-            onClose={() => setOpenPanel(null)}
-            onOpenNotifications={() => setOpenPanel('notifications')}
-          />
+          <ConnectionRequestsPanel key={authToken} />
         )}
       </div>
 

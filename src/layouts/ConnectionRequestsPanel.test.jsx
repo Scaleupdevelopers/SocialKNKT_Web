@@ -33,7 +33,7 @@ beforeEach(() => {
 const mount = () =>
   render(
     <MemoryRouter>
-      <ConnectionRequestsPanel onClose={vi.fn()} />
+      <ConnectionRequestsPanel />
     </MemoryRouter>,
   )
 it('automatically pages requests without retrying failures in a loop', async () => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { Header } from '../../layouts/Header'
 import { CreatePost } from '../home/Home'
 import { PostCard } from '../home/components/PostCard'
@@ -372,9 +372,6 @@ function ProfilePostsContent({ profile, isOwnProfile, viewedUserId }) {
       <section className="profile-posts-content" aria-label="Profile posts">
         <div className="profile-posts-heading">
           <h2>Posts</h2>
-          <button type="button" onClick={() => setPostFilter('all')}>
-            See All
-          </button>
         </div>
         <div className="profile-posts-filters" role="tablist" aria-label="Post types">
           {['all', 'personal', 'professional'].map((filter) => (
@@ -768,7 +765,6 @@ function FlickMediaSection({ flicks, onPreview, tabs, alwaysShow = false, saved 
         <>
           <div className="profile-flicks-heading">
             <h2>Flicks</h2>
-            <Link to={saved ? "/flicks?saved=true" : "/flicks"}>See All</Link>
           </div>
 
           {tabs || <div className="profile-flicks-tabs">

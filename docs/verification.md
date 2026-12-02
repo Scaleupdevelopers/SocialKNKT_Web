@@ -659,3 +659,15 @@ Local verification passed 46 chat tests, eight desktop/mobile Playwright checks,
 The web panel follows the Figma Notifications frame at `213:6439`. It uses the existing paginated notifications API, groups activity by date, and displays image or video thumbnails supplied by the API. The Flutter notification screen supplies the request flow. Initial requests let users choose Personal, Professional, or Both, while typed requests show only the requested type under Accept. Acceptance and decline reuse the web connection-request endpoint and refresh the header count.
 
 Run `npm test -- src/layouts/NotificationsPanel.test.jsx src/layouts/ConnectionRequestsPanel.test.jsx`. The desktop and mobile notification Playwright tests cover grouped activity, inline request acceptance, post and thread routing, and comment lookup recovery.
+
+The Notifications and Connection Requests headings omit the three-dot menus. The Header icons open, switch, and close the panels. Escape also dismisses the open panel. Accept and Decline remain available on request rows.
+
+Using baseline `a951c61`, the new heading regression reproduced both menu buttons in desktop Chrome and emulated iPhone 13. After the change, 18 Playwright checks passed in the frontend checkout, including notification routing and the earlier Profile header regressions. The two panel unit suites passed 23 tests. Tests use synthetic API responses. Before and after heading captures are under the ignored `test-results/header-panel-dots-before-a951c61` and `test-results/header-panel-dots-after-a951c61` directories. Lint and build passed with existing warnings. Independent review cleared the patch.
+
+### Profile Posts and Flicks headers (2026-12-02)
+
+My Profile and Other User Profile omit **See All** from the Posts header and Media → Flicks, including Saved Flicks on My Profile. The Posts audience filters and Flicks previews remain available.
+
+Local Chrome with synthetic API responses covered desktop (1440 × 1024) and emulated iPhone 13 (390 × 844). All six removal regressions failed as expected on baseline `a951c61`. With the patch, all 14 focused browser checks passed, including profile scrolling, Saved Flicks previews, Home Flicks placement, and Search and KNKT topic See All flows. Before and after captures are in the ignored local directories `test-results/profile-see-all-before-a951c61` and `test-results/profile-see-all-after-a951c61`.
+
+`npm test -- src/pages/profile/Profile.test.jsx` passed 36 tests. `npm run lint` and `npm run build` passed with existing warnings. Independent review cleared the patch. Verification covered the local checkout and mocked responses.

@@ -41,7 +41,6 @@ test('connection requests accept and reset the panel', async ({ page }, info) =>
   await page.goto('/connections')
   await page.getByLabel('Connections', { exact: true }).click()
   const requestPanel = page.getByRole('complementary', { name: 'Connection requests' })
-  await expect(requestPanel.getByRole('button', { name: 'Connection request options' })).toBeVisible()
   expect(await requestPanel.evaluate(panel => panel.scrollWidth <= panel.clientWidth)).toBe(true)
   await page.getByRole('button', { name: 'Accept', exact: true }).click()
   await page.screenshot({ path: info.outputPath('connection-menu.png'), fullPage: true })
@@ -415,31 +414,33 @@ test('notification panel groups activity and answers a connection request inline
   expect(answer).toEqual({ connectionId: 'request-id', status: 3 })
 })
 
-test('notification and connection menus fit labels in shared compact rows', async ({ page }, info) => {
+test('header panels omit three-dot menus and still switch and close', async ({ page }, info) => {
   await mockApi(page)
   await page.goto('/home')
-  await page.getByLabel('Notifications', { exact: true }).click()
-  for (const name of ['Notification options', 'Connection request options']) {
-    await page.getByRole('button', { name, exact: true }).click()
-    const menu = page.locator('.notification-options')
-    await expect(menu).toHaveCSS('background-color', 'rgb(21, 21, 21)')
-    const options = menu.getByRole('button')
-    await expect(options).toHaveCount(2)
-    await expect(options.first()).toHaveCSS('border-bottom-width', '1px')
-    for (const option of await options.all()) {
-      await expect(option).toHaveCSS('font-size', '12px')
-      await expect(option).toHaveCSS('height', '36px')
-      const lines = await option.evaluate(button => {
-        const range = document.createRange()
-        range.selectNodeContents(button)
-        return range.getClientRects().length
-      })
-      expect(lines).toBe(1)
-    }
-    await page.screenshot({ path: info.outputPath(name === 'Notification options' ? 'notification-menu.png' : 'connection-request-menu.png') })
-    await options.nth(name === 'Notification options' ? 0 : 1).click()
-  }
-  await expect(page.getByRole('complementary', { name: 'Connection requests' })).toHaveCount(0)
+  const notifications = page.getByLabel('Notifications', { exact: true })
+  const connections = page.getByLabel('Connections', { exact: true })
+  const notificationsPanel = page.getByRole('complementary', { name: 'Notifications' })
+  const connectionsPanel = page.getByRole('complementary', { name: 'Connection requests' })
+
+  await notifications.click()
+  const notificationHeading = notificationsPanel.locator('.panel-heading')
+  await expect(notificationHeading.getByRole('heading', { name: 'Notification', exact: true })).toBeVisible()
+  await notificationHeading.screenshot({ path: info.outputPath('notifications-heading.png') })
+  await expect.soft(notificationHeading.getByRole('button')).toHaveCount(0, { timeout: 500 })
+
+  await connections.click()
+  await expect(notificationsPanel).toHaveCount(0)
+  const connectionHeading = connectionsPanel.locator('.panel-heading')
+  await expect(connectionHeading.getByRole('heading', { name: 'Connection Requests' })).toBeVisible()
+  await connectionHeading.screenshot({ path: info.outputPath('connection-requests-heading.png') })
+  await expect.soft(connectionHeading.getByRole('button')).toHaveCount(0, { timeout: 500 })
+
+  await connections.click()
+  await expect(connectionsPanel).toHaveCount(0)
+  await notifications.click()
+  await expect(notificationsPanel).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(notificationsPanel).toHaveCount(0)
 })
 
 test('notifications open a real post detail link', async ({ page }) => {
@@ -2379,6 +2380,33 @@ test('connection removal uses the existing delete confirmation design', async ({
   await expect(page.getByRole('menu', { name: 'Manage Connection' })).toBeVisible()
 })
 
+for (const [name, path] of [['own', '/profile'], ['other', `/profile?userId=${other}`]]) {
+  test(`${name} profile omits See All in Posts and Flicks`, async ({ page }, info) => {
+    await mockApi(page)
+    await page.route(/get-all-(my-flick|other-user-flick)/, route => route.fulfill({
+      json: { status: true, data: [{ id: 'profile-flick', mediaType: 'flicks' }] },
+    }))
+    await page.goto(path)
+    await page.getByRole('button', { name: 'Posts', exact: true }).click()
+
+    const posts = page.getByRole('region', { name: 'Profile posts' })
+    const allPosts = posts.getByRole('tab', { name: 'All', exact: true })
+    const professional = posts.getByRole('tab', { name: 'Professional', exact: true })
+    await professional.click()
+    await expect(professional).toHaveAttribute('aria-selected', 'true')
+    await allPosts.click()
+    await expect(allPosts).toHaveAttribute('aria-selected', 'true')
+    await posts.locator('.profile-posts-heading').screenshot({ path: info.outputPath('posts-heading.png') })
+    await expect.soft(posts.getByRole('button', { name: 'See All', exact: true })).toHaveCount(0, { timeout: 500 })
+
+    await page.getByRole('button', { name: 'Media', exact: true }).click()
+    const media = page.getByRole('region', { name: 'Profile media' })
+    await expect(media.getByRole('button', { name: 'Open Flick 1' })).toBeVisible()
+    await media.locator('.profile-flicks-heading').screenshot({ path: info.outputPath('flicks-heading.png') })
+    await expect(media.getByRole('link', { name: 'See All', exact: true })).toHaveCount(0)
+  })
+}
+
 test('profile Feed and Flicks scroll with hidden scrollbars', async ({ page }, info) => {
   await mockApi(page)
   await page.route(/get-all-(my|other)-feed/, route => route.fulfill({ json: { status: true, data:
@@ -2428,8 +2456,9 @@ test('own profile shows Saved Flicks with preview while other profiles cannot ac
   await expect(saved).toHaveAttribute('aria-pressed', 'true')
   const region = page.getByRole('region', { name: 'Saved Flicks media' })
   await expect(region.locator('video')).toHaveCount(1)
-  await expect(page.getByRole('link', { name: 'See All', exact: true }).last()).toHaveAttribute('href', '/flicks?saved=true')
   await page.screenshot({ path: info.outputPath('profile-saved-flicks.png'), fullPage: true })
+  const media = page.getByRole('region', { name: 'Profile media' })
+  await expect(media.getByRole('link', { name: 'See All', exact: true })).toHaveCount(0)
   await region.getByRole('button', { name: 'Open Flick 1' }).click()
   await expect(page.getByRole('dialog', { name: 'Flick preview' })).toBeVisible()
   await page.getByRole('button', { name: 'Close flick preview' }).click()

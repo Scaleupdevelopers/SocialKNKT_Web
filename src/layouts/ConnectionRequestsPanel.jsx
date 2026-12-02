@@ -79,10 +79,9 @@ function RequestRow({ request, onAnswered }) {
   )
 }
 
-export function ConnectionRequestsPanel({ onClose, onOpenNotifications }) {
+export function ConnectionRequestsPanel() {
   const list = usePagedList(getConnectionRequests)
   const { refreshProfile } = useProfile()
-  const [menuOpen, setMenuOpen] = useState(false)
   function answered() {
     list.reload()
     refreshProfile()
@@ -91,16 +90,6 @@ export function ConnectionRequestsPanel({ onClose, onOpenNotifications }) {
     <aside className="header-panel connections-panel" aria-label="Connection requests">
       <div className="panel-heading">
         <h2>Connection Requests</h2>
-        <div className="notification-menu" onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false)
-        }}>
-          <button type="button" aria-label="Connection request options" aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(!menuOpen)}>···</button>
-          {menuOpen && <div className="notification-options action-dropdown">
-            {onOpenNotifications && <button type="button" onClick={onOpenNotifications}>Notifications</button>}
-            <button type="button" onClick={onClose}>Close connection requests</button>
-          </div>}
-        </div>
       </div>
       <RequestState
         loading={list.loading && !list.items.length}

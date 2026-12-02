@@ -190,9 +190,6 @@
 }
 
 .panel-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   padding-bottom: 8px;
 }
 
@@ -201,20 +198,6 @@
   color: #eeeeee;
   font-size: 16px;
   font-weight: 600;
-}
-
-.panel-heading > button,
-.panel-heading > .notification-menu > button {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  place-items: center;
-  border-radius: 50%;
-  background: #4a4a4a;
-  color: #eeeeee;
-  font-size: 11px;
-  letter-spacing: 1px;
 }
 
 .panel-section-title {
@@ -1016,12 +999,6 @@
 :is(.notifications-panel, .connections-panel) .panel-heading {
   padding-bottom: 0;
 }
-:is(.notifications-panel, .connections-panel) .panel-heading > .notification-menu > button {
-  width: 32px;
-  height: 32px;
-  background: #353535;
-  font-size: 16px;
-}
 .notifications-panel section + section {
   margin-top: 16px;
 }
@@ -1100,8 +1077,7 @@
   border-radius: 3px;
   object-fit: cover;
 }
-.notification-request-controls,
-.notification-menu {
+.notification-request-controls {
   position: relative;
   flex: none;
 }
@@ -1120,16 +1096,6 @@
 .notification-request-status {
   color: #bbb;
   font-size: 12px;
-}
-.notification-options {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  z-index: 2;
-  width: max-content;
-  min-width: 138px;
-  max-width: calc(100vw - 48px);
-  margin-top: 8px;
 }
 .notification-request-controls [role='alert'] {
   display: block;

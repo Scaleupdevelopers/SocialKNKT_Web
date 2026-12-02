@@ -219,10 +219,9 @@ const loadNotifications = async (page) => {
     window.dispatchEvent(new CustomEvent('notifications-read', { detail: { token } }))
   return response
 }
-export function NotificationsPanel({ onClose, onOpenConnections }) {
+export function NotificationsPanel({ onClose }) {
   const list = usePagedList(loadNotifications)
   const [answers, setAnswers] = useState({})
-  const [menuOpen, setMenuOpen] = useState(false)
   function requestAnswered(id, status) {
     if (status >= 1 && status <= 4) {
       setAnswers((current) => ({ ...current, [id]: Number(status) }))
@@ -241,16 +240,6 @@ export function NotificationsPanel({ onClose, onOpenConnections }) {
     <aside className="header-panel notifications-panel" aria-label="Notifications">
       <div className="panel-heading">
         <h2>Notification</h2>
-        <div className="notification-menu" onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false)
-        }}>
-          <button type="button" aria-label="Notification options" aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(!menuOpen)}>···</button>
-          {menuOpen && <div className="notification-options action-dropdown">
-            {onOpenConnections && <button type="button" onClick={onOpenConnections}>Connection requests</button>}
-            <button type="button" onClick={onClose}>Close notifications</button>
-          </div>}
-        </div>
       </div>
       <RequestState
         loading={list.loading && !list.items.length}

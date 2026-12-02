@@ -240,15 +240,6 @@
   font-size: 20px;
 }
 
-.profile-posts-heading button {
-  border: 0;
-  background: transparent;
-  color: #f72b8f;
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
-}
-
 .profile-posts-filters {
   display: flex;
   gap: 28px;
@@ -468,14 +459,6 @@
   align-items: center;
   justify-content: space-between;
   margin-top: 28px;
-}
-
-.profile-flicks-heading a {
-  border: 0;
-  background: transparent;
-  color: #f72b8f;
-  text-decoration: none;
-  font-size: 12px;
 }
 
 .profile-flicks-tabs {
