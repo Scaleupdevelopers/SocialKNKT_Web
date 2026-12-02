@@ -35,12 +35,15 @@ jobs:
           VITE_CHAT_MEDIA_ORIGIN: ${{ vars.VITE_CHAT_MEDIA_ORIGIN }}
         run: |
           : "${VITE_API_URL:?Set the production API base or /api}"
-          : "${VITE_SOCKET_URL:?Set the production chat socket origin}"
           : "${VITE_FIREBASE_API_KEY:?Set the Firebase client API key}"
           : "${VITE_FIREBASE_AUTH_DOMAIN:?Set the Firebase auth domain}"
           : "${VITE_FIREBASE_PROJECT_ID:?Set the Firebase project ID}"
           : "${VITE_FIREBASE_APP_ID:?Set the Firebase app ID}"
           : "${VITE_CHAT_MEDIA_ORIGIN:?Set the production chat media origin}"
+
+          if [[ -z "$VITE_SOCKET_URL" ]]; then
+            echo "::notice::Chat will have no live connection until VITE_SOCKET_URL is configured."
+          fi
 
           npm run build
 

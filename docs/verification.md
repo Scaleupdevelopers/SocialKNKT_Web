@@ -35,11 +35,14 @@ Browser coverage exercises connection filters and requests, profile persistence,
 
 ## Production build configuration
 
-Set GitHub Actions repository variables for `VITE_API_URL`, `VITE_SOCKET_URL`,
+Set GitHub Actions repository variables for `VITE_API_URL`,
 `VITE_CHAT_MEDIA_ORIGIN`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`,
 `VITE_FIREBASE_PROJECT_ID`, and `VITE_FIREBASE_APP_ID` using the approved
 production configuration. The deployment workflow runs unit tests, validates
 these variables, builds, and verifies browser startup before uploading files.
+`VITE_SOCKET_URL` is optional for deployment. Set it to the approved HTTPS socket
+origin for the API environment to enable live chat. Without it, chat history
+remains readable and sending is disabled.
 The production dependency audit still reports moderate findings in the
 Socket.IO 2.x client tree. Coordinate a transport upgrade with the backend and
 verify chat subscriptions and reconnect against a matching environment.
