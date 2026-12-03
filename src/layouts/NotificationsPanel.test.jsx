@@ -1,4 +1,4 @@
-import { act, fireEvent, render as renderTest, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render as renderTest, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { NotificationsPanel } from './NotificationsPanel'
@@ -56,6 +56,35 @@ beforeEach(() => {
       disconnect() {}
     },
   )
+})
+
+it('groups calendar dates and merges notifications from the same date across pages', async () => {
+  const today = new Date()
+  const day = (offset) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset, 12)
+  const label = date => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(date)
+  const row = (name, timestamp) => ({ ...notification, id: name, user1: { fname: name }, ...timestamp })
+  getNotifications
+    .mockResolvedValueOnce({ data: [
+      row('Unknown', { createdAt: 'invalid' }),
+      row('Older', { createdAt: day(-2).toISOString() }),
+      row('Yesterday', { updatedAt: String(day(-1).getTime()) }),
+      ...Array.from({ length: 7 }, (_, i) => row(`Today ${i}`, { createdAt: day(0).getTime() })),
+    ] })
+    .mockResolvedValueOnce({ data: [
+      row('Same date', { createdAt: day(-2).getTime() }),
+      row('Oldest', { createdAt: day(-3).getTime() }),
+    ] })
+  render(<MemoryRouter><NotificationsPanel onClose={vi.fn()} /></MemoryRouter>)
+  await screen.findByRole('heading', { name: 'Today', exact: true })
+  await waitFor(() => expect(intersect).toBeTypeOf('function'))
+  act(() => intersect([{ isIntersecting: true }]))
+  await screen.findByText('Oldest liked your comment.')
+  expect(screen.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent))
+    .toEqual(['Today', 'Yesterday', label(day(-2)), label(day(-3)), 'Date unavailable'])
+  const sameDay = within(screen.getByRole('region', { name: label(day(-2)) }))
+  expect(sameDay.getAllByRole('button')).toHaveLength(2)
+  expect(sameDay.getByText('Same date liked your comment.')).toBeVisible()
+  expect(screen.getAllByRole('heading', { name: label(day(-2)) })).toHaveLength(1)
 })
 
 it('reads only page zero when reopening a previously paginated notifications panel', async () => {

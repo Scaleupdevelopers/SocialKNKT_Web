@@ -42,6 +42,7 @@ vi.mock('../../context/ProfileContext', () => ({
 }))
 vi.mock('../../action/action', async (original) => ({
   ...(await original()),
+  getLatestQuestions: vi.fn().mockResolvedValue({ data: [] }),
   createPost: vi.fn(),
   createThread: vi.fn(),
   uploadFile: vi.fn(),

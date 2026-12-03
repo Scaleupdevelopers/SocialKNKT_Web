@@ -71,7 +71,9 @@ it('validates required fields and submits trimmed question text, location and to
     location: 'Mumbai, India',
     topic: ['topic-1'],
   })
-  expect(screen.getByRole('button', { name: 'Posting…' })).toBeDisabled()
+  const posting = screen.getByRole('button', { name: 'Posting…' })
+  expect(posting).toHaveAttribute('aria-disabled', 'true')
+  expect(posting).toHaveFocus()
   expect(onCreated).not.toHaveBeenCalled()
   await act(async () => finish({ data: {} }))
   expect(onCreated).toHaveBeenCalledTimes(1)

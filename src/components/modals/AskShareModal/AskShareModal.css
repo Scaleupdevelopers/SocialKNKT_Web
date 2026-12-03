@@ -50,6 +50,10 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+.ask-share-modal .community-gradient-button[aria-busy="true"] {
+  opacity: 1;
+  cursor: wait;
+}
 .ask-share-modal :focus-visible {
   outline: 2px solid #ff19d5;
   outline-offset: 3px;

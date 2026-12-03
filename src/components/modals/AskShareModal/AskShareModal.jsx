@@ -6,6 +6,7 @@ import { ModalShell } from '../ModalShell'
 import { AutoLoadMore } from '../../common/RequestState'
 import { createThread, getThreadLocations, getTopics } from '../../../action/action'
 import { useProfile } from '../../../context/ProfileContext'
+import { refreshLatestQuestions } from '../../../utils/knktQueries'
 import { usePagedList } from '../../../utils/usePagedList'
 import './AskShareModal.css'
 
@@ -24,6 +25,7 @@ export function AskShareModal({ onClose, onCreated, initialQuestion = '' }) {
   const [selectedTopics, setSelectedTopics] = useState([])
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const postButtonRef = useRef(null)
   const busy = useRef(false)
   const active = useRef(true)
   useEffect(() => {
@@ -41,6 +43,7 @@ export function AskShareModal({ onClose, onCreated, initialQuestion = '' }) {
       return
     }
     busy.current = true
+    postButtonRef.current?.focus({ preventScroll: true })
     setSubmitting(true)
     setError('')
     const token = readAuth()?.token
@@ -55,6 +58,7 @@ export function AskShareModal({ onClose, onCreated, initialQuestion = '' }) {
       if (client) {
         void client.cancelQueries({ queryKey: ['knkt-threads'] })
         void client.invalidateQueries({ queryKey: ['knkt-threads'], refetchType: 'none' })
+        void refreshLatestQuestions(client)
       }
       if (!active.current) return
       toast.success('Question posted successfully.')
@@ -94,13 +98,23 @@ export function AskShareModal({ onClose, onCreated, initialQuestion = '' }) {
         />
         {error && <p role="alert">{error}</p>}
         <button
+          ref={postButtonRef}
           className="community-gradient-button"
           type="submit"
-          disabled={submitting}
+          onPointerDown={(event) => {
+            // A dropdown closing on blur would move Post before the click completes.
+            if (event.button === 0 && event.currentTarget.form?.querySelector('[aria-expanded="true"]')) {
+              event.preventDefault()
+            }
+          }}
+          aria-disabled={submitting || undefined}
           aria-busy={submitting}
         >
           {submitting ? 'Posting…' : 'Post'}
         </button>
+        <span className="loading-skeleton-label" role="status">
+          {submitting ? 'Posting your question…' : ''}
+        </span>
       </form>
     </ModalShell>
   )
@@ -248,6 +262,7 @@ function QuestionTopics({ selected, onChange, disabled }) {
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [retry, setRetry] = useState(0)
+  const visible = open && !disabled
   useEffect(() => {
     let active = true
     Promise.resolve()
@@ -272,9 +287,9 @@ function QuestionTopics({ selected, onChange, disabled }) {
   }
   return (
     <div
-      className={`ask-category-dropdown${open ? ' is-open' : ''}`}
+      className={`ask-category-dropdown${visible ? ' is-open' : ''}`}
       onKeyDownCapture={(event) => {
-        if (event.key === 'Escape' && open) {
+        if (event.key === 'Escape' && visible) {
           event.preventDefault()
           event.stopPropagation()
           setOpen(false)
@@ -299,7 +314,7 @@ function QuestionTopics({ selected, onChange, disabled }) {
           className="community-modal-input ask-category-trigger"
           type="button"
           aria-label="Categories"
-          aria-expanded={open}
+          aria-expanded={visible}
           disabled={disabled}
           onClick={() => setOpen(!open)}
         >
@@ -307,7 +322,7 @@ function QuestionTopics({ selected, onChange, disabled }) {
           <img src="/assets/logo_icons/postadddropdown.svg" alt="" />
         </button>
       </div>
-      {open && (
+      {visible && (
         <div className="ask-category-menu" role="group" aria-label="Choose up to 5 categories">
           {loading && (
             <span

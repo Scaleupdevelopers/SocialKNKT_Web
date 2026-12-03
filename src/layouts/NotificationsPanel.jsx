@@ -47,11 +47,29 @@ function notificationText(item) {
   return people + ' ' + action + notificationSubject(item)
 }
 
-function notificationGroup(item, today, yesterday) {
-  const date = notificationDate(item)?.toDateString()
-  if (date === yesterday) return 'Yesterday'
-  if (date && date !== today) return 'Earlier'
-  return 'Recent'
+const notificationDayFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' })
+
+function notificationGroupLabel(day, today, yesterday) {
+  if (day === today) return 'Today'
+  if (day === yesterday) return 'Yesterday'
+  return day === -Infinity ? 'Date unavailable' : notificationDayFormat.format(day)
+}
+
+function groupNotifications(items) {
+  const current = new Date()
+  const today = current.setHours(0, 0, 0, 0)
+  const yesterday = new Date(current.getFullYear(), current.getMonth(), current.getDate() - 1).getTime()
+  const groups = new Map()
+  for (const item of items) {
+    const day = notificationDate(item)?.setHours(0, 0, 0, 0) ?? -Infinity
+    if (!groups.has(day)) groups.set(day, [])
+    groups.get(day).push(item)
+  }
+  return [...groups].sort(([left], [right]) => right - left).map(([day, rows]) => ({
+    day,
+    label: notificationGroupLabel(day, today, yesterday),
+    rows,
+  }))
 }
 
 const avatarFallback = '/assets/logo_icons/profile_alt.avif'
@@ -234,13 +252,7 @@ export function NotificationsPanel({ onClose }) {
       list.reload()
     }
   }
-  const today = new Date()
-  const yesterday = new Date(today)
-  yesterday.setDate(yesterday.getDate() - 1)
-  const groups = { Recent: [], Yesterday: [], Earlier: [] }
-  for (const item of list.items) {
-    groups[notificationGroup(item, today.toDateString(), yesterday.toDateString())].push(item)
-  }
+  const groups = groupNotifications(list.items)
   return (
     <aside className="header-panel notifications-panel" aria-label="Notifications">
       <div className="panel-heading">
@@ -253,10 +265,10 @@ export function NotificationsPanel({ onClose }) {
         empty={!list.items.length && 'No notifications yet.'}
       >
         <div className="notification-list">
-          {['Recent', 'Yesterday', 'Earlier'].map((label) => groups[label].length > 0 && (
-            <section key={label} aria-label={label}>
+          {groups.map(({ day, label, rows }) => (
+            <section key={day} aria-label={label}>
               <h3 className="panel-section-title">{label}</h3>
-              {groups[label].map((item) => <NotificationRow
+              {rows.map((item) => <NotificationRow
                 key={item._id || item.id}
                 item={item}
                 status={answers[item.entityId] ?? item.connectionStatus}

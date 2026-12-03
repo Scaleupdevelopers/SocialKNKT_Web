@@ -284,6 +284,10 @@ export const getThreads = async (page = 0, filter = 1, limit = 10, topicId) => {
   return getRequest('user/threads', { page, filter, limit, ...(topicId ? { topicId } : {}) })
 }
 
+export const getLatestQuestions = (signal) => {
+  return getRequest('user/threads/latest-questions', undefined, signal)
+}
+
 export const createThread = async (data) => {
   return postRequest('user/thread', data)
 }

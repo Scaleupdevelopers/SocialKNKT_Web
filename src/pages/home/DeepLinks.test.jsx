@@ -16,6 +16,7 @@ vi.mock('./components/ProfileCard', () => ({ ProfileCard: () => null }))
 vi.mock('./components/PostCard', () => ({ PostCard: ({ post }) => <p>{post.description}</p> }))
 vi.mock('../../action/action', async (original) => ({
   ...(await original()),
+  getLatestQuestions: vi.fn().mockResolvedValue({ data: [] }),
   getPost: vi.fn(),
   getThread: vi.fn(),
   getPosts: vi.fn().mockResolvedValue({ data: [] }),

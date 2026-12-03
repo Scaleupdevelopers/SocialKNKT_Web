@@ -1,3 +1,4 @@
+import { latestQuestionsKey } from '../utils/knktQueries'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { SessionQuerySignal } from './sessionQuerySignal'
@@ -10,7 +11,8 @@ export function SessionQueryProvider({ children }) {
   const lifecycle = useRef({ generation: 0 })
 
   useEffect(() => {
-    const resetFeedAccess = () => {
+    const resetFeedAccess = (event) => {
+      if (event.type === 'feed-access-change') void client.resetQueries({ queryKey: latestQuestionsKey })
       void client.resetQueries({ queryKey: ['feed'] })
       void client.resetQueries({ queryKey: ['post-detail'] })
       void client.resetQueries({ queryKey: ['profile-access'] })

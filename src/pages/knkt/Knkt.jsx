@@ -1,7 +1,7 @@
-import { topicCatalogQuery } from '../../utils/knktQueries'
+import { refreshLatestQuestions, topicCatalogQuery } from '../../utils/knktQueries'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { Header } from '../../layouts/Header'
 import {
@@ -208,7 +208,8 @@ function KnktContent() {
   const [openThreadMenu, setOpenThreadMenu] = useState(null)
   const threadMenuRef = useRef(null)
   const [reportThreadId, setReportThreadId] = useState(null)
-  const [deleteThreadId, setDeleteThreadId] = useState(null)
+  const [threadToDelete, setThreadToDelete] = useState(null)
+  const deleteThreadId = threadToDelete?.id
   const [isDeletingThread, setIsDeletingThread] = useState(false)
   const [shareThread, setShareThread] = useState(null)
   const [commentThread, setCommentThread] = useState(null)
@@ -228,8 +229,12 @@ function KnktContent() {
   const photoInputRef = useRef(null)
   const videoInputRef = useRef(null)
   const threadsEndRef = useRef(null)
+  const selectedQuestionRef = useRef(null)
+  const threadHeadingRef = useRef(null)
+  const focusThreadHeadingOnReturn = useRef(false)
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
   const selectedTopicId = searchParams.get('topicId') || ''
   const selectedThreadId = searchParams.get('threadId')
   const [threadError, setThreadError] = useState(false)
@@ -256,6 +261,22 @@ function KnktContent() {
   const threadData = loadedThreadKey === threadKey
     ? threadRows
     : client.getQueryData(threadQueryKey) || []
+  const questionFromPanel = location.state?.fromQuestionPanel ? selectedThreadId : null
+  const showingSelectedQuestion = questionFromPanel !== null &&
+    threadData.some(thread => String(thread._id || thread.id) === questionFromPanel)
+
+  useEffect(() => {
+    if (!showingSelectedQuestion) return
+    const article = selectedQuestionRef.current
+    article?.focus({ preventScroll: true })
+    article?.scrollIntoView?.({ block: 'nearest' })
+  }, [showingSelectedQuestion, questionFromPanel, location.key])
+
+  useEffect(() => {
+    if (questionFromPanel !== null || !focusThreadHeadingOnReturn.current) return
+    focusThreadHeadingOnReturn.current = false
+    threadHeadingRef.current?.focus()
+  }, [questionFromPanel])
 
   function invalidateThreads() {
     void client.cancelQueries({ queryKey: ['knkt-threads'] })
@@ -513,6 +534,7 @@ function KnktContent() {
       await deleteThread(deleteThreadId)
       if (session !== currentSession()) return
       invalidateThreads()
+      if (threadToDelete.isQuestion) void refreshLatestQuestions(client, deleteThreadId)
       patchThread(deleteThreadId, () => null)
       const detailKey = ['knkt-thread', deleteThreadId]
       void client.cancelQueries({ queryKey: detailKey, exact: true })
@@ -520,7 +542,7 @@ function KnktContent() {
       setThreadData((currentThreads) =>
         currentThreads.filter((thread) => (thread._id || thread.id) !== deleteThreadId),
       )
-      setDeleteThreadId(null)
+      setThreadToDelete(null)
       if (selectedThreadId === null) setThreadRetry(current => current + 1)
     } catch (error) {
       console.error(error)
@@ -1113,6 +1135,7 @@ function KnktContent() {
     const name = [thread.fname, thread.lname].filter(Boolean).join(' ') || thread.username
     const isOwnThread = ownsThread(thread, profile)
     const threadId = thread._id || thread.id
+    const selectedQuestion = String(threadId) === questionFromPanel
     function renderThreadHeader() {
       return (
         <>
@@ -1146,7 +1169,7 @@ function KnktContent() {
                     role="menuitem"
                     onClick={() => {
                       setOpenThreadMenu(null)
-                      if (isOwnThread) setDeleteThreadId(threadId)
+                      if (isOwnThread) setThreadToDelete({ id: threadId, isQuestion: Number(thread.type) === 1 })
                       else setReportThreadId(threadId)
                     }}
                   >
@@ -1233,7 +1256,8 @@ function KnktContent() {
     }
 
     return (
-      <article className="knkt-thread" key={thread._id || thread.id}>
+      <article className="knkt-thread" key={threadId}
+        ref={selectedQuestion ? selectedQuestionRef : undefined} tabIndex={selectedQuestion ? -1 : undefined}>
         {renderThreadHeader()}
         {renderThreadContent()}
         {renderThreadActions()}
@@ -1363,7 +1387,7 @@ function KnktContent() {
           <div
             className="post-delete-modal-backdrop"
             role="presentation"
-            onClick={() => !isDeletingThread && setDeleteThreadId(null)}
+            onClick={() => !isDeletingThread && setThreadToDelete(null)}
           >
             <div
               className="post-delete-modal"
@@ -1376,7 +1400,7 @@ function KnktContent() {
                 className="post-delete-modal-close"
                 type="button"
                 aria-label="Close"
-                onClick={() => setDeleteThreadId(null)}
+                onClick={() => setThreadToDelete(null)}
                 disabled={isDeletingThread}
               >
                 ×
@@ -1386,7 +1410,7 @@ function KnktContent() {
               <div className="post-delete-modal-actions">
                 <button
                   type="button"
-                  onClick={() => setDeleteThreadId(null)}
+                  onClick={() => setThreadToDelete(null)}
                   disabled={isDeletingThread}
                 >
                   Cancel
@@ -1412,6 +1436,13 @@ function KnktContent() {
     setThreadRetry(current => current + 1)
   }
 
+  function backToThreads() {
+    const params = new URLSearchParams(searchParams)
+    params.delete('threadId')
+    focusThreadHeadingOnReturn.current = true
+    setSearchParams(params, { replace: true })
+  }
+
   return (
     <div className="knkt-page">
       <Header onQuestionCreated={refreshThreads} />
@@ -1421,12 +1452,19 @@ function KnktContent() {
         {renderPopularTopics()}
         <div className="knkt-grid">
           <aside className="knkt-sidebar">
-            <KnktQuestionPanel threads={threadData} loading={threadsLoading} error={threadError}
-              onCreated={refreshThreads} />
+            <KnktQuestionPanel onCreated={refreshThreads} selectedThreadId={selectedThreadId} />
           </aside>
           <section className="knkt-threads">
             <div className="knkt-section-title">
-              <h2>{threadLabels[threadFilter]}</h2>
+              <div className="knkt-thread-heading">
+                {questionFromPanel !== null ? (
+                  <button className="knkt-back-to-threads" type="button" onClick={backToThreads}>
+                    <span aria-hidden="true">←</span> Back to Threads
+                  </button>
+                ) : (
+                  <h2 ref={threadHeadingRef} tabIndex={-1}>{threadLabels[threadFilter]}</h2>
+                )}
+              </div>
               <div className="knkt-thread-actions">
                 <button className="knkt-new-post" type="button" onClick={openComposer}>
                   ＋ New Post

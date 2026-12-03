@@ -426,15 +426,18 @@ test('search trailing slash keeps header input and narrow navigation visible', a
 
 test('notification panel groups activity and answers a connection request inline', async ({ page }, info) => {
   await mockApi(page)
-  const yesterday = new Date()
-  yesterday.setDate(yesterday.getDate() - 1)
+  const dates = await page.evaluate(() => [[11, 3], [11, 2], [11, 1], [10, 30]].map(([month, day]) =>
+    new Date(2026, month, day, 10).getTime()))
+  await page.clock.setFixedTime(new Date(dates[0]))
   await page.route('**/user/notifications?*', route => route.fulfill({ json: {
     status: true,
     data: [
       { id: 'recent', entityId: 'request-id', type: 'connection', connectionStatus: 0,
-        connectionType: 'initial', connectionUser: { id: other, fname: 'Sample' }, createdAt: Date.now() },
+        connectionType: 'initial', connectionUser: { id: other, fname: 'Sample' }, createdAt: dates[0] },
       { id: 'yesterday', entityId: postId, type: 'post', user1: { fname: 'Another' },
-        createdAt: yesterday.getTime(), mediaType: 'image', media: '/assets/logo_icons/profile_alt.avif' },
+        createdAt: dates[1], mediaType: 'image', media: '/assets/logo_icons/profile_alt.avif' },
+      { id: 'older', entityId: postId, type: 'post', user1: { fname: 'Earlier' }, createdAt: dates[2] },
+      { id: 'oldest', entityId: postId, type: 'post', user1: { fname: 'Oldest' }, createdAt: dates[3] },
     ],
   } }))
   let answer
@@ -445,8 +448,10 @@ test('notification panel groups activity and answers a connection request inline
   await page.goto('/home')
   await page.getByRole('button', { name: /^Notifications/ }).click()
   const panel = page.getByRole('complementary', { name: 'Notifications' })
-  await expect(panel.getByRole('heading', { name: 'Recent' })).toBeVisible()
-  await expect(panel.getByRole('heading', { name: 'Yesterday' })).toBeVisible()
+  const headings = panel.getByRole('heading', { level: 3 })
+  await expect(headings).toHaveText(['Today', 'Yesterday', '1 Dec 2026', '30 Nov 2026'])
+  for (const heading of await headings.all()) await expect(heading).toHaveCSS('border-bottom-width', '1px')
+  await expect(panel.getByRole('region', { name: '1 Dec 2026' }).getByText('Earlier liked your post.')).toBeVisible()
   await expect(panel.locator('.notification-thumbnail')).toBeVisible()
   expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
   await panel.screenshot({ path: info.outputPath('notification-panel.png') })
