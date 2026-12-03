@@ -641,6 +641,16 @@ production code change or push in this verification task.
 - Verified received/own bubble alignment in the sender’s profile (left/right respectively). Removed animated room/history skeletons; retain plain initial loading text and preserve loaded messages during refresh/pagination.
 - Chat unit/transport checks: 33 passed. No backend/mobile edits or push. Test messages remain in the test conversation.
 
+### Staging WebSocket redeployment (2026-12-03)
+
+Staging web at `dev.socialknkt.com` uses `/api` for REST and `https://api.socialknkt.com` as its Socket.IO origin. The staging API's exact `/socket.io/` Nginx location forwards the HTTP/1.1 Upgrade headers to Sails on loopback. The prior public request returned HTTP 400 while loopback upgraded. Nginx validation and reload passed, and the public route returned HTTP 101 with an Engine.IO open packet.
+
+GitHub Actions repository variable `VITE_SOCKET_URL` was configured and [deploy run 47042880060, attempt 2](https://github.com/Scaleupdevelopers/SocialKNKT_Web/actions/runs/47042880060/attempts/2) successfully rebuilt and uploaded revision `37fc720899a0af3ab106c771588beb464a5d54d1`. The deployed chat asset `Chat-CQri2Jhh.js` contains the verified socket origin. Unit tests and the built frontend smoke test passed in the run.
+
+Two signed-in QA accounts opened the same staging conversation in Chrome. One used the hosted URL and the other used an isolated localhost origin proxying the byte-identical deployed chat asset and the same authenticated staging API. Each account sent one synthetic message. The other account saw it once before any refresh, and each sender saw one copy. The test messages remain in the QA conversation.
+
+The Nginx rollback copy is on the staging API at `/var/backups/socialknkt/api-nginx-before-ws-20261203T055130Z.conf`. The prior web assets are backed up on the staging frontend at `~/staging-deploy-backups/pre-chat-redeploy.8yyeq8`.
+
 ### Web chat photo sharing (2026-12-01)
 
 In a conversation, choose **Attach photo**, select a JPG, PNG or WebP, then use the message send arrow. A removable preview appears above the message field. The field stays editable. Sending the photo preserves any typed text for the next message. The outgoing photo appears in history with **Sending…** during upload and delivery confirmation. The web client uploads through the existing signer and sends the resulting object URL as the message text. Chat participants see an inline photo on web and can open the original. The URL can be opened by anyone who has it. For another storage environment, set `VITE_CHAT_MEDIA_ORIGIN` to the HTTPS origin returned by its upload signer.
