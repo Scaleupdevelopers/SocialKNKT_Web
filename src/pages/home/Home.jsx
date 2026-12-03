@@ -24,7 +24,7 @@ const professionalIcon = '/assets/logo_icons/Professional.svg'
 const profileTypeIcons = {
   Professional: professionalIcon,
   Personal: '/assets/logo_icons/personal.svg',
-  Both: '/assets/logo_icons/User and Briefcase Icon.png',
+  Both: '/assets/logo_icons/personal-professional.webp',
 }
 const dropdownIcon = '/assets/logo_icons/postadddropdown.svg'
 
@@ -86,7 +86,7 @@ function PostSkeleton() {
 function EmptyFeedState() {
   return (
     <div className="empty-feed-state">
-      <img src="/assets/logo_icons/noposticon.svg" alt="" />
+      <img src="/assets/logo_icons/empty-posts.webp" alt="" />
       <h2>Explore and Connect</h2>
       <p>
         Looks like you've just joined KNKT. Connect with people

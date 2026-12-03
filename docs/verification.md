@@ -47,6 +47,17 @@ The production dependency audit still reports moderate findings in the
 Socket.IO 2.x client tree. Coordinate a transport upgrade with the backend and
 verify chat subscriptions and reconnect against a matching environment.
 
+## Static asset performance
+
+On `dev.socialknkt.com`, Nginx uses `gzip_types text/css application/javascript text/javascript;`
+and `gzip_vary on;` in the HTTPS server block. Check the deployed entry JS and CSS with a GET
+request using `Accept-Encoding: gzip`. Both should return `Content-Encoding: gzip` and
+`Vary: Accept-Encoding`. Confirm `/api/v1/check` still returns `200` after a reload.
+
+Verify image changes in production builds with a cold cache and consistent network throttling.
+Use synthetic API responses for the KNKT banner, empty feed and comments, and KNKT Fund.
+Compare asset transfer bytes, image-ready time, and screenshots at desktop and mobile widths.
+
 ## Behavior and limitations
 
 Connections use the existing request endpoints, with personal/professional/both acceptance and authoritative request IDs. Edit profile reuses shared controls and preserves unrelated profile fields and collections. Search, notification links, saved flicks and shared links use existing API contracts and routes. Contact Us reads the existing admin contact details and opens an email draft; the user sends it from their mail app, and the web does not claim delivery.

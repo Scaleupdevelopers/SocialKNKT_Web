@@ -62,7 +62,7 @@ function ProfilePostSkeleton() {
 function ProfileEmptyPostsState({ isOwnProfile }) {
   return (
     <div className="empty-feed-state profile-empty-posts-state">
-      <img src="/assets/logo_icons/noposticon.svg" alt="" />
+      <img src="/assets/logo_icons/empty-posts.webp" alt="" />
       <h2>No posts yet</h2>
       <p>
         {isOwnProfile
@@ -673,7 +673,7 @@ function MediaContent({ profile, isOwnProfile, viewedUserId }) {
 
       {!isOwnProfile && mediaCollectionsEmpty(feed, flicks) && (
         <div className="profile-media-empty">
-          <img src="/assets/logo_icons/noposticon.svg" alt="" />
+          <img src="/assets/logo_icons/empty-posts.webp" alt="" />
           <h2>No records found</h2>
           <p>No media or flicks available yet.</p>
         </div>
@@ -1017,13 +1017,13 @@ function EducationSummary({ profile }) {
       {education.length ? (
         education.map((item, index) => (
           <p className="profile-summary-item" key={`education-${index}`}>
-            <img src="/assets/logo_icons/education.svg" alt="" />{' '}
+            <img src="/assets/logo_icons/education.webp" alt="" />{' '}
             <span>{item.label}{educationPeriod(item) && <small>{educationPeriod(item)}</small>}</span>
           </p>
         ))
       ) : (
         <p className="profile-summary-item">
-          <img src="/assets/logo_icons/education.svg" alt="" />{' '}
+          <img src="/assets/logo_icons/education.webp" alt="" />{' '}
           <span>No education to show</span>
         </p>
       )}

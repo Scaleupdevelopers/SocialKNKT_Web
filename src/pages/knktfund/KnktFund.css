@@ -13,7 +13,7 @@
   overflow: hidden;
   padding: 44px 72px 54px;
   box-sizing: border-box;
-  background: linear-gradient(rgba(0, 0, 0, .58), rgba(0, 0, 0, .58)), url('/assets/knktfund.png') center / contain no-repeat;
+  background: linear-gradient(rgba(0, 0, 0, .58), rgba(0, 0, 0, .58)), url('/assets/knkt-fund.webp') center / contain no-repeat;
   scrollbar-width: none;
 }
 

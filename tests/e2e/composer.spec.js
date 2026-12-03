@@ -98,7 +98,7 @@ test('signup preview reuses Header controls in a compact non-scrolling layout', 
   await expect(dialog.getByRole('heading', { name: 'Post', exact: true })).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: 'Close Post' })).toHaveCount(0)
   await expect(dialog.getByLabel('Caption')).toHaveAttribute('placeholder', 'Add caption to this media')
-  await expect(dialog.locator('.post-profile-selector > button .profile-type-icon')).toHaveAttribute('src', '/assets/logo_icons/User and Briefcase Icon.png')
+  await expect(dialog.locator('.post-profile-selector > button .profile-type-icon')).toHaveAttribute('src', '/assets/logo_icons/personal-professional.webp')
   const previewBounds = await dialog.boundingBox()
   expect(previewBounds.width).toBeLessThanOrEqual(600)
   expect(previewBounds.height).toBeLessThanOrEqual(600)

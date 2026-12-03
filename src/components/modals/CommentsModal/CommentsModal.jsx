@@ -484,7 +484,7 @@ function CommentListBody({ list }) {
   if (list.comments.length === 0 && !list.commentsError) {
     return (
       <div className="comments-empty">
-        <img src="/assets/logo_icons/no_comment.svg" alt="" />
+        <img src="/assets/logo_icons/empty-comments.webp" alt="" />
         <h3>No comments</h3>
         <p>Be the first to share your thoughts and engage with the community!</p>
       </div>

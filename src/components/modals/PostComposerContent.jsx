@@ -89,7 +89,7 @@ export function PostComposerEditor({ value, onChange, disabled = false, label = 
 }
 
 function ProfileTypeIcon({ type }) {
-  const icons = { Professional: 'Professional.svg', Personal: 'personal.svg', Both: 'User and Briefcase Icon.png' }
+  const icons = { Professional: 'Professional.svg', Personal: 'personal.svg', Both: 'personal-professional.webp' }
   const icon = icons[type] || icons.Both
   return <img className="profile-type-icon" src={`/assets/logo_icons/${icon}`} alt="" />
 }

@@ -93,7 +93,7 @@ function PostTypeIcon({ postType }) {
   const icons = {
     1: ['/assets/logo_icons/Professional.svg', 'Professional'],
     2: ['/assets/logo_icons/personal.svg', 'Personal'],
-    3: ['/assets/logo_icons/User and Briefcase Icon.png', 'Personal and Professional'],
+    3: ['/assets/logo_icons/personal-professional.webp', 'Personal and Professional'],
   }
   const icon = icons[postType]
   if (!icon) return null
@@ -1169,7 +1169,7 @@ function KnktContent() {
           threadData.map(renderThread)
         ) : (
           <div className="knkt-empty-threads">
-            <img src="/assets/logo_icons/noposticon.svg" alt="" />
+            <img src="/assets/logo_icons/empty-posts.webp" alt="" />
             <h2>No threads found</h2>
             <p>There are no threads available for this topic yet.</p>
           </div>

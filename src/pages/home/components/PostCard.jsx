@@ -18,7 +18,7 @@ function PostTypeIcons({ postType }) {
   if (![1, 2, 3].includes(type)) return null
   const icons =
     type === 3
-      ? [['/assets/logo_icons/User and Briefcase Icon.png', 'Personal and Professional']]
+      ? [['/assets/logo_icons/personal-professional.webp', 'Personal and Professional']]
       : type === 1
         ? [['/assets/logo_icons/Professional.svg', 'Professional']]
         : [['/assets/logo_icons/personal.svg', 'Personal']]
