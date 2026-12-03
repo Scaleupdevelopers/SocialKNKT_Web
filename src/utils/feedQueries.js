@@ -150,3 +150,11 @@ export function refreshPublishedFeeds(client, mediaType) {
 export function changeCommentCount(delta) {
   return post => ({ commentCount: Math.max(0, Number(post.commentCount ?? post.comments ?? 0) + delta) })
 }
+
+export function changePostLike(isLiked) {
+  return post => {
+    const previous = Boolean(post.isLiked ?? post.liked ?? post.likeStatus)
+    const count = Number(post.likeCount ?? post.likes ?? 0)
+    return { isLiked, likeCount: Math.max(0, count + Number(isLiked) - Number(previous)) }
+  }
+}

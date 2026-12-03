@@ -9,8 +9,9 @@ import {
 } from '../../action/action'
 import { postLink, readAuth } from '../../utils/helper'
 import { toast } from 'react-toastify'
+import { useQueuedLike } from '../../utils/useQueuedLike'
 import { useQueryClient } from '@tanstack/react-query'
-import { changeCommentCount, flickFeedKey, patchFeedPost, removeFeedPost, savedFlicksKey, useFeed, useFeedItems } from '../../utils/feedQueries'
+import { changeCommentCount, changePostLike, flickFeedKey, patchFeedPost, removeFeedPost, savedFlicksKey, useFeed, useFeedItems } from '../../utils/feedQueries'
 
 import { ReportPostModal } from '../../components/modals/ReportPostModal/ReportPostModal'
 import { useProfile } from '../../context/ProfileContext'
@@ -208,51 +209,16 @@ function FlickCard({ flick, isSaved, onToggleSaved, onDeleted, onPostChanged }) 
   const initial = initialFlickState(flick)
   const commentCount = initial.commentCount
   const deleting = useRef(false)
-  const syncingLike = useRef(false)
-  const desiredLike = useRef(initial.isLiked)
-  const confirmedLike = useRef(initial.isLiked)
   const isOwnFlick = ownsFlick(profile, flick)
-  const [isLiked, setIsLiked] = useState(initial.isLiked)
-  const likeCount = Math.max(0, initial.likeCount + Number(isLiked) - Number(initial.isLiked))
-
-  useEffect(() => {
-    if (syncingLike.current) return
-    desiredLike.current = initial.isLiked
-    confirmedLike.current = initial.isLiked
-    setIsLiked(initial.isLiked)
-  }, [initial.isLiked])
-
-  const handleLike = async () => {
-    const postId = flick._id || flick.id
-    if (!postId) return
-    const token = readAuth()?.token
-    desiredLike.current = !desiredLike.current
-    setIsLiked(desiredLike.current)
-    if (syncingLike.current) return
-
-    syncingLike.current = true
-    try {
-      // Apply the latest tap after the current request settles.
-      while (desiredLike.current !== confirmedLike.current) {
-        const nextLike = desiredLike.current
-        if (token !== readAuth()?.token) return
-        await updatePostLike(postId, nextLike)
-        confirmedLike.current = nextLike
-      }
-    } catch {
-      desiredLike.current = confirmedLike.current
-      setIsLiked(confirmedLike.current)
-      toast.error('Unable to update like. Please try again.')
-    } finally {
-      syncingLike.current = false
-      if (token === readAuth()?.token && confirmedLike.current !== initial.isLiked) {
-        onPostChanged(postId, {
-          isLiked: confirmedLike.current,
-          likeCount: Math.max(0, initial.likeCount + Number(confirmedLike.current) - Number(initial.isLiked)),
-        })
-      }
-    }
-  }
+  const postId = flick._id || flick.id
+  const { isLiked, likeCount, toggleLike: handleLike } = useQueuedLike({
+    resource: 'post',
+    id: postId,
+    liked: initial.isLiked,
+    count: initial.likeCount,
+    save: value => updatePostLike(postId, value),
+    onSettled: isLiked => onPostChanged(postId, changePostLike(isLiked)),
+  })
 
   const togglePlayback = () => {
     const video = videoRef.current

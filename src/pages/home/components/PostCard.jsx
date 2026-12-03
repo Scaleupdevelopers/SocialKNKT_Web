@@ -10,8 +10,9 @@ import {
 import { toast } from 'react-toastify'
 import { useProfile } from '../../../context/ProfileContext'
 import { QueryClientContext } from '@tanstack/react-query'
-import { changeCommentCount, patchFeedPost, removeFeedPost } from '../../../utils/feedQueries'
+import { changeCommentCount, changePostLike, patchFeedPost, removeFeedPost } from '../../../utils/feedQueries'
 import { readAuth, postLink } from '../../../utils/helper'
+import { useQueuedLike } from '../../../utils/useQueuedLike'
 
 const profileIcon = '/assets/logo_icons/profile_alt.avif'
 
@@ -54,22 +55,26 @@ export function PostCard({
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const initial = getPostCounts(post)
-  const [isLiked, setIsLiked] = useState(initial.liked)
-  const [likeCount, setLikeCount] = useState(initial.likes)
   const [localCommentCount, setCommentCount] = useState(initial.comments)
-  const liking = useRef(false)
   const deleting = useRef(false)
   const authData = readAuth()
   const observesFeed = Boolean(onPostChanged)
   const commentCount = observesFeed ? initial.comments : localCommentCount
-  useEffect(() => {
-    if (!observesFeed || liking.current) return
-    setIsLiked(initial.liked)
-    setLikeCount(initial.likes)
-  }, [initial.liked, initial.likes, observesFeed])
   const cardRef = useRef(null)
   const viewed = useRef(new Set())
   const postId = post._id || post.id
+  const { isLiked, likeCount, toggleLike: handleLike } = useQueuedLike({
+    resource: 'post',
+    id: postId,
+    liked: initial.liked,
+    count: initial.likes,
+    save: value => updatePostLike(postId, value),
+    onSettled: (isLiked) => {
+      const fields = changePostLike(isLiked)
+      if (onPostChanged) onPostChanged(postId, fields)
+      else if (client) patchFeedPost(client, postId, fields)
+    },
+  })
   useEffect(() => {
     if (!postId || !cardRef.current || !window.IntersectionObserver) return
     const observer = new IntersectionObserver(
@@ -104,31 +109,6 @@ export function PostCard({
     } finally {
       deleting.current = false
       setIsDeleting(false)
-    }
-  }
-
-  const handleLike = async () => {
-    const postId = post._id || post.id
-    if (!postId || liking.current) return
-    liking.current = true
-
-    const previousLikeStatus = isLiked
-    const nextLikeStatus = !previousLikeStatus
-    setIsLiked(nextLikeStatus)
-    setLikeCount((count) => Math.max(0, count + (nextLikeStatus ? 1 : -1)))
-    try {
-      await updatePostLike(postId, nextLikeStatus)
-      if (authData?.token === readAuth()?.token) {
-        const fields = { isLiked: nextLikeStatus, likeCount: Math.max(0, likeCount + (nextLikeStatus ? 1 : -1)) }
-        if (onPostChanged) onPostChanged(postId, fields)
-        else if (client) patchFeedPost(client, postId, fields)
-      }
-    } catch {
-      setIsLiked(previousLikeStatus)
-      setLikeCount((count) => Math.max(0, count + (nextLikeStatus ? -1 : 1)))
-      toast.error('Unable to update like. Please try again.')
-    } finally {
-      liking.current = false
     }
   }
 

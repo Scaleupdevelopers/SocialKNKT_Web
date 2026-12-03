@@ -22,9 +22,10 @@ test('discovery cache keeps KNKT topics separate and revalidates the warm feed',
   })
   let releaseOlderLike
   const olderLike = new Promise(resolve => { releaseOlderLike = resolve })
-  let likeCalls = 0
+  const likeWrites = []
   await page.route('**/user/thread/like', async route => {
-    if (++likeCalls === 2) await olderLike
+    likeWrites.push(route.request().postDataJSON().likeStatus)
+    if (likeWrites.length === 2) await olderLike
     return route.fulfill({ json: { status: true } })
   })
   try {
@@ -52,13 +53,15 @@ test('discovery cache keeps KNKT topics separate and revalidates the warm feed',
     const liked = page.getByRole('button', { name: '1 Like', exact: true })
     await expect(liked).toHaveAttribute('aria-pressed', 'true')
     await liked.click()
-    await expect.poll(() => likeCalls).toBe(2)
-    const newest = page.waitForResponse(response => response.url().endsWith('/user/thread/like'))
+    await expect.poll(() => likeWrites).toEqual([true, false])
     await page.getByRole('button', { name: '0 Like', exact: true }).click()
-    await newest
-    const older = page.waitForResponse(response => response.url().endsWith('/user/thread/like'))
+    await expect(liked).toHaveAttribute('aria-pressed', 'true')
+    expect(likeWrites).toEqual([true, false])
+    const newest = page.waitForResponse(response => response.url().endsWith('/user/thread/like') &&
+      response.request().postDataJSON().likeStatus === true)
     releaseOlderLike()
-    await older
+    await newest
+    expect(likeWrites).toEqual([true, false, true])
     await navigate(page, 'Home')
     await navigate(page, 'KNKT(n)')
     await expect(liked).toHaveAttribute('aria-pressed', 'true')

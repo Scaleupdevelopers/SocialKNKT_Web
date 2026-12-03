@@ -11,6 +11,7 @@ import { deleteComment, reportComment } from '../../../action/action'
 import { toast } from 'react-toastify'
 import { useProfile } from '../../../context/ProfileContext'
 import { readAuth } from '../../../utils/helper'
+import { useQueuedLike } from '../../../utils/useQueuedLike'
 import { AutoLoadMore, LoadingSkeleton } from '../../common/RequestState'
 
 export function CommentsModal(props) {
@@ -59,7 +60,6 @@ function CommentsContent({
   const listRequest = useRef(null)
   const submitBusy = useRef(false)
   const deleteBusy = useRef(false)
-  const likeRequests = useRef(new Set())
   const replyRequests = useRef(new Map())
   const mounted = useRef(false)
   const [openMenuId, setOpenMenuId] = useState(null)
@@ -145,26 +145,6 @@ function CommentsContent({
       submitBusy.current = false
       if (mounted.current) setIsSubmitting(false)
     }
-  }
-
-  const handleCommentLike = (item) => {
-    const commentId = getId(item)
-    if (!canLikeComment(item, postId) || likeRequests.current.has(commentId)) return
-    likeRequests.current.add(commentId)
-
-    const nextLiked = !item.isLiked
-    setComments((current) => updateCommentTree(current, commentId, nextLiked))
-
-    const likeRequest = commentLikeAction
-      ? commentLikeAction(postId, commentId, nextLiked)
-      : updateCommentLike(commentId, postId, nextLiked)
-    likeRequest
-      .catch(() => {
-        if (!mounted.current) return
-        setComments((current) => updateCommentTree(current, commentId, !nextLiked))
-        toast.error('Unable to update like. Please try again.')
-      })
-      .finally(() => likeRequests.current.delete(commentId))
   }
 
   const loadReplies = async (item, reset = false) => {
@@ -279,7 +259,11 @@ function CommentsContent({
     setReportTarget,
     setDeleteTarget,
     setReplyTarget,
-    handleCommentLike,
+    postId,
+    commentLikeAction,
+    onCommentLikeSettled: (commentId, isLiked) => {
+      if (mounted.current) setComments(current => updateCommentTree(current, commentId, isLiked))
+    },
     isOwnComment,
     isPostOwner,
   }
@@ -507,8 +491,27 @@ function CommentListBody({ list }) {
   )
 }
 
+function useCommentLike(item, actions) {
+  const id = getId(item)
+  const { postId, commentLikeAction, onCommentLikeSettled } = actions
+  const disabled = !canLikeComment(item, postId)
+  const like = useQueuedLike({
+    resource: commentLikeAction ? 'thread-comment' : 'post-comment',
+    id: disabled ? null : id,
+    parentId: postId,
+    liked: Boolean(item.isLiked),
+    count: item.likeCount,
+    save: value => commentLikeAction
+      ? commentLikeAction(postId, id, value)
+      : updateCommentLike(id, postId, value),
+    onSettled: value => onCommentLikeSettled(id, value),
+  })
+  return { ...like, disabled }
+}
+
 function CommentRow({ item, list }) {
   const id = getId(item)
+  const like = useCommentLike(item, list.rowActions)
   return (
     <div className="comment-item">
       <img src={item.image || '/assets/logo_icons/profile_alt.avif'} alt="" />
@@ -518,10 +521,10 @@ function CommentRow({ item, list }) {
           {item.comment || item.description || item.text || ''}{' '}
           <span className="comment-time">{formatTime(item.createdAt)}</span>
         </p>
-        <CommentControls item={item} actions={list.rowActions} />
+        <CommentControls item={item} actions={list.rowActions} likeCount={like.likeCount} />
         <Replies item={item} list={list} id={id} />
       </div>
-      <CommentLike item={item} onLike={list.rowActions.handleCommentLike} />
+      <CommentLike like={like} />
     </div>
   )
 }
@@ -552,6 +555,7 @@ function Replies({ item, list, id }) {
 }
 
 function ReplyRow({ reply, actions }) {
+  const like = useCommentLike(reply, actions)
   return (
     <div className="comment-reply">
       <img src={reply.image || '/assets/logo_icons/profile_alt.avif'} alt="" />
@@ -562,14 +566,14 @@ function ReplyRow({ reply, actions }) {
         <p>
           {reply.comment} <span className="comment-time">{formatTime(reply.createdAt)}</span>
         </p>
-        <CommentControls item={reply} actions={actions} isReply />
+        <CommentControls item={reply} actions={actions} likeCount={like.likeCount} isReply />
       </div>
-      <CommentLike item={reply} onLike={actions.handleCommentLike} isReply />
+      <CommentLike like={like} isReply />
     </div>
   )
 }
 
-function CommentControls({ item, actions, isReply }) {
+function CommentControls({ item, actions, likeCount, isReply }) {
   const id = getId(item)
   const target = { _id: id, username: item.username || 'user' }
   return (
@@ -586,7 +590,7 @@ function CommentControls({ item, actions, isReply }) {
           <span className="comment-divider">|</span>
         </>
       )}
-      <span>{item.likeCount || 0} Likes</span>
+      <span>{likeCount} Likes</span>
       <button
         className="comment-meta-more"
         type="button"
@@ -614,19 +618,20 @@ function CommentControls({ item, actions, isReply }) {
   )
 }
 
-function CommentLike({ item, onLike, isReply }) {
-  const action = item.isLiked ? 'Unlike' : 'Like'
+function CommentLike({ like: { isLiked, toggleLike, disabled }, isReply }) {
+  const action = isLiked ? 'Unlike' : 'Like'
   const kind = isReply ? 'reply' : 'comment'
   return (
     <button
       className="comment-like-button"
       type="button"
-      disabled={item.pending}
-      onClick={() => onLike(item)}
+      disabled={disabled}
+      onClick={toggleLike}
       aria-label={`${action} ${kind}`}
+      aria-pressed={isLiked}
     >
       <img
-        src={item.isLiked ? '/assets/logo_icons/heartLike.svg' : '/assets/logo_icons/like.svg'}
+        src={isLiked ? '/assets/logo_icons/heartLike.svg' : '/assets/logo_icons/like.svg'}
         alt=""
       />
     </button>
@@ -907,10 +912,11 @@ function formatTime(value) {
 function updateCommentTree(items, commentId, isLiked) {
   return items.map((item) => {
     if ((item._id || item.id) === commentId) {
+      if (Boolean(item.isLiked) === isLiked) return item
       return {
         ...item,
         isLiked,
-        likeCount: Math.max(0, (item.likeCount || 0) + (isLiked ? 1 : -1)),
+        likeCount: Math.max(0, Number(item.likeCount || 0) + (isLiked ? 1 : -1)),
       }
     }
     if (item.replies?.length)

@@ -161,26 +161,62 @@ describe('comment mutations', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
-  it('locks each comment like until it settles and rolls back with a sanitized error', async () => {
-    let fail
+  it('queues every comment like tap, rolls back the last failure, and allows a retry', async () => {
+    let release
     api.getComments.mockResolvedValue({ data: [comment('mine')], totalCount: 1 })
-    api.updateCommentLike.mockImplementationOnce(
-      () =>
-        new Promise((_resolve, reject) => {
-          fail = reject
-        }),
-    )
+    api.updateCommentLike
+      .mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
+      .mockResolvedValueOnce({ status: true })
+      .mockRejectedValueOnce(new Error('private server diagnostics'))
     render(<CommentsModal post={post} />)
     await screen.findByText('mine')
     fireEvent.click(screen.getByLabelText('Like comment'))
+    expect(screen.getByText('1 Likes')).toBeVisible()
     fireEvent.click(screen.getByLabelText('Unlike comment'))
+    expect(screen.getByText('0 Likes')).toBeVisible()
+    fireEvent.click(screen.getByLabelText('Like comment'))
+    expect(screen.getByText('1 Likes')).toBeVisible()
     expect(api.updateCommentLike).toHaveBeenCalledTimes(1)
-    await act(async () => fail(new Error('private server diagnostics')))
+    await act(async () => release({ status: true }))
+    expect(api.updateCommentLike.mock.calls).toEqual([
+      ['mine', 'post', true], ['mine', 'post', false], ['mine', 'post', true],
+    ])
     expect(screen.getByLabelText('Like comment')).toBeEnabled()
     expect(screen.getByText('0 Likes')).toBeInTheDocument()
     expect(toast.error).toHaveBeenCalledWith('Unable to update like. Please try again.')
     fireEvent.click(screen.getByLabelText('Like comment'))
-    expect(api.updateCommentLike).toHaveBeenCalledTimes(2)
+    expect(api.updateCommentLike).toHaveBeenCalledTimes(4)
+  })
+
+  it('queues reply likes through the thread-comment API adapter', async () => {
+    let release
+    const threadLike = vi.fn().mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
+    threadLike.mockResolvedValue({ status: true })
+    api.getComments.mockResolvedValue({ data: [comment('parent', { commentReplies: 1 })] })
+    api.getCommentReplies.mockResolvedValue({ data: [comment('reply')], totalCount: 1 })
+    render(<CommentsModal post={post} commentLikeAction={threadLike} />)
+    fireEvent.click(await screen.findByRole('button', { name: /View 1 Replies/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Like reply' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Unlike reply' }))
+    expect(screen.getByRole('button', { name: 'Like reply' })).toBeEnabled()
+    expect(threadLike.mock.calls).toEqual([['post', 'reply', true]])
+    await act(async () => release({ status: true }))
+    expect(threadLike.mock.calls).toEqual([['post', 'reply', true], ['post', 'reply', false]])
+    expect(api.updateCommentLike).not.toHaveBeenCalled()
+  })
+
+  it('drops an unlike queued behind a failed like to protect other viewers’ likes', async () => {
+    let fail
+    api.getComments.mockResolvedValue({ data: [comment('mine', { likeCount: 4 })] })
+    api.updateCommentLike.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
+    render(<CommentsModal post={post} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Like comment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Unlike comment' }))
+    expect(screen.getByText('4 Likes')).toBeVisible()
+    await act(async () => fail(new Error('offline')))
+    expect(api.updateCommentLike.mock.calls).toEqual([['mine', 'post', true]])
+    expect(screen.getByRole('button', { name: 'Like comment' })).toBeEnabled()
+    expect(screen.getByText('4 Likes')).toBeVisible()
   })
   it('replaces pending IDs, guards duplicate submits, and uses server IDs for like/reply/delete', async () => {
     let finish

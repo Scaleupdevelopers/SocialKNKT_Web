@@ -86,14 +86,77 @@ test('feed cache shares pending and fresh requests and revalidates stale results
   }
 })
 
+test('Home and Flicks share immediate likes and send every tap in order', async ({ page }, info) => {
+  await mockApi(page)
+  const firstWrite = gate()
+  const flickRead = gate()
+  const id = '444444444444444444444444'
+  const writes = []
+  for (const [url, isFlick] of [[homeUrl, false], [flicksUrl, true]]) {
+    await page.route(url, async route => {
+      if (isFlick) await flickRead.pending
+      return route.fulfill({ json: { status: true, data: [
+        { ...feedRow('Shared post', isFlick), id, likeCount: isFlick ? 8 : 5 },
+      ] } })
+    })
+  }
+  await page.route('**/user/post/like', async route => {
+    writes.push(route.request().postDataJSON())
+    if (writes.length === 1) await firstWrite.pending
+    return route.fulfill({ json: { status: true } })
+  })
+  try {
+    await page.goto('/home')
+    const home = page.getByRole('region', { name: 'Home feed' })
+    const like = home.getByRole('button', { name: '5 Like', exact: true })
+    const unlike = home.getByRole('button', { name: '6 Like', exact: true })
+    await like.screenshot({ path: info.outputPath('home-before-like.png') })
+    await like.click()
+    await unlike.screenshot({ path: info.outputPath('home-liked-while-request-pending.png') })
+    await unlike.click()
+    await expect(home.getByRole('button', { name: '5 Like', exact: true })).toHaveAttribute('aria-pressed', 'false')
+    await expect.poll(() => writes).toEqual([{ postId: id, likeStatus: true }])
+
+    await navigate(page, 'Flicks', '/flicks')
+    flickRead.release()
+    const flick = page.getByRole('region', { name: 'Flicks feed' })
+    await flick.getByRole('button', { name: 'Like', exact: true }).click()
+    const likedFlick = flick.getByRole('button', { name: 'Unlike', exact: true })
+    await expect(likedFlick).toHaveText('9')
+    await likedFlick.screenshot({ path: info.outputPath('flick-liked-while-request-pending.png') })
+    await navigate(page, 'Home', '/home')
+    await expect(home.getByRole('button', { name: '6 Like', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    expect(writes).toHaveLength(1)
+
+    const finalWrite = page.waitForResponse(response => response.url().endsWith('/user/post/like') && writes.length === 3)
+    firstWrite.release()
+    await finalWrite
+    expect(writes).toEqual([true, false, true].map(likeStatus => ({ postId: id, likeStatus })))
+    await expect(home.getByRole('button', { name: '6 Like', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await navigate(page, 'Flicks', '/flicks')
+    await expect(flick.getByRole('button', { name: 'Unlike', exact: true })).toHaveText('9')
+  } finally {
+    firstWrite.release()
+    flickRead.release()
+  }
+})
+
 test('feed cache clears across account changes and ignores a late previous-session refresh', async ({ page }) => {
   await mockApi(page)
   const sibling = await page.context().newPage()
   const oldRefresh = gate()
   const newHome = gate()
   const newFlicks = gate()
+  const oldLike = gate()
+  const likeWrites = []
   const calls = { home: 0, flicks: 0 }
   const token = 'second-feed-test-token'
+  await page.route('**/user/post/like', async route => {
+    const second = route.request().headers().authorization === `Bearer ${token}`
+    likeWrites.push({ second, liked: route.request().postDataJSON().likeStatus })
+    if (!second) await oldLike.pending
+    return route.fulfill({ json: { status: true } })
+  })
   await sibling.route('**/feed-switch-fixture', route => route.fulfill({
     contentType: 'text/html', body: '<title>Feed switch fixture</title>',
   }))
@@ -117,6 +180,13 @@ test('feed cache clears across account changes and ignores a late previous-sessi
     await page.clock.setFixedTime(new Date(start.getTime() + 31_000))
     await navigate(page, 'Home', '/home')
     await expect.poll(() => calls).toEqual({ home: 2, flicks: 2 })
+    const home = page.getByRole('region', { name: 'Home feed' })
+    const like = home.getByRole('button', { name: '0 Like', exact: true })
+    const unlike = home.getByRole('button', { name: '1 Like', exact: true })
+    await like.click()
+    await unlike.click()
+    await like.click()
+    await expect.poll(() => likeWrites).toEqual([{ second: false, liked: true }])
     await sibling.goto(new URL('/feed-switch-fixture', page.url()).href)
     await sibling.evaluate(({ id, token }) => {
       localStorage.setItem('socialknkt_auth', JSON.stringify({ user: { id }, token }))
@@ -127,6 +197,13 @@ test('feed cache clears across account changes and ignores a late previous-sessi
     newHome.release()
     await expect(page.getByText('New account home', { exact: true })).toBeVisible()
     await expect(page.getByText('Late old account home', { exact: true })).toHaveCount(0)
+    await expect(like).toHaveAttribute('aria-pressed', 'false')
+    const oldResponse = page.waitForResponse(response => response.url().endsWith('/user/post/like') &&
+      response.request().headers().authorization !== `Bearer ${token}`)
+    oldLike.release()
+    await oldResponse
+    await like.click()
+    await expect.poll(() => likeWrites).toEqual([{ second: false, liked: true }, { second: true, liked: true }])
     await navigate(page, 'Flicks', '/flicks')
     await expect(page.getByText('Old account flicks', { exact: true })).toHaveCount(0)
     newFlicks.release()
@@ -136,6 +213,7 @@ test('feed cache clears across account changes and ignores a late previous-sessi
     oldRefresh.release()
     newHome.release()
     newFlicks.release()
+    oldLike.release()
     await sibling.close()
   }
 })

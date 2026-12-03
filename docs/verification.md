@@ -874,3 +874,9 @@ Activating Post while the category menu remains open keeps the submit target sta
 ### Header notification date groups
 
 The web header groups notifications by the browser's local calendar day using the existing notification timestamp. Headings show Today, Yesterday, or a specific date for older groups. Each group uses the existing heading divider, and additional pages join the matching date group. Notifications with no usable timestamp are grouped under Date unavailable. The panel unit tests cover pagination and timestamp handling. The desktop and mobile browser tests cover group headings, dividers, and inline request actions. Synthetic captures are under ignored `test-results/cache-phase4-final` (before) and `test-results/notification-date-groups` (after).
+
+### Queued likes
+
+Posts, Flicks, comments, replies, and KNKT threads update the heart and count immediately. The web client sends each tap in order for the same item and session through the existing like endpoints. Home and Flicks share the queue for the same post, and each cached copy keeps its own current aggregate count. A failed request clears its remaining taps and restores the last confirmed state, since a redundant unlike can decrement the backend count. Changing accounts discards pending taps from the old session.
+
+The focused browser checks cover repeated taps during a held write, navigation between Home and Flicks, background refresh, account switching, and recovery. Comment unit tests cover queued comment and thread-reply writes and failure handling. Synthetic captures of the pending state are under ignored `test-results/queued-likes`.

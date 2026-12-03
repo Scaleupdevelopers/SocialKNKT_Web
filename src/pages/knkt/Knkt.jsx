@@ -28,6 +28,7 @@ import { useProfile } from '../../context/ProfileContext'
 import { AutoLoadMore, LoadingSkeleton } from '../../components/common/RequestState'
 import { mergeResults, readAuth } from '../../utils/helper'
 import { KnktQuestionPanel } from './KnktQuestionPanel'
+import { useQueuedLike } from '../../utils/useQueuedLike'
 import './Knkt.css'
 
 const threadLabels = {
@@ -116,6 +117,29 @@ function threadOwnerId(thread) {
   return thread.userId || thread.user?._id || thread.user?._id?.toString()
 }
 
+function threadIsLiked(thread) {
+  return Boolean(thread.isLiked ?? thread.liked ?? thread.likeStatus)
+}
+
+function ThreadLikeButton({ thread, onSettled }) {
+  const id = thread._id || thread.id
+  const { isLiked, likeCount, toggleLike } = useQueuedLike({
+    resource: 'thread',
+    id,
+    liked: threadIsLiked(thread),
+    count: thread.likeCount,
+    save: value => updateThreadLike(id, value),
+    onSettled: value => onSettled(id, value),
+  })
+  return (
+    <button className={`knkt-like-button${isLiked ? ' is-liked' : ''}`}
+      type="button" onClick={toggleLike} aria-pressed={isLiked}>
+      <img src={isLiked ? '/assets/logo_icons/heartLike.svg' : '/assets/logo_icons/like.svg'} alt="" />
+      {likeCount} Like
+    </button>
+  )
+}
+
 function ownsThread(thread, profile) {
   const ownerId = threadOwnerId(thread)
   const currentUserId = profile?._id || profile?.id || profile?.userId
@@ -164,7 +188,7 @@ const threadSessionState = new WeakMap()
 
 function getThreadSession(client) {
   if (!threadSessionState.has(client)) {
-    threadSessionState.set(client, { pending: new Set(), likes: new Map() })
+    threadSessionState.set(client, { pending: new Set() })
   }
   return threadSessionState.get(client)
 }
@@ -213,7 +237,6 @@ function KnktContent() {
   const [isDeletingThread, setIsDeletingThread] = useState(false)
   const [shareThread, setShareThread] = useState(null)
   const [commentThread, setCommentThread] = useState(null)
-  const [likingThreadIds, setLikingThreadIds] = useState(new Set())
   const [submitAttempted, setSubmitAttempted] = useState(false)
   const [threadSubmitting, setThreadSubmitting] = useState(false)
   const [threadCreateError, setThreadCreateError] = useState(false)
@@ -224,7 +247,6 @@ function KnktContent() {
   const threadPageRequest = useRef(null)
   const [selectedMedia, setSelectedMedia] = useState(null)
   const [mediaPreviewUrl, setMediaPreviewUrl] = useState('')
-  const threadLikeStateRef = useRef(new Map())
   const threadRequestIdRef = useRef(0)
   const photoInputRef = useRef(null)
   const videoInputRef = useRef(null)
@@ -241,7 +263,7 @@ function KnktContent() {
   const [threadRetry, setThreadRetry] = useState(0)
   const { profile } = useProfile()
   const client = useQueryClient()
-  const { pending: pendingThreadReads, likes: likeRequests } = getThreadSession(client)
+  const { pending: pendingThreadReads } = getThreadSession(client)
   const topicQuery = useQuery(topicCatalogQuery)
   const popularQuery = useQuery({
     queryKey: ['knkt-popular'], queryFn: getPopularTopics, staleTime: 30_000, retry: false,
@@ -551,68 +573,18 @@ function KnktContent() {
     }
   }
 
-  const handleThreadLike = async (thread) => {
-    const threadId = thread._id || thread.id
-    if (!threadId) return
-    const previousLiked = threadLikeStateRef.current.has(threadId)
-      ? threadLikeStateRef.current.get(threadId)
-      : Boolean(thread.isLiked ?? thread.liked ?? thread.likeStatus)
-    const nextLiked = !previousLiked
-    const requestVersion = Symbol()
-    threadLikeStateRef.current.set(threadId, nextLiked)
-    likeRequests.set(threadId, requestVersion)
-    setThreadData((currentThreads) =>
-      currentThreads.map((item) =>
-        (item._id || item.id) === threadId
-          ? {
-              ...item,
-              isLiked: nextLiked,
-              likeStatus: nextLiked,
-              likeCount: Math.max(0, Number(item.likeCount || 0) + (nextLiked ? 1 : -1)),
-            }
-          : item,
-      ),
-    )
-    setLikingThreadIds((current) => new Set(current).add(threadId))
-    const session = currentSession()
-    try {
-      await updateThreadLike(threadId, nextLiked)
-      if (session === currentSession() && likeRequests.get(threadId) === requestVersion) {
-        const confirm = item => {
-          if (Boolean(item.isLiked ?? item.liked ?? item.likeStatus) === nextLiked) return item
-          return {
-            ...item, isLiked: nextLiked, likeStatus: nextLiked,
-            likeCount: Math.max(0, Number(item.likeCount || 0) + (nextLiked ? 1 : -1)),
-          }
-        }
-        patchThread(threadId, confirm)
-        setThreadData(rows => rows.map(item => (item._id || item.id) === threadId ? confirm(item) : item))
+  function threadLikeSettled(id, value) {
+    const update = item => {
+      if (threadIsLiked(item) === value) return item
+      return {
+        ...item,
+        isLiked: value,
+        likeStatus: value,
+        likeCount: Math.max(0, Number(item.likeCount || 0) + (value ? 1 : -1)),
       }
-    } catch (error) {
-      const isLatestRequest = likeRequests.get(threadId) === requestVersion
-      if (isLatestRequest && threadLikeStateRef.current.get(threadId) === nextLiked) {
-        threadLikeStateRef.current.set(threadId, previousLiked)
-        setThreadData((currentThreads) =>
-          currentThreads.map((item) =>
-            (item._id || item.id) === threadId
-              ? {
-                  ...item,
-                  isLiked: previousLiked,
-                  likeStatus: previousLiked,
-                  likeCount: Math.max(0, Number(item.likeCount || 0) + (nextLiked ? -1 : 1)),
-                }
-              : item,
-          ),
-        )
-      }
-      console.error(error)
-    } finally {
-      setLikingThreadIds((current) => {
-        const next = new Set(current)
-        next.delete(threadId)
-        return next
-      })
     }
+    patchThread(id, update)
+    setThreadData(rows => rows.map(item => (item._id || item.id) === id ? update(item) : item))
   }
 
   const getThreadShareText = (thread) => {
@@ -1226,22 +1198,10 @@ function KnktContent() {
     }
 
     function renderThreadActions() {
-      const liked = Boolean(thread.isLiked ?? thread.liked ?? thread.likeStatus)
       return (
         <>
           <div className="knkt-actions">
-            <button
-              className={`knkt-like-button${liked ? ' is-liked' : ''}`}
-              type="button"
-              onClick={() => handleThreadLike(thread)}
-              aria-pressed={liked}
-            >
-              <img
-                src={liked ? '/assets/logo_icons/heartLike.svg' : '/assets/logo_icons/like.svg'}
-                alt=""
-              />
-              {thread.likeCount || 0} Like
-            </button>
+            <ThreadLikeButton thread={thread} onSettled={threadLikeSettled} />
             <button type="button" onClick={() => setCommentThread(thread)}>
               <img src="/assets/logo_icons/comment.svg" alt="" />
               {thread.commentCount || 0} Comments
