@@ -1,17 +1,22 @@
 import { useEffect, useRef } from 'react'
 
-function scrollContainer(element) {
+function scrollContainer(element, axis) {
+  const horizontal = axis === 'horizontal'
+  const overflow = horizontal ? 'overflowX' : 'overflowY'
+  const scrollSize = horizontal ? 'scrollWidth' : 'scrollHeight'
+  const clientSize = horizontal ? 'clientWidth' : 'clientHeight'
   let parent = element.parentElement
   while (parent && parent !== document.body && parent !== document.documentElement) {
-    const scrolls = /(auto|scroll)/.test(window.getComputedStyle(parent).overflowY)
-    if (scrolls && parent.scrollHeight > parent.clientHeight) return parent
+    const scrolls = /(auto|scroll)/.test(window.getComputedStyle(parent)[overflow])
+    if (scrolls && parent[scrollSize] > parent[clientSize]) return parent
     parent = parent.parentElement
   }
   return null
 }
 
-export function AutoLoadMore({ hasMore, loading, error, onLoadMore, label = 'list' }) {
+export function AutoLoadMore({ hasMore, loading, error, onLoadMore, label = 'list', axis = 'vertical' }) {
   const sentinel = useRef(null)
+  const horizontal = axis === 'horizontal'
   useEffect(() => {
     if (!hasMore || loading || error || !sentinel.current) return
     let active = true
@@ -22,14 +27,17 @@ export function AutoLoadMore({ hasMore, loading, error, onLoadMore, label = 'lis
         requested = true
         onLoadMore()
       },
-      { root: scrollContainer(sentinel.current), rootMargin: '160px 0px' },
+      {
+        root: scrollContainer(sentinel.current, axis),
+        rootMargin: horizontal ? '0px 160px' : '160px 0px',
+      },
     )
     observer.observe(sentinel.current)
     return () => {
       active = false
       observer.disconnect()
     }
-  }, [hasMore, loading, error, onLoadMore])
+  }, [axis, horizontal, hasMore, loading, error, onLoadMore])
 
   if (!hasMore || error) return null
   return (
@@ -37,7 +45,7 @@ export function AutoLoadMore({ hasMore, loading, error, onLoadMore, label = 'lis
       ref={sentinel}
       data-pagination-sentinel={label}
       aria-hidden="true"
-      style={{ height: 1, flexShrink: 0 }}
+      style={{ width: horizontal ? 1 : undefined, height: 1, flexShrink: 0 }}
     />
   )
 }

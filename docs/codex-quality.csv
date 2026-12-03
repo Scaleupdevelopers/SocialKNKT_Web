@@ -27,3 +27,9 @@ date,task,rework_cycles,known_escaped_defects,human_intervention_minutes,evidenc
 2026-11-30,Media preview alignment and save recovery,unknown,unknown,unknown,docs/verification.md;443 unit tests;6 Chrome checks;live upload and reload;independent cumulative review
 2026-12-01,Web chat URL photo attachments,1,unknown,unknown,docs/verification.md;36 chat tests;two-profile Chrome verification
 2026-12-01,Unify chat photo composer and compact inbox rows,unknown,unknown,unknown,docs/verification.md;40 chat tests;desktop and mobile Chrome checks
+2026-12-02,Edit Profile Media post management,1,unknown,unknown,docs/verification.md;profile-media.spec.js;private synthetic before-after screenshots
+2026-12-02,Edit attachments from My Profile Posts,unknown,unknown,unknown,docs/verification.md;profile-attachments.spec.js;synthetic before-after screenshots
+2026-12-02,Delete attachments from My Profile Posts,unknown,unknown,unknown,docs/verification.md;profile-attachments.spec.js;profileAttachments.test.js;synthetic before-after screenshots
+2026-12-02,Right-side KNKT Ask a question card,unknown,unknown,unknown,docs/verification.md;knkt-questions.spec.js;synthetic before-after screenshots
+2026-12-02,Edit existing posts from Edit Profile Media,unknown,unknown,unknown,docs/verification.md;profile-media.spec.js;synthetic before-after screenshots
+2026-12-02,Open published media for direct caption and audience edits,unknown,unknown,unknown,docs/verification.md;profile-media.spec.js;live staging API and synthetic captures

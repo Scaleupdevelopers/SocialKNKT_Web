@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadPdfDocument } from '../../utils/pdfThumbnail'
 import { ModalShell } from '../../components/modals/ModalShell'
-import { LoadingSkeleton } from '../../components/common/RequestState'
+import { ProfileAttachmentDeleteButton } from './ProfileAttachmentRemoval'
 
 
 function fileType(url) {
@@ -11,7 +11,7 @@ function fileType(url) {
   return 'image'
 }
 
-export function ProfileMediaModal({ title, files, initialIndex = 0, onClose }) {
+export function ProfileMediaModal({ title, files, initialIndex = 0, onClose, onRemove }) {
   const [index, setIndex] = useState(Math.min(initialIndex, files.length - 1))
   const [attempt, setAttempt] = useState(0)
   const preview = useRef(null)
@@ -48,6 +48,8 @@ export function ProfileMediaModal({ title, files, initialIndex = 0, onClose }) {
           onClick={() => setIndex(position)}><span /></button>)}
       </div>}
       <span className="profile-viewer-count" aria-live="polite">{index + 1} / {files.length}</span>
+      <ProfileAttachmentDeleteButton visible={Boolean(onRemove)} label="Delete resume" showLabel
+        onClick={() => onRemove(selected)} />
     </ModalShell>
   )
 }
@@ -84,8 +86,14 @@ function PreviewLoading({ hasImage }) {
     return () => clearTimeout(timer)
   }, [])
   if (!visible) return null
-  return <div className="profile-image-loading" role="status">
-    {hasImage ? <span>Loading image…</span> : <LoadingSkeleton label="Loading image" variant="card" count={1} />}
+  if (!hasImage) return <PreviewShimmer label="Loading image" fill />
+  return <div className="profile-image-loading" role="status"><span>Loading image…</span></div>
+}
+
+function PreviewShimmer({ label, fill = false }) {
+  return <div className={fill ? 'profile-preview-shimmer profile-preview-shimmer-fill' : 'profile-preview-shimmer'}
+    role={label ? 'status' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+    {label && <span className="loading-skeleton-label">{label}</span>}
   </div>
 }
 
@@ -106,7 +114,7 @@ function PdfPreview({ url, onRetry }) {
     return () => { active = false; task?.destroy() }
   }, [url])
   if (failed) return <PreviewFailure url={url} onRetry={onRetry} />
-  if (!pdf) return <LoadingSkeleton label="Loading document" variant="card" count={1} />
+  if (!pdf) return <PreviewShimmer label="Loading document" fill />
   return <div className="profile-pdf-pages">
     {Array.from({ length: pdf.numPages }, (_, index) => <PdfPage key={index} pdf={pdf} number={index + 1} />)}
     <a href={url} target="_blank" rel="noreferrer">Open original document</a>
@@ -117,7 +125,7 @@ function PdfPage({ pdf, number }) {
   const holder = useRef(null)
   const canvas = useRef(null)
   const [visible, setVisible] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [state, setState] = useState('loading')
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) { setVisible(true); observer.disconnect() }
@@ -136,12 +144,14 @@ function PdfPage({ pdf, number }) {
       canvas.current.height = viewport.height
       render = page.render({ canvasContext: canvas.current.getContext('2d'), viewport })
       return render.promise
-    }).catch(() => { if (active) setFailed(true) })
+    }).then(() => { if (active) setState('ready') })
+      .catch(() => { if (active) setState('failed') })
     return () => { active = false; render?.cancel() }
   }, [pdf, number, visible])
   return <div ref={holder} className="profile-pdf-page">
-    {failed ? <p role="alert">Unable to display page {number}. Open the original document below.</p>
-      : <canvas ref={canvas} role="img" aria-label={`Document page ${number}`} />}
+    {state === 'failed' ? <p role="alert">Unable to display page {number}. Open the original document below.</p>
+      : <canvas ref={canvas} hidden={state !== 'ready'} role="img" aria-label={`Document page ${number}`} />}
+    {state === 'loading' && <PreviewShimmer label={visible ? `Loading document page ${number}` : undefined} />}
     <span>Page {number} of {pdf.numPages}</span>
   </div>
 }

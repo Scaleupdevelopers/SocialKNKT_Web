@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Header } from '../../layouts/Header'
 import { CreatePost } from '../home/Home'
@@ -23,8 +23,13 @@ import { usePagedList } from '../../utils/usePagedList'
 import { AutoLoadMore, LoadingSkeleton } from '../../components/common/RequestState'
 
 import { ProfileMediaModal } from './ProfileMediaModal'
+import { ProfileAttachmentEditor } from './ProfileAttachmentEditor'
+import { ProfileAttachmentDeleteButton, ProfileAttachmentRemoval } from './ProfileAttachmentRemoval'
 
 const PROFILE_PAGE_SIZE = 10
+const FEED_ROW_SIZE = 5
+const FEED_GROUP_SIZE = FEED_ROW_SIZE * 2
+const ATTACHMENT_DOT_LIMIT = 5
 
 function getResponseList(response) {
   const payload = response?.data
@@ -299,14 +304,7 @@ function ListFeedback({ list, label, variant = 'rows' }) {
       {list.loading && list.items.length > 0 && (
         <LoadingSkeleton label={`Loading ${label}…`} variant={variant} count={1} />
       )}
-      {list.error && (
-        <div role="alert">
-          Unable to load {label}.{' '}
-          <button type="button" onClick={list.loadMore}>
-            Retry {label}
-          </button>
-        </div>
-      )}
+      <ProfileListError list={list} label={label} />
       <AutoLoadMore
         hasMore={list.hasMore}
         loading={list.loading}
@@ -315,6 +313,16 @@ function ListFeedback({ list, label, variant = 'rows' }) {
         label={`${label} pagination`}
       />
     </>
+  )
+}
+
+function ProfileListError({ list, label }) {
+  if (!list.error) return null
+  return (
+    <div role="alert">
+      Unable to load {label}.{' '}
+      <button type="button" onClick={list.loadMore}>Retry {label}</button>
+    </div>
   )
 }
 
@@ -406,7 +414,7 @@ function ProfilePostsContent({ profile, isOwnProfile, viewedUserId }) {
           />
         )}
       </section>
-      <ProfilePostsSidebar profile={profile} />
+      <ProfilePostsSidebar profile={profile} editable={isOwnProfile} />
     </div>
   )
 }
@@ -420,71 +428,178 @@ function profileMediaFiles(value) {
   })
 }
 
-function ProfilePostsSidebar({ profile }) {
-  const [viewer, setViewer] = useState(null)
+function ProfilePostsSidebar({ profile, editable }) {
+  const [modal, setModal] = useState(null)
+  const sidebar = useRef(null)
   const headshots = profileMediaFiles(profile?.headshot)
   const certificates = profileMediaFiles(profile?.certificates_or_licences)
   const resumes = profileMediaFiles(profile?.resume)
 
+  function view(title, files, initialIndex = 0, onRemove) {
+    setModal({ type: 'viewer', title, files, initialIndex, onRemove })
+  }
+
+  function edit(field) {
+    setModal({ type: 'editor', field })
+  }
+
+  function remove(field, initialUrl) {
+    setModal({ type: 'removal', field, initialUrl })
+  }
+
+  function openResumeViewer() {
+    view('Resume', resumes, 0, url => remove('resume', url))
+  }
+
+  function closeModal() {
+    setModal(null)
+    if (modal?.type !== 'removal') return
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) {
+        sidebar.current?.querySelector(`[data-attachment-manage="${modal.field}"]`)?.focus()
+      }
+    })
+  }
+
   return (
-    <aside className="profile-posts-sidebar" aria-label="Profile documents">
+    <aside ref={sidebar} className="profile-posts-sidebar" aria-label="Profile documents">
       <section className="profile-sidebar-card">
-        <h2>{headshots.length ? <button className="profile-media-heading" onClick={() => setViewer({ title: 'Headshot', files: headshots })}>Headshot</button> : 'Headshot'}</h2>
+        <ProfileDocumentHeading editable={editable} available={headshots.length > 0}
+          onView={() => view('Headshot', headshots)}
+          onManage={() => edit('headshot')} manageField="headshot" label="Manage headshots">Headshot</ProfileDocumentHeading>
         {headshots.length ? (
-          <div className="profile-sidebar-scroll" aria-label="Headshots">
+          <ProfileAttachmentCarousel label="Headshots" item="headshot" count={headshots.length}
+            deleteButton={<ProfileAttachmentDeleteButton visible={editable} label="Delete headshots"
+              onClick={() => remove('headshot')} />}>
             {headshots.map((headshot, index) => (
               <button className="profile-headshot-button" key={`${headshot}-${index}`}
                 aria-label={`View headshot ${index + 1}`}
-                onClick={() => setViewer({ title: 'Headshot', files: headshots, initialIndex: index })}>
+                onClick={() => view('Headshot', headshots, index)}>
                 <img className="profile-headshot-image" src={headshot} alt={`Headshot ${index + 1}`} />
               </button>
             ))}
-          </div>
+          </ProfileAttachmentCarousel>
         ) : (
           <ProfileSidebarEmpty label="No headshot available" />
         )}
       </section>
 
       <section className="profile-sidebar-card">
-        <h2>
-          {certificates.length ? <button className="profile-media-heading"
-            onClick={() => setViewer({ title: 'Certificates and licenses', files: certificates })}>
-            Certificates And/Or<br />Licenses
-          </button> : <>Certificates And/Or<br />Licenses</>}
-        </h2>
+        <ProfileDocumentHeading editable={editable} available={certificates.length > 0}
+          onView={() => view('Certificates and licenses', certificates)}
+          onManage={() => edit('certificates_or_licences')} manageField="certificates_or_licences" label="Manage certificates">
+          Certificates And/Or<br />Licenses
+        </ProfileDocumentHeading>
         {certificates.length ? (
-          <div className="profile-sidebar-scroll" aria-label="Certificates and licenses">
+          <ProfileAttachmentCarousel label="Certificates and licenses" item="certificate" count={certificates.length}
+            deleteButton={<ProfileAttachmentDeleteButton visible={editable} label="Delete certificates"
+              onClick={() => remove('certificates_or_licences')} />}>
             {certificates.map((certificate, index) => (
               <button className="profile-document-link" key={`${certificate}-${index}`}
-                onClick={() => setViewer({ title: 'Certificates and licenses', files: certificates, initialIndex: index })}>
+                onClick={() => view('Certificates and licenses', certificates, index)}>
                 <span className="profile-document-icon">
                   <img src="/assets/logo_icons/post_card_doc.svg" alt="" />
                 </span>
                 <span>View certificate {index + 1}</span>
               </button>
             ))}
-          </div>
+          </ProfileAttachmentCarousel>
         ) : (
           <ProfileSidebarEmpty label="No certificates available" />
         )}
       </section>
 
       <section className="profile-sidebar-card">
-        <h2>{resumes.length ? <button className="profile-media-heading"
-          onClick={() => setViewer({ title: 'Resume', files: resumes })}>Resume</button> : 'Resume'}</h2>
-        {resumes.length ? (
-          <button className="profile-document-link" onClick={() => setViewer({ title: 'Resume', files: resumes })}>
+        <ProfileDocumentHeading editable={editable} available={resumes.length > 0}
+          onView={openResumeViewer}
+          onManage={() => edit('resume')} manageField="resume" label="Manage resume">Resume</ProfileDocumentHeading>
+        {resumes.length ? (<div className="profile-attachment-preview-card">
+          <button className="profile-document-link" onClick={openResumeViewer}>
             <span className="profile-document-icon">
               <img src="/assets/logo_icons/post_card_doc.svg" alt="" />
             </span>
             <span>View resume</span>
           </button>
-        ) : (
+          <ProfileAttachmentDeleteButton visible={editable} label="Delete resume"
+            onClick={() => remove('resume', resumes[0])} />
+        </div>) : (
           <ProfileSidebarEmpty label="No resume available" />
         )}
       </section>
-      {viewer && <ProfileMediaModal {...viewer} onClose={() => setViewer(null)} />}
+      <ProfileAttachmentModal modal={modal} profile={profile} editable={editable} onClose={closeModal} />
     </aside>
+  )
+}
+
+function ProfileAttachmentCarousel({ label, item, count, children, deleteButton }) {
+  const strip = useRef(null)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const current = Math.min(activeIndex, count - 1)
+  const activeDot = current % ATTACHMENT_DOT_LIMIT
+  const groupStart = current - activeDot
+
+  useEffect(() => {
+    const viewport = strip.current
+    const sync = () => setActiveIndex(getAttachmentScrollIndex(viewport))
+    const frame = requestAnimationFrame(sync)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(sync)
+    observer?.observe(viewport)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer?.disconnect()
+    }
+  }, [count])
+
+  function goTo(index) {
+    const viewport = strip.current
+    const slide = viewport.children[index]
+    viewport.scrollTo({ left: slide.offsetLeft - viewport.firstElementChild.offsetLeft })
+  }
+
+  return <div className="profile-attachment-preview-card">
+    <div ref={strip} className="profile-sidebar-scroll" role="group" aria-label={label}
+      onScroll={event => setActiveIndex(getAttachmentScrollIndex(event.currentTarget))}>
+      {children}
+    </div>
+    <div className="profile-viewer-pagination profile-attachment-pagination"
+      role="group" aria-label={`${label} pages`}>
+      {Array.from({ length: Math.min(count, ATTACHMENT_DOT_LIMIT) }, (_, index) => {
+        const page = groupStart + index
+        const target = page < count ? page : page - ATTACHMENT_DOT_LIMIT
+        return <button type="button" key={index} aria-label={`Show ${item} ${target + 1}`}
+          aria-current={index === activeDot ? 'true' : undefined} onClick={() => goTo(target)}><span /></button>
+      })}
+    </div>
+    {deleteButton}
+  </div>
+}
+
+function getAttachmentScrollIndex(viewport) {
+  const [first, second] = viewport.children
+  if (!second) return 0
+  const step = Math.abs(second.offsetLeft - first.offsetLeft)
+  if (!step) return 0
+  return Math.min(viewport.children.length - 1, Math.round(Math.abs(viewport.scrollLeft) / step))
+}
+
+function ProfileAttachmentModal({ modal, profile, editable, onClose }) {
+  if (!modal) return null
+  const { type, ...details } = modal
+  if (type === 'viewer') return <ProfileMediaModal {...details} onRemove={editable ? details.onRemove : undefined} onClose={onClose} />
+  if (!editable) return null
+  if (type === 'editor') return <ProfileAttachmentEditor field={details.field} profile={profile} onClose={onClose} />
+  return <ProfileAttachmentRemoval {...details} files={profileMediaFiles(profile?.[details.field])} onClose={onClose} />
+}
+
+function ProfileDocumentHeading({ editable, available, onView, onManage, manageField, label, children }) {
+  return (
+    <div className="profile-document-heading">
+      <h2>{available ? <button type="button" className="profile-media-heading" onClick={onView}>{children}</button> : children}</h2>
+    {editable && <button type="button" className="profile-document-add" aria-label={label}
+      data-attachment-manage={manageField} onClick={onManage}>
+        <img src="/assets/logo_icons/addpost.svg" alt="" />
+      </button>}
+    </div>
   )
 }
 
@@ -653,39 +768,72 @@ function ProfileSummary({ profile }) {
   )
 }
 
-function FeedMediaSection({ feed, onPreview }) {
-  const feedMedia = feed.items
+function ProfileMediaStrip({ list, label, ariaLabel, className, skeletonClassName, skeleton, children }) {
   return (
     <>
-      {' '}
-      {(feed.loading || feed.error || feed.hasMore || feedMedia.length > 0) && (
-        <>
-          <div className="profile-media-section-heading">
-            <h2>My Feed</h2>
-          </div>
-
-          <div
-            className="profile-media-scroll"
-            role="region"
-            aria-label="My Feed media"
-            tabIndex={0}
-          >
-            <div className="profile-page-media-grid">
-              {feed.loading && !feedMedia.length ? (
-                <ProfileMediaSkeleton />
-              ) : (
-                feedMedia.map((item, index) => (
-                  <div className="profile-media-cell" key={item._id || item.id || index}>
-                    <FeedMediaItem item={item} index={index} onPreview={onPreview} />
-                  </div>
-                ))
-              )}
-            </div>
-            <ListFeedback list={feed} label="feed media" variant="media" />
-          </div>
-        </>
-      )}
+      <div className="profile-media-scroll" role="region" aria-label={ariaLabel} tabIndex={0}>
+        <div className={`${className} profile-media-strip`}>
+          {children}
+          {list.loading && (
+            <>
+              <span className="loading-skeleton-label" role="status" aria-label={`Loading ${label}…`}>
+                Loading {label}…
+              </span>
+              {skeleton ?? <ProfileMediaSkeleton count={list.items.length ? 1 : 5} className={skeletonClassName} />}
+            </>
+          )}
+          <AutoLoadMore hasMore={list.hasMore} loading={list.loading} error={list.error}
+            onLoadMore={list.loadMore} label={`${label} pagination`} axis="horizontal" />
+        </div>
+      </div>
+      <ProfileListError list={list} label={label} />
     </>
+  )
+}
+
+function hasMediaContent(list) {
+  return list.loading || list.error || list.hasMore || list.items.length > 0
+}
+
+function FeedMediaSection({ feed, onPreview }) {
+  if (!hasMediaContent(feed)) return null
+  const loadingColumns = feed.items.length ? 1 : FEED_ROW_SIZE
+  return (
+    <>
+      <div className="profile-media-section-heading">
+        <h2>My Feed</h2>
+      </div>
+      <ProfileMediaStrip list={feed} label="feed media" ariaLabel="My Feed media"
+        className="profile-page-media-grid"
+        skeleton={<FeedMediaGroup columns={loadingColumns}>
+          <ProfileMediaSkeleton count={loadingColumns * 2} />
+        </FeedMediaGroup>}>
+        {Array.from({ length: Math.ceil(feed.items.length / FEED_GROUP_SIZE) }, (_, group) => {
+          const start = group * FEED_GROUP_SIZE
+          const items = feed.items.slice(start, start + FEED_GROUP_SIZE)
+          const paired = group > 0
+          const columns = paired ? Math.ceil(items.length / 2) : Math.min(FEED_ROW_SIZE, items.length)
+          return (
+            <FeedMediaGroup key={start} columns={columns} paired={paired}>
+              {items.map((item, index) => (
+                <div className="profile-media-cell" key={item._id || item.id || start + index}>
+                  <FeedMediaItem item={item} index={start + index} onPreview={onPreview} />
+                </div>
+              ))}
+            </FeedMediaGroup>
+          )
+        })}
+      </ProfileMediaStrip>
+    </>
+  )
+}
+
+function FeedMediaGroup({ columns, paired, children }) {
+  return (
+    <div className={`profile-feed-media-group${paired ? ' profile-feed-media-group-paired' : ''}`}
+      style={{ '--feed-group-columns': columns }}>
+      {children}
+    </div>
   )
 }
 
@@ -757,54 +905,37 @@ function SavedFlickMedia({ tabs, onPreview }) {
 }
 
 function FlickMediaSection({ flicks, onPreview, tabs, alwaysShow = false, saved = false }) {
-  const myFlicks = flicks.items
+  const hasContent = hasMediaContent(flicks)
+  if (!alwaysShow && !hasContent) return null
+
   return (
     <>
-      {' '}
-      {(alwaysShow || flicks.loading || flicks.error || flicks.hasMore || myFlicks.length > 0) && (
-        <>
-          <div className="profile-flicks-heading">
-            <h2>Flicks</h2>
-          </div>
-
-          {tabs || <div className="profile-flicks-tabs">
-            <button className="active" type="button">Your Flicks</button>
-          </div>}
-
-          <div
-            className="profile-media-scroll"
-            role="region"
-            aria-label={saved ? "Saved Flicks media" : "Your Flicks media"}
-            tabIndex={0}
-          >
-            <div className="profile-flicks-grid">
-              {flicks.loading && !myFlicks.length ? (
-                <ProfileMediaSkeleton count={5} className="profile-flick-skeleton-cell" />
-              ) : (
-                myFlicks.map((flick, index) => (
-                  <button type="button" key={flick._id || flick.id || index}
-                    className="profile-flick-tile" aria-label={`Open Flick ${index + 1}`}
-                    onClick={() => onPreview(flick)}>
-                  <video
-                    className="profile-flick-preview-trigger"
-                    src={flick.media}
-                    poster={flick.thumbnail || undefined}
-                    muted
-                    playsInline
-                    preload="metadata"
-                    aria-label={`Preview Flick ${index + 1}`}
-                  />
-                  </button>
-                ))
-              )}
-            </div>
-            {!flicks.loading && !flicks.error && !flicks.hasMore && !myFlicks.length && (
-              <p className="profile-flicks-empty">{saved ? 'No saved flicks yet.' : 'No flicks available yet.'}</p>
-            )}
-            <ListFeedback list={flicks} label="flicks" variant="media" />
-          </div>
-        </>
-      )}
+      <div className="profile-flicks-heading">
+        <h2>Flicks</h2>
+      </div>
+      {tabs || <div className="profile-flicks-tabs">
+        <button className="active" type="button">Your Flicks</button>
+      </div>}
+      <ProfileMediaStrip list={flicks} label="flicks"
+        ariaLabel={saved ? 'Saved Flicks media' : 'Your Flicks media'}
+        className="profile-flicks-grid" skeletonClassName="profile-flick-skeleton-cell">
+        {flicks.items.map((flick, index) => (
+          <button type="button" key={flick._id || flick.id || index}
+            className="profile-flick-tile" aria-label={`Open Flick ${index + 1}`}
+            onClick={() => onPreview(flick)}>
+            <video
+              className="profile-flick-preview-trigger"
+              src={flick.media}
+              poster={flick.thumbnail || undefined}
+              muted
+              playsInline
+              preload="metadata"
+              aria-label={`Preview Flick ${index + 1}`}
+            />
+          </button>
+        ))}
+      </ProfileMediaStrip>
+      {!hasContent && <p className="profile-flicks-empty">{saved ? 'No saved flicks yet.' : 'No flicks available yet.'}</p>}
     </>
   )
 }

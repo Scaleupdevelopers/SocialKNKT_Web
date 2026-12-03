@@ -59,16 +59,6 @@ export function createDraft(profile, section) {
       record_name: profile.record_name || '',
     }
   }
-  return createMediaDraft(profile)
-}
-
-function createMediaDraft(profile) {
-  return {
-    image: profile.image || '',
-    resume: profile.resume || '',
-    headshot: [...(profile.headshot || [])],
-    certificates_or_licences: [...(profile.certificates_or_licences || [])],
-  }
 }
 
 export function buildPayload(section, draft, profile) {

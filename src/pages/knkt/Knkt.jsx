@@ -26,6 +26,7 @@ import { ReportPostModal } from '../../components/modals/ReportPostModal/ReportP
 import { useProfile } from '../../context/ProfileContext'
 import { AutoLoadMore, LoadingSkeleton } from '../../components/common/RequestState'
 import { mergeResults, readAuth } from '../../utils/helper'
+import { KnktQuestionPanel } from './KnktQuestionPanel'
 import './Knkt.css'
 
 const threadLabels = {
@@ -191,6 +192,7 @@ function KnktContent() {
   const [threadForm, setThreadForm] = useState(emptyThreadForm)
   const [topicMenuOpen, setTopicMenuOpen] = useState(false)
   const [openThreadMenu, setOpenThreadMenu] = useState(null)
+  const threadMenuRef = useRef(null)
   const [reportThreadId, setReportThreadId] = useState(null)
   const [deleteThreadId, setDeleteThreadId] = useState(null)
   const [isDeletingThread, setIsDeletingThread] = useState(false)
@@ -220,6 +222,17 @@ function KnktContent() {
   const [threadError, setThreadError] = useState(false)
   const [threadRetry, setThreadRetry] = useState(0)
   const { profile } = useProfile()
+
+  useEffect(() => {
+    if (openThreadMenu === null) return
+
+    function dismissThreadMenu(event) {
+      if (!event.composedPath().includes(threadMenuRef.current)) setOpenThreadMenu(null)
+    }
+
+    document.addEventListener('pointerdown', dismissThreadMenu, true)
+    return () => document.removeEventListener('pointerdown', dismissThreadMenu, true)
+  }, [openThreadMenu])
 
   useEffect(() => {
     mounted.current = true
@@ -1025,14 +1038,14 @@ function KnktContent() {
               src={thread.userImage || thread.image || '/assets/logo_icons/profile_alt.avif'}
               alt={name || 'User'}
             />
-            <div>
+            <div className="knkt-thread-author">
               <strong>{name}</strong>
               <small>
                 {relativeTime(thread.createdAt)}{' '}
                 <PostTypeIcon postType={thread.type || thread.postType} />
               </small>
             </div>
-            <div className="post-options">
+            <div className="post-options" ref={openThreadMenu === threadId ? threadMenuRef : null}>
               <button
                 className="more-button"
                 type="button"
@@ -1313,14 +1326,20 @@ function KnktContent() {
     )
   }
 
+  const refreshThreads = () => setThreadRetry((current) => current + 1)
+
   return (
     <div className="knkt-page">
-      <Header onQuestionCreated={() => setThreadRetry((current) => current + 1)} />
+      <Header onQuestionCreated={refreshThreads} />
       <main className="knkt-content">
         <section className="knkt-banner"></section>
 
         {renderPopularTopics()}
         <div className="knkt-grid">
+          <aside className="knkt-sidebar">
+            <KnktQuestionPanel threads={threadData} loading={threadsLoading} error={threadError}
+              onCreated={refreshThreads} />
+          </aside>
           <section className="knkt-threads">
             <div className="knkt-section-title">
               <h2>{threadLabels[threadFilter]}</h2>
@@ -1361,9 +1380,6 @@ function KnktContent() {
               </div>
             </div>
             {renderThreadComposer()}
-            {selectedThreadId !== null && (
-              <button onClick={() => navigate('/knkt')}>Back to threads</button>
-            )}
             {renderThreadReadError()}
             {renderThreadList()}
             {renderThreadReport()}
@@ -1378,15 +1394,6 @@ function KnktContent() {
               />
             )}
           </section>
-          <aside className="knkt-sidebar">
-            <div className="knkt-side-card knkt-question">
-              <h3>
-                Ask a question <b>＋</b>
-              </h3>
-              <p>What would you like to discuss with the community?</p>
-              <a href="#ask">See All</a>
-            </div>
-          </aside>
         </div>
       </main>
     </div>

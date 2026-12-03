@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Home } from './Home'
@@ -68,7 +68,7 @@ it('shows a safe failure and retries a post deep link', async () => {
   await screen.findByText('Recovered post')
   expect(screen.queryByText('internal error')).toBeNull()
 })
-it('opens a single thread and restores the list on Back', async () => {
+it('opens a directly linked KNKT thread without an in-page back button', async () => {
   getThread.mockResolvedValue({
     data: {
       id: 'thread1',
@@ -86,6 +86,5 @@ it('opens a single thread and restores the list on Back', async () => {
   await screen.findByText('Linked thread')
   expect(getThread).toHaveBeenCalledWith('thread1')
   expect(getThreads).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByText('Back to threads'))
-  await waitFor(() => expect(getThreads).toHaveBeenCalledWith(0, 1, 10, ''))
+  expect(screen.queryByRole('button', { name: 'Back to threads' })).not.toBeInTheDocument()
 })

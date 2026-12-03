@@ -382,6 +382,20 @@ describe('shared paged list identity', () => {
     expect(result.current.items).toEqual([{ _id: 'z' }])
     expect(result.current.hasMore).toBe(true)
   })
+
+  it('keeps confirmed post fields when an overlapping page returns an older snapshot', async () => {
+    let deliverNext
+    const next = new Promise((resolve) => { deliverNext = resolve })
+    const read = vi.fn()
+      .mockResolvedValueOnce({ data: [{ id: 'a', description: 'Old' }] })
+      .mockReturnValueOnce(next)
+    const { result } = renderHook(() => usePagedList(read, 1))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    act(() => { void result.current.loadMore() })
+    act(() => result.current.patchItem('a', { description: '' }))
+    await act(async () => deliverNext({ data: [{ id: 'a', description: 'Old', likeCount: 2 }, { id: 'b' }] }))
+    expect(result.current.items).toEqual([{ id: 'a', description: '', likeCount: 2 }, { id: 'b' }])
+  })
 })
 
 it('uses the combined user and briefcase icon for Both in the inline post composer', () => {

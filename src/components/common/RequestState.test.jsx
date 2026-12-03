@@ -70,6 +70,35 @@ it('uses the viewport for document overflow and unconstrained wrappers', () => {
   document.body.style.overflowY = ''
 })
 
+it('observes the nearest horizontally overflowing pane for horizontal lists', () => {
+  const { container } = render(
+    <section
+      style={{ overflowY: 'auto' }}
+      ref={(element) => {
+        if (element) Object.defineProperties(element, {
+          clientHeight: { value: 100 },
+          scrollHeight: { value: 200 },
+        })
+      }}
+    >
+      <div
+        style={{ overflowX: 'auto' }}
+        ref={(element) => {
+          if (element) Object.defineProperties(element, {
+            clientWidth: { value: 100 },
+            scrollWidth: { value: 200 },
+          })
+        }}
+      >
+        <AutoLoadMore hasMore axis="horizontal" onLoadMore={vi.fn()} />
+      </div>
+    </section>,
+  )
+  expect(observers[0].options.root).toBe(container.querySelector('section > div'))
+  expect(observers[0].options.rootMargin).toBe('0px 160px')
+  expect(observers[0].target.style.width).toBe('1px')
+})
+
 it('blocks loading, failed and exhausted lists and re-arms after a completed page', () => {
   const load = vi.fn()
   const { rerender } = render(<AutoLoadMore hasMore loading onLoadMore={load} />)

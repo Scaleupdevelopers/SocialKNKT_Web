@@ -8,8 +8,7 @@
   min-width: 0;
 }
 .profile-editor .profile-editor-fields > label,
-.profile-editor .edit-profile-grid > label,
-.profile-editor .profile-media > label {
+.profile-editor .edit-profile-grid > label {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -74,18 +73,6 @@
 .profile-editor [role='status'] {
   color: #b9edc2;
 }
-.profile-editor .profile-media-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 0;
-}
-.profile-editor .profile-media-item img {
-  width: 64px;
-  height: 64px;
-  object-fit: cover;
-  border-radius: 50%;
-}
 .profile-editor .edit-profile-actions button {
   margin: 0;
   flex: 1;
@@ -119,7 +106,6 @@
 }
 .profile-editor .profile-section-heading h3 { margin: 0; }
 .profile-editor .profile-collection-item,
-.profile-editor .profile-media,
 .profile-editor .profile-pronunciation-panel {
   box-sizing: border-box;
   width: 100%;
@@ -193,18 +179,6 @@
 .profile-editor .profile-pronunciation-panel { display: flex; flex-direction: column; gap: 24px; }
 .profile-editor .profile-pronunciation-panel > label { display: flex; flex-direction: column; gap: 8px; }
 .profile-editor .profile-pronunciation-panel .record-box { background: #171717; border: 1px dashed #666; border-radius: 12px; }
-.profile-editor .profile-media-item { flex-wrap: wrap; margin-top: 16px; }
-.profile-editor .profile-media-item span { flex: 1; overflow-wrap: anywhere; }
-
-.profile-editor .profile-media-item button {
-  border: 1px solid #666;
-  border-radius: 20px;
-  color: #ddd;
-  background: transparent;
-  padding: 8px 16px;
-  cursor: pointer;
-  font: inherit;
-}
 .profile-editor input[type='file'] { min-height: auto; padding: 14px; border-style: dashed; font-size: 13px; }
 
 .profile-editor input[type='file']::file-selector-button {
@@ -220,7 +194,6 @@
 .profile-editor .edit-profile-actions { margin-top: 28px; align-items: center; }
 @media (max-width: 700px) {
   .profile-editor .profile-collection-item,
-  .profile-editor .profile-media,
   .profile-editor .profile-pronunciation-panel { padding: 16px; }
 }
 .settings-content.profile-editor {

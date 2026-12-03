@@ -5,10 +5,17 @@ import { normalizeProfile, useProfile } from '../../../context/ProfileContext'
 import { completeProfile, updateProfile } from '../../../action/action'
 import { sections, collections, createDraft, buildPayload, validateDraft, collectionFieldErrors } from './profileDraft'
 import { ProfileFields } from './ProfileFields'
+import { ProfileMediaPosts } from './ProfileMediaPosts'
 import './ProfileEditor.css'
 
+const editorTitles = Object.fromEntries(sections)
+
 export function EditProfileContent() {
-  const { profile, isLoading, error, refreshProfile, setProfile } = useProfile()
+  const context = useProfile()
+  return <ProfileEditor key={context.authToken} {...context} />
+}
+
+function ProfileEditor({ profile, isLoading, error, refreshProfile, setProfile, authToken }) {
   const [active, setActive] = useState('basic')
   const [busy, setBusy] = useState(false)
   if (!profile && isLoading) {
@@ -51,13 +58,16 @@ export function EditProfileContent() {
             </button>
           ))}
         </nav>
-        <SectionEditor
+        {active === 'media' ? (
+          <ProfileMediaPosts key={profile.id} profile={profile} authToken={authToken}
+            onBusy={setBusy} />
+        ) : <SectionEditor
           key={`${profile.id}-${active}`}
           section={active}
           profile={profile}
           onSaved={setProfile}
           onBusy={setBusy}
-        />
+        />}
       </div>
     </div>
   )
@@ -112,7 +122,7 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
   }
   return (
     <section className="privacy-settings edit-profile-details">
-      {!collections[section] && <h3>{sections.find(([key]) => key === section)[1]}</h3>}
+      {!collections[section] && <h3>{editorTitles[section]}</h3>}
       <form onSubmit={save} noValidate onInvalid={(event) => event.preventDefault()} className={attempted ? 'profile-validation-attempted' : ''}>
         <fieldset className="profile-editor-fields" disabled={disabled}>
           <ProfileFields
@@ -125,7 +135,6 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
               setUploading(value)
               onBusy(value)
             }}
-            onError={setError}
           />
         </fieldset>
         {error && <p role="alert">{error}</p>}

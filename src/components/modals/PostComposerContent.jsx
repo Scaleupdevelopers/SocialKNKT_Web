@@ -4,9 +4,9 @@ import { LoadingSkeleton } from '../common/RequestState'
 import { ModalShell } from './ModalShell'
 import '../../layouts/Header.css'
 
-export function PostComposerDialog({ onClose, children, mediaPreview = false }) {
+export function PostComposerDialog({ onClose, children, mediaPreview = false, className = '' }) {
   return createPortal(
-    <ModalShell title="Post" className={`post-composer-modal${mediaPreview ? ' content-preview-modal' : ''}`} onClose={onClose}
+    <ModalShell title="Post" className={`post-composer-modal${mediaPreview ? ' content-preview-modal' : ''} ${className}`.trim()} onClose={onClose}
       showHeading={!mediaPreview}
       headingClassName="post-modal-heading" backdropClassName="post-modal-backdrop"
       closeIcon="/assets/logo_icons/ci_close-big.svg">
@@ -17,6 +17,27 @@ export function PostComposerDialog({ onClose, children, mediaPreview = false }) 
 }
 
 export function PostComposerUser({ profile, isLoading, value, onChange, disabled = false, showAudienceIcon = true }) {
+  const name = composerUserName(profile)
+  return (
+    <div className="post-modal-user">
+      <img src={profile?.image || '/assets/logo_icons/profile_alt.avif'} alt="" onError={(event) => {
+        const fallback = '/assets/logo_icons/profile_alt.avif'
+        if (event.currentTarget.getAttribute('src') !== fallback) event.currentTarget.src = fallback
+      }} />
+      <div>
+        {isLoading ? <LoadingSkeleton label="Loading profile…" variant="field" count={1} /> : <h3>{name}</h3>}
+        <PostComposerAudience value={value} onChange={onChange} disabled={disabled} showIcon={showAudienceIcon} />
+      </div>
+    </div>
+  )
+}
+
+function composerUserName(profile) {
+  if (!profile) return 'You'
+  return profile.fullName || [profile.fname, profile.lname].filter(Boolean).join(' ') || profile.username || 'You'
+}
+
+function PostComposerAudience({ value, onChange, disabled, showIcon }) {
   const [open, setOpen] = useState(false)
   const root = useRef(null)
   useEffect(() => {
@@ -26,41 +47,31 @@ export function PostComposerUser({ profile, isLoading, value, onChange, disabled
     document.addEventListener('mousedown', closeOutside)
     return () => document.removeEventListener('mousedown', closeOutside)
   }, [])
-  const name = profile?.fullName || [profile?.fname, profile?.lname].filter(Boolean).join(' ') || profile?.username || 'You'
   return (
-    <div className="post-modal-user">
-      <img src={profile?.image || '/assets/logo_icons/profile_alt.avif'} alt="" onError={(event) => {
-        const fallback = '/assets/logo_icons/profile_alt.avif'
-        if (event.currentTarget.getAttribute('src') !== fallback) event.currentTarget.src = fallback
-      }} />
-      <div>
-        {isLoading ? <LoadingSkeleton label="Loading profile…" variant="field" count={1} /> : <h3>{name}</h3>}
-        <div className="post-profile-selector" ref={root}
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
-          }} onKeyDown={(event) => {
-          if (event.key === 'Escape' && open) {
-            event.preventDefault()
+    <div className="post-profile-selector" ref={root}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }} onKeyDown={(event) => {
+        if (event.key === 'Escape' && open) {
+          event.preventDefault()
+          setOpen(false)
+          root.current?.querySelector('button')?.focus()
+        }
+      }}>
+      <button type="button" aria-label={`Audience: ${value}`} aria-haspopup="menu"
+        aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>
+        {showIcon && <ProfileTypeIcon type={value} />}{value}
+        <img className="post-modal-caret" src="/assets/logo_icons/postadddropdown.svg" alt="" />
+      </button>
+      {open && <div className="post-profile-menu action-dropdown" role="menu" aria-label="Audience">
+        {['Both', 'Personal', 'Professional'].map(type => (
+          <button type="button" key={type} role="menuitem" onPointerDown={(event) => event.preventDefault()} onClick={() => {
+            onChange(type)
             setOpen(false)
             root.current?.querySelector('button')?.focus()
-          }
-        }}>
-          <button type="button" aria-label={`Audience: ${value}`} aria-haspopup="menu"
-            aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>
-            {showAudienceIcon && <ProfileTypeIcon type={value} />}{value}
-            <img className="post-modal-caret" src="/assets/logo_icons/postadddropdown.svg" alt="" />
-          </button>
-          {open && <div className="post-profile-menu action-dropdown" role="menu" aria-label="Audience">
-            {['Both', 'Personal', 'Professional'].map(type => (
-              <button type="button" key={type} role="menuitem" onClick={() => {
-                onChange(type)
-                setOpen(false)
-                root.current?.querySelector('button')?.focus()
-              }}><ProfileTypeIcon type={type} />{type}</button>
-            ))}
-          </div>}
-        </div>
-      </div>
+          }}><ProfileTypeIcon type={type} />{type}</button>
+        ))}
+      </div>}
     </div>
   )
 }

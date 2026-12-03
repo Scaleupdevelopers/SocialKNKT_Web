@@ -1,4 +1,5 @@
 :root {
+  --search-gradient: linear-gradient(110deg, #ff6736 0%, #ff19d7 50%, #735dd0 100%);
   font-family:
     Inter,
     ui-sans-serif,

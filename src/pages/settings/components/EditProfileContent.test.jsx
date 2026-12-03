@@ -23,6 +23,8 @@ vi.mock('../../../action/action', async (original) => ({
   updateProfile: vi.fn(),
   completeProfile: vi.fn(),
   uploadFile: vi.fn(),
+  getMyAllPosts: vi.fn().mockResolvedValue({ status: true, data: [] }),
+  getAllMyFlicks: vi.fn().mockResolvedValue({ status: true, data: [] }),
   getCountries: vi.fn().mockResolvedValue({ data: [] }),
   getStates: vi.fn().mockResolvedValue({ data: [] }),
   getCities: vi.fn().mockResolvedValue({ data: [] }),
@@ -163,38 +165,6 @@ it('shows loading and retries load failure', () => {
   view.rerender(<EditProfileContent />)
   fireEvent.click(screen.getByText('Retry'))
   expect(retry).toHaveBeenCalledTimes(1)
-})
-
-it('uploads media to a draft and saves only changed fields', async () => {
-  uploadFile.mockResolvedValue('https://example.org/resume.pdf')
-  updateProfile.mockResolvedValue({
-    status: true,
-    data: { ...profile, resume: 'https://example.org/resume.pdf' },
-  })
-  render(<EditProfileContent />)
-  fireEvent.click(screen.getByRole('button', { name: 'Media' }))
-  const file = new File(['test'], 'resume.pdf', { type: 'application/pdf' })
-  fireEvent.change(screen.getByLabelText('Resume'), { target: { files: [file] } })
-  await screen.findByText('Resume 1')
-  expect(updateProfile).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByText('Save'))
-  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Profile saved.'))
-  expect(screen.queryByText('Profile saved.')).not.toBeInTheDocument()
-  expect(updateProfile).toHaveBeenCalledWith({
-    bio: 'Original',
-    website: '',
-    resume: 'https://example.org/resume.pdf',
-  })
-})
-
-it('rejects unsupported media before requesting upload', async () => {
-  render(<EditProfileContent />)
-  fireEvent.click(screen.getByRole('button', { name: 'Media' }))
-  fireEvent.change(screen.getByLabelText('Profile photo'), {
-    target: { files: [new File(['test'], 'file.svg', { type: 'image/svg+xml' })] },
-  })
-  expect(screen.getByRole('alert').textContent).toContain('supported image')
-  expect(uploadFile).not.toHaveBeenCalled()
 })
 
 it('removes an entry without losing its siblings on save', async () => {
@@ -341,41 +311,6 @@ it('displays a legacy national phone without rewriting it on an unrelated save',
 })
 
 
-it.each([
-  ['Headshots', 'headshot'],
-  ['Certificates or licences', 'certificates_or_licences'],
-])('adds and removes %s while preserving existing attachments', async (label, key) => {
-  const source = { ...profile, [key]: ['https://example.org/old.png'] }
-  useProfile.mockReturnValue({ profile: source, setProfile })
-  uploadFile.mockResolvedValue('https://example.org/new.png')
-  updateProfile.mockResolvedValue({ status: true, data: source })
-  render(<EditProfileContent />)
-  fireEvent.click(screen.getByRole('button', { name: 'Media', exact: true }))
-  fireEvent.change(screen.getByLabelText(label, { exact: true }), {
-    target: { files: [new File(['image'], 'new.png', { type: 'image/png' })] },
-  })
-  await screen.findByText(`${label} 2`)
-  fireEvent.click(screen.getByRole('button', { name: `Remove ${label} 1` }))
-  fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
-  await waitFor(() => expect(updateProfile).toHaveBeenCalledWith({
-    bio: 'Original', website: '', [key]: ['https://example.org/new.png'],
-  }))
-})
-
-it('retains a media draft after failed upload and permits retry', async () => {
-  uploadFile.mockRejectedValueOnce(new Error('Upload failed')).mockResolvedValueOnce('https://example.org/retry.pdf')
-  render(<EditProfileContent />)
-  fireEvent.click(screen.getByRole('button', { name: 'Media', exact: true }))
-  const file = new File(['pdf'], 'retry.pdf', { type: 'application/pdf' })
-  fireEvent.change(screen.getByLabelText('Resume'), { target: { files: [file] } })
-  expect(await screen.findByRole('alert')).toHaveTextContent('Unable to upload')
-  fireEvent.change(screen.getByLabelText('Resume'), { target: { files: [file] } })
-  await screen.findByText('Resume 1')
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  expect(updateProfile).not.toHaveBeenCalled()
-})
-
-
 it('removes saved pronunciation audio without changing its phonetic spelling', async () => {
   const source = { ...profile, phonetic_spelling: 'Sam', record_name: 'https://example.org/name.m4a' }
   useProfile.mockReturnValue({ profile: source, setProfile })
@@ -387,21 +322,6 @@ it('removes saved pronunciation audio without changing its phonetic spelling', a
   expect(screen.queryByLabelText('Pronunciation preview')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
   await waitFor(() => expect(completeProfile).toHaveBeenCalledWith({ phonetic_spelling: 'Sam', record_name: '' }))
-})
-
-it('accepts a resume up to the mobile 15 MB limit and rejects larger files', async () => {
-  uploadFile.mockResolvedValue('https://example.org/resume.pdf')
-  render(<EditProfileContent />)
-  fireEvent.click(screen.getByRole('button', { name: 'Media' }))
-  const file = new File(['pdf'], 'resume.pdf', { type: 'application/pdf' })
-  Object.defineProperty(file, 'size', { value: 15 * 1024 * 1024 })
-  fireEvent.change(screen.getByLabelText('Resume'), { target: { files: [file] } })
-  await screen.findByText('Resume 1')
-  const tooLarge = new File(['pdf'], 'large.pdf', { type: 'application/pdf' })
-  Object.defineProperty(tooLarge, 'size', { value: 15 * 1024 * 1024 + 1 })
-  fireEvent.change(screen.getByLabelText('Resume'), { target: { files: [tooLarge] } })
-  expect(screen.getByRole('alert')).toHaveTextContent('15 MB')
-  expect(uploadFile).toHaveBeenCalledTimes(1)
 })
 
 it('removes a newly recorded preview and revokes its URL before saving', async () => {

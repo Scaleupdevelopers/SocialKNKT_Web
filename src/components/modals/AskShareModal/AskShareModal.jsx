@@ -14,9 +14,9 @@ function hasQuestionDetails(question, location, topics) {
   return Boolean(question.trim() && location.trim() && topics.length)
 }
 
-export function AskShareModal({ onClose, onCreated }) {
+export function AskShareModal({ onClose, onCreated, initialQuestion = '' }) {
   const { profile } = useProfile()
-  const [question, setQuestion] = useState('')
+  const [question, setQuestion] = useState(initialQuestion)
   const [location, setLocation] = useState('')
   const [selectedTopics, setSelectedTopics] = useState([])
   const [error, setError] = useState('')

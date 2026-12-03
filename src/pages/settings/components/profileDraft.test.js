@@ -38,28 +38,14 @@ describe('profile replacement payloads', () => {
       buildPayload('education', createDraft(profile, 'education'), profile).education,
     ).toEqual(profile.educations)
   })
-  it('does not persist normalized fallback image when changing resume', () => {
-    expect(
-      buildPayload(
-        'media',
-        { ...createDraft(profile, 'media'), resume: 'https://example.org/cv.pdf' },
-        profile,
-      ),
-    ).toEqual({
-      bio: profile.bio,
-      website: profile.website,
-      resume: 'https://example.org/cv.pdf',
+  it('keeps existing profile attachments out of an unrelated profile save', () => {
+    const source = { ...profile, resume: 'cv.pdf', headshot: ['photo.png'], certificates_or_licences: ['certificate.pdf'] }
+    const draft = { ...createDraft(source, 'basic'), fname: 'Alex' }
+    expect(buildPayload('basic', draft, source)).toEqual({
+      bio: source.bio,
+      website: source.website,
+      fname: 'Alex',
     })
-  })
-  it('supports explicitly removing resume and media arrays', () => {
-    const source = { ...profile, resume: 'cv.pdf', headshot: ['photo.png'] }
-    expect(
-      buildPayload(
-        'media',
-        { ...createDraft(source, 'media'), resume: '', headshot: [] },
-        source,
-      ),
-    ).toMatchObject({ resume: '', headshot: [] })
   })
   it('allows clearing pronunciation without replacing unrelated fields', () => {
     const draft = { phonetic_spelling: '', record_name: '' }

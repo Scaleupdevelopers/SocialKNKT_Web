@@ -3,7 +3,6 @@ import PhoneInput, { parsePhoneNumber } from 'react-phone-number-input'
 import 'react-phone-number-input/style.css'
 import { collections } from './profileDraft'
 import { LocationFields, ProfileDropdown } from './LocationFields'
-import { MediaFields } from './MediaFields'
 import { PronunciationRecorder } from '../../onboarding/Pronunciation'
 const editIcon = '/assets/logo_icons/profile-edit-outline.svg'
 const deleteIcon = '/assets/logo_icons/profile-delete-outline.svg'
@@ -277,7 +276,7 @@ function CollectionSummary({ section, item }) {
   )
 }
 
-export function ProfileFields({ section, draft, onChange, onBusy, onError, errors = [] }) {
+export function ProfileFields({ section, draft, onChange, onBusy, errors = [] }) {
   const [recordingRevision, setRecordingRevision] = useState(0)
   const [recordingPending, setRecordingPending] = useState(false)
   const latestDraft = useRef(draft)
@@ -287,8 +286,6 @@ export function ProfileFields({ section, draft, onChange, onBusy, onError, error
   if (section === 'basic') return <BasicFields draft={draft} onChange={onChange} errors={errors} />
   if (collections[section])
     return <CollectionFields section={section} draft={draft} onChange={onChange} errors={errors} />
-  if (section === 'media')
-    return <MediaFields draft={draft} onChange={onChange} onBusy={onBusy} onError={onError} />
   return (
     <div className="profile-pronunciation-panel">
       <Field

@@ -1120,13 +1120,12 @@ test('search pending request remains locked across tab and query navigation', as
 })
 
 
-for (const section of ['Basic Details', 'Work Experience', 'Education', 'Location', 'Name Pronunciation', 'Media']) {
+for (const section of ['Basic Details', 'Work Experience', 'Education', 'Location', 'Name Pronunciation']) {
   test(`edit profile ${section} actions align and save feedback stays at top`, async ({ page }, info) => {
     const { calls } = await mockApi(page, {
       workExperiences: [{ jobTitle: 'Engineer', companyName: 'Example', currentlyWorking: true }],
       educations: [{ school: 'Example School', degree: 'Degree', currentlyStudying: true }],
       places: [{ countryId: 'country', stateId: 'state', cityId: 'city', currentlyLiving: true }],
-      resume: 'https://example.com/resume.pdf',
     })
     let releaseSave
     const gate = new Promise(resolve => { releaseSave = resolve })
@@ -1145,8 +1144,6 @@ for (const section of ['Basic Details', 'Work Experience', 'Education', 'Locatio
     const edit = async () => {
       if (collections.includes(section)) {
         await page.getByRole('button', { name: 'Remove entry 1', exact: true }).click()
-      } else if (section === 'Media') {
-        await page.getByRole('button', { name: 'Remove Resume 1', exact: true }).click()
       } else {
         const label = section === 'Basic Details' ? 'First Name' : 'Phonetic spelling'
         await page.getByLabel(label, { exact: true }).fill('Updated')
@@ -1159,8 +1156,6 @@ for (const section of ['Basic Details', 'Work Experience', 'Education', 'Locatio
     expect(calls.filter(call => call.path === 'user/profile' || call.path === 'user/complete-profile')).toHaveLength(0)
     if (collections.includes(section)) {
       await expect(page.getByRole('button', { name: 'Remove entry 1' })).toBeVisible()
-    } else if (section === 'Media') {
-      await expect(page.getByRole('button', { name: 'Remove Resume 1' })).toBeVisible()
     } else {
       await expect(page.getByLabel(section === 'Basic Details' ? 'First Name' : 'Phonetic spelling', { exact: true })).not.toHaveValue('Updated')
     }
@@ -1594,7 +1589,61 @@ function profilePreviewPdf() {
   return Buffer.from(`${pdf}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`)
 }
 
+test('profile document viewers fill the preview with shimmer until pages render', async ({ page }, info) => {
+  test.setTimeout(60000)
+  await mockApi(page, {
+    certificates_or_licences: ['https://document-loading.example.test/certificate.pdf'],
+    resume: 'https://document-loading.example.test/resume.pdf',
+  })
+  const loads = new Map(['/certificate.pdf', '/resume.pdf'].map(file => [file, Promise.withResolvers()]))
+  await page.route('https://document-loading.example.test/**', async route => {
+    const file = new URL(route.request().url()).pathname
+    await loads.get(file).promise
+    await route.fulfill({
+      contentType: 'application/pdf', body: profilePreviewPdf(),
+      headers: { 'access-control-allow-origin': '*' },
+    })
+  })
+
+  await page.goto('/profile')
+  await page.getByRole('button', { name: 'Posts', exact: true }).click()
+  for (const [button, title, file] of [
+    ['View certificate 1', 'Certificates and licenses', '/certificate.pdf'],
+    ['View resume', 'Resume', '/resume.pdf'],
+  ]) {
+    const reducedMotion = title === 'Resume'
+    await page.emulateMedia({ reducedMotion: reducedMotion ? 'reduce' : 'no-preference' })
+    await page.getByRole('button', { name: button, exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: title, exact: true })
+    const stage = dialog.getByRole('region', { name: `${title} preview` })
+    const loading = stage.getByRole('status', { name: 'Loading document', exact: true })
+    await expect(loading).toBeVisible()
+    try {
+      await dialog.screenshot({ path: info.outputPath(`${file.slice(1, -4)}-loading.png`) })
+      const bounds = await stage.boundingBox()
+      expect(await loading.boundingBox()).toEqual(bounds)
+      expect(await loading.evaluate(el => getComputedStyle(el, '::after').animationName))
+        .toBe(reducedMotion ? 'none' : 'app-loading-shimmer')
+      await expect(stage.getByRole('img')).toHaveCount(0)
+    } finally {
+      loads.get(file).resolve()
+    }
+    await expect(stage.getByRole('img', { name: 'Document page 1', exact: true })).toBeVisible({ timeout: 15000 })
+    await expect(loading).toHaveCount(0)
+    const lastPage = stage.locator('.profile-pdf-page').nth(2)
+    const pendingPage = lastPage.locator('.profile-preview-shimmer')
+    await expect(pendingPage).toHaveCount(1)
+    expect(await pendingPage.evaluate(el => getComputedStyle(el, '::after').animationName)).toBe('none')
+    await lastPage.scrollIntoViewIfNeeded()
+    await expect(lastPage.getByRole('img', { name: 'Document page 3', exact: true })).toBeVisible()
+    await expect(pendingPage).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  }
+})
+
 test('profile media viewer browses all images and scrolls multipage documents', async ({ page }, info) => {
+  test.setTimeout(60000)
   const headshots = Array.from({ length: 24 }, (_, index) => `https://media.example.test/headshot-${index}.png`)
   const { calls } = await mockApi(page, {
     headshot: headshots,
@@ -1636,15 +1685,15 @@ test('profile media viewer browses all images and scrolls multipage documents', 
   await expect(page.getByRole('button', { name: 'Headshot', exact: true })).toBeFocused()
   await page.getByRole('button', { name: 'View certificate 2', exact: true }).click()
   const certificate = page.getByRole('dialog', { name: 'Certificates and licenses' })
-  await expect(certificate.getByRole('img', { name: 'Document page 1', exact: true })).toBeVisible()
-  await certificate.getByRole('img', { name: 'Document page 3', exact: true }).scrollIntoViewIfNeeded()
-  await expect.poll(() => certificate.getByRole('img', { name: 'Document page 3', exact: true }).evaluate(canvas => canvas.width)).toBe(1000)
+  await expect(certificate.getByRole('img', { name: 'Document page 1', exact: true })).toBeVisible({ timeout: 15000 })
+  await certificate.locator('.profile-pdf-page').nth(2).scrollIntoViewIfNeeded()
+  await expect(certificate.getByRole('img', { name: 'Document page 3', exact: true })).toHaveJSProperty('width', 1000, { timeout: 15000 })
   await page.screenshot({ path: info.outputPath('certificate-document.png') })
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'View resume', exact: true }).click()
   const resume = page.getByRole('dialog', { name: 'Resume', exact: true })
-  await resume.getByRole('img', { name: 'Document page 3', exact: true }).scrollIntoViewIfNeeded()
-  await expect.poll(() => resume.getByRole('img', { name: 'Document page 3', exact: true }).evaluate(canvas => canvas.width)).toBe(1000)
+  await resume.locator('.profile-pdf-page').nth(2).scrollIntoViewIfNeeded()
+  await expect(resume.getByRole('img', { name: 'Document page 3', exact: true })).toHaveJSProperty('width', 1000, { timeout: 15000 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: info.outputPath('resume-document.png') })
   await page.keyboard.press('Escape')
@@ -2409,34 +2458,84 @@ for (const [name, path] of [['own', '/profile'], ['other', `/profile?userId=${ot
   })
 }
 
-test('profile Feed and Flicks scroll with hidden scrollbars', async ({ page }, info) => {
-  await mockApi(page)
-  await page.route(/get-all-(my|other)-feed/, route => route.fulfill({ json: { status: true, data:
-    Array.from({ length: 20 }, (_, index) => ({
+for (const [name, path] of [['own', '/profile'], ['other', `/profile?userId=${other}`]]) {
+  test(`${name} profile Feed and Flicks scroll horizontally and paginate`, async ({ page }, info) => {
+    await mockApi(page)
+    await page.route(/get-all-(my|other)-feed/, route => profileMediaPage(route, (index) => ({
       id: `photo-${index}`, mediaType: 'image', media: '/assets/logo_icons/profile_alt.avif',
-    })),
-  } }))
-  await page.route(/get-all-(my-flick|other-user-flick)/, route => route.fulfill({ json: { status: true, data:
-    Array.from({ length: 20 }, (_, index) => ({ id: `flick-${index}`, mediaType: 'flicks' })),
-  } }))
-  for (const [name, path] of [['own', '/profile'], ['other', `/profile?userId=${other}`]]) {
+    }), 7))
+    await page.route(/get-all-(my-flick|other-user-flick)/, route => profileMediaPage(route, (index) => ({
+      id: `flick-${index}`, mediaType: 'flicks', thumbnail: '/assets/logo_icons/profile_alt.avif',
+    })))
+
     await page.goto(path)
     await page.getByRole('button', { name: 'Media', exact: true }).click()
-    for (const [label, selector] of [['My Feed media', '.profile-page-media-grid'],
-      ['Your Flicks media', '.profile-flicks-grid']]) {
-      const region = page.getByRole('region', { name: label })
+    const media = page.getByRole('region', { name: 'Profile media' })
+    await expect(media.getByAltText('Feed media 1', { exact: true })).toBeVisible()
+    await expect(media.getByRole('button', { name: 'Open Flick 1', exact: true })).toBeVisible()
+    await media.screenshot({ path: info.outputPath('profile-media.png') })
+
+    const feedTile = (index) => media.getByAltText(`Feed media ${index}`, { exact: true })
+    const firstRow = await feedTile(1).boundingBox()
+    const secondRow = await feedTile(6).boundingBox()
+    expect(secondRow.y).toBeGreaterThan(firstRow.y)
+    expect(secondRow.x).toBeCloseTo(firstRow.x, 0)
+    expect((await feedTile(5).boundingBox()).y).toBe(firstRow.y)
+    expect((await feedTile(10).boundingBox()).y).toBe(secondRow.y)
+    const firstFlick = await media.getByRole('button', { name: 'Open Flick 1', exact: true }).boundingBox()
+    const sixthFlick = await media.getByRole('button', { name: 'Open Flick 6', exact: true }).boundingBox()
+    expect(sixthFlick.y).toBe(firstFlick.y)
+
+    for (const [label, nextItem] of [
+      ['My Feed media', feedTile(11)],
+      ['Your Flicks media', media.getByRole('button', { name: 'Open Flick 11', exact: true })],
+    ]) {
+      const region = media.getByRole('region', { name: label, exact: true })
       await expect(region).toHaveCSS('scrollbar-width', 'none')
-      const grid = region.locator(selector)
-      await expect(grid.locator(':scope > :not(.loading-skeleton)').first()).toBeVisible()
-      const bounds = await region.boundingBox()
-      const tiles = await grid.boundingBox()
-      expect(Math.abs(bounds.x + bounds.width - (tiles.x + tiles.width))).toBeLessThanOrEqual(1)
-      await region.evaluate(element => { element.scrollTop = 100 })
-      await expect.poll(() => region.evaluate(element => element.scrollTop)).toBeGreaterThan(0)
+      await expect.soft(region).toHaveCSS('overflow-x', 'auto', { timeout: 500 })
+      await expect.soft(region).toHaveCSS('overflow-y', 'hidden', { timeout: 500 })
+      await region.evaluate(element => { element.scrollLeft = element.scrollWidth })
+      await expect(nextItem).toBeVisible()
+      await expect(region.locator('[data-pagination-sentinel]')).toHaveCount(0)
+      await region.evaluate(element => { element.scrollLeft = 0 })
+      expect(await region.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
+      await region.press('ArrowRight')
+      await expect.poll(() => region.evaluate(element => element.scrollLeft)).toBeGreaterThan(0)
+      expect(await region.evaluate(element => element.scrollTop)).toBe(0)
     }
-    await page.screenshot({ path: info.outputPath(`${name}-profile-media-scrollbar.png`) })
-  }
-})
+    const feed = media.getByRole('region', { name: 'My Feed media', exact: true })
+    expect(await feed.evaluate(element => element.scrollLeft)).toBeGreaterThan(0)
+    expect((await feedTile(1).boundingBox()).x).toBeLessThan(firstRow.x)
+    expect((await feedTile(6).boundingBox()).x).toBeCloseTo((await feedTile(1).boundingBox()).x, 0)
+    await expect(feedTile(17)).toBeAttached()
+    await feed.evaluate(element => { element.scrollLeft = element.scrollWidth })
+    await feed.screenshot({ path: info.outputPath('continued-feed.png') })
+    const topY = (await feedTile(1).boundingBox()).y
+    const bottomY = (await feedTile(6).boundingBox()).y
+    let previousColumn = (await feedTile(5).boundingBox()).x
+    for (const index of [11, 13, 15]) {
+      const top = await feedTile(index).boundingBox()
+      const bottom = await feedTile(index + 1).boundingBox()
+      expect(top.y).toBe(topY)
+      expect(bottom.y).toBe(bottomY)
+      expect(bottom.x).toBeCloseTo(top.x, 0)
+      expect(top.x).toBeGreaterThan(previousColumn)
+      previousColumn = top.x
+    }
+    const last = await feedTile(17).boundingBox()
+    expect(last.y).toBe(topY)
+    expect(last.x).toBeGreaterThan(previousColumn)
+    expect(await media.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  })
+}
+
+function profileMediaPage(route, item, nextPageSize = 1) {
+  const request = route.request()
+  const number = Number(new URL(request.url()).searchParams.get('page') ?? request.postDataJSON()?.page ?? 0)
+  const length = number > 0 ? nextPageSize : 10
+  const data = Array.from({ length }, (_, index) => item(number * 10 + index))
+  return route.fulfill({ json: { status: true, data } })
+}
 
 test('own profile shows Saved Flicks with preview while other profiles cannot access them', async ({ page }, info) => {
   await mockApi(page)

@@ -146,6 +146,12 @@ export const deletePost = async (postId) => {
   return deleteRequest(`user/post?postId=${encodeURIComponent(postId)}`)
 }
 
+export const updatePost = async (postId, changes) => {
+  const response = await putRequest('user/post', { ...changes, postId })
+  if (response.status !== true) throw new Error('Unable to confirm the post was updated.')
+  return response
+}
+
 export const updatePostLike = async (postId, likeStatus) => {
   return putRequest('user/post/like', { postId, likeStatus })
 }

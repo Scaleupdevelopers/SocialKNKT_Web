@@ -3,7 +3,6 @@
   background: #1c1c1c;
   color: #fff;
   --search-accent: #ff19d7;
-  --search-gradient: linear-gradient(110deg, #ff6736 0%, #ff19d7 50%, #735dd0 100%);
 }
 .search-layout {
   max-width: 676px;
