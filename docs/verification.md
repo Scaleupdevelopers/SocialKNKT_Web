@@ -19,6 +19,11 @@ The action contract tests also guard the single API module and prevent direct HT
 
 Use npm and the committed package-lock.json (`npm ci`). CI uses Node 22.22.2. Copy `.env.example` into an ignored local environment file and supply the approved environment's public client configuration. Email sign-in and public routes can initialize without Firebase configuration. Google and Apple sign-in require the configured Firebase project. Never put private service credentials in VITE variables.
 
+Verify sign-in with a cold browser cache. The email form should render without
+requesting the Firebase chunk. Each social button should request it on click.
+With the chunk request blocked, the social attempt should show an error and leave
+email sign-in available.
+
 Set `VITE_SOCKET_URL` to the socket origin matching the API environment. Mobile source identifies `https://dev-api.socialknkt.com` for staging; that does not verify the deployment or authorize using its data. Without socket configuration, chat history remains readable and sending is disabled with reconnect feedback.
 
 ## Checks

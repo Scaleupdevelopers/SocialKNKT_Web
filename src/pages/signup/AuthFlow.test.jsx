@@ -30,10 +30,11 @@ vi.mock('../../action/action', () => ({
   login: vi.fn(),
   ssoCheck: vi.fn(),
 }))
-vi.mock('../../config/firebase', () => ({
+vi.mock('../../config/firebase', async () => ({
   firebaseAuth: {},
   googleProvider: {},
   appleProvider: {},
+  ...await import('firebase/auth'),
 }))
 vi.mock('firebase/auth', () => ({ signInWithPopup: vi.fn(), getAdditionalUserInfo: vi.fn() }))
 vi.mock('react-toastify', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -344,6 +345,33 @@ it('normalizes email at password login', async () => {
     email: 'test@example.com',
     password: 'Example-password1!',
   })
+  expect(signInWithPopup).not.toHaveBeenCalled()
+})
+
+it('keeps sign-in actions locked until a blocked popup can be retried', async () => {
+  let rejectPopup
+  signInWithPopup.mockImplementationOnce(() => new Promise((_, reject) => {
+    rejectPopup = reject
+  }))
+  flow('/login')
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in with Apple' }))
+  await waitFor(() => expect(signInWithPopup).toHaveBeenCalledTimes(1))
+  expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Login' })).toBeDisabled()
+  await act(async () => {
+    rejectPopup(Object.assign(new Error('Popup blocked'), { code: 'auth/popup-blocked' }))
+  })
+  expect(toast.error).toHaveBeenCalledWith('Allow pop-ups for this site and select the sign-in button again.')
+  expect(screen.getByRole('button', { name: 'Login' })).toBeEnabled()
+
+  signInWithPopup.mockResolvedValueOnce({ user: { uid: 'synthetic-uid', email: 'member@example.com' } })
+  ssoCheck.mockResolvedValueOnce({
+    status: true,
+    data: { id: 'social-user', token: 'synthetic-social-token', isEmailVerified: true },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in with Apple' }))
+  await screen.findByText('Destination')
+  expect(signInWithPopup).toHaveBeenCalledTimes(2)
 })
 
 it.each([

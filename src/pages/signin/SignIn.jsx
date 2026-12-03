@@ -3,9 +3,25 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { login, ssoCheck } from '../../action/action'
 import { AUTH_STORAGE_KEY } from '../../utils/helper'
-import { appleProvider, firebaseAuth, googleProvider } from '../../config/firebase'
-import { getAdditionalUserInfo, signInWithPopup } from 'firebase/auth'
 import './SignIn.css'
+
+let socialAuth
+
+async function loadSocialAuth() {
+  try {
+    socialAuth = await import('../../config/firebase')
+    return socialAuth
+  } catch {
+    throw new Error('Unable to load social sign-in. Refresh the page and try again.')
+  }
+}
+
+function socialSignInError(error, provider) {
+  if (error.code === 'auth/popup-blocked') {
+    return 'Allow pop-ups for this site and select the sign-in button again.'
+  }
+  return error.message || `Unable to login with ${provider}.`
+}
 
 function isVerifiedSocialSession(response) {
   return (
@@ -56,9 +72,7 @@ function appleLastName(user, profile, parts) {
   )
 }
 
-function appleSignupProfile(result) {
-  const user = result.user
-  const profile = getAdditionalUserInfo(result)?.profile || {}
+function appleSignupProfile(user, profile) {
   const parts = (user.displayName || profile.name || '').trim().split(/\s+/).filter(Boolean)
   const email = (user.email || '').trim().toLowerCase()
   return {
@@ -110,12 +124,15 @@ export function SignIn() {
   const [isAppleSubmitting, setIsAppleSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState({})
   const navigate = useNavigate()
+  const isAuthenticating = isSubmitting || isAppleSubmitting || isGoogleSubmitting
   const handleAppleSignIn = async () => {
     setIsAppleSubmitting(true)
     try {
+      const { appleProvider, firebaseAuth, getAdditionalUserInfo, signInWithPopup } =
+        socialAuth || await loadSocialAuth()
       if (!firebaseAuth) throw new Error('Social sign-in is currently unavailable.')
       const result = await signInWithPopup(firebaseAuth, appleProvider)
-      const socialProfile = appleSignupProfile(result)
+      const socialProfile = appleSignupProfile(result.user, getAdditionalUserInfo(result)?.profile || {})
       const ssoResponse = await ssoCheck(socialProfile)
       validateSocialResponse(ssoResponse)
       const isExistingVerifiedUser = isVerifiedSocialSession(ssoResponse)
@@ -130,7 +147,7 @@ export function SignIn() {
       toast.success(ssoResponse.message || 'Apple login successful.')
       navigate('/home')
     } catch (error) {
-      toast.error(error.message || 'Unable to login with Apple.')
+      toast.error(socialSignInError(error, 'Apple'))
     } finally {
       setIsAppleSubmitting(false)
     }
@@ -140,6 +157,7 @@ export function SignIn() {
     setIsGoogleSubmitting(true)
 
     try {
+      const { firebaseAuth, googleProvider, signInWithPopup } = socialAuth || await loadSocialAuth()
       if (!firebaseAuth) throw new Error('Social sign-in is currently unavailable.')
       const result = await signInWithPopup(firebaseAuth, googleProvider)
       const firebaseUser = result.user
@@ -164,7 +182,7 @@ export function SignIn() {
       toast.success(ssoResponse.message || 'Google login successful.')
       navigate('/home')
     } catch (error) {
-      toast.error(error.message || 'Unable to login with Google.')
+      toast.error(socialSignInError(error, 'Google'))
     } finally {
       setIsGoogleSubmitting(false)
     }
@@ -172,6 +190,7 @@ export function SignIn() {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
+    if (isAuthenticating) return
 
     const nextErrors = {}
 
@@ -295,7 +314,7 @@ export function SignIn() {
           >
             Forgot Password?
           </button>
-          <button className="login-button" type="submit" disabled={isSubmitting}>
+          <button className="login-button" type="submit" disabled={isAuthenticating}>
             {isSubmitting ? 'Logging in...' : 'Login'}
           </button>
         </form>
@@ -307,7 +326,7 @@ export function SignIn() {
         <SocialSignInButtons
           isAppleSubmitting={isAppleSubmitting}
           isGoogleSubmitting={isGoogleSubmitting}
-          isSubmitting={isSubmitting}
+          isAuthenticating={isAuthenticating}
           handleAppleSignIn={handleAppleSignIn}
           handleGoogleSignIn={handleGoogleSignIn}
         />
@@ -319,7 +338,7 @@ export function SignIn() {
 function SocialSignInButtons({
   isAppleSubmitting,
   isGoogleSubmitting,
-  isSubmitting,
+  isAuthenticating,
   handleAppleSignIn,
   handleGoogleSignIn,
 }) {
@@ -328,7 +347,7 @@ function SocialSignInButtons({
       <button
         className="social-button"
         type="button"
-        disabled={isAppleSubmitting || isGoogleSubmitting || isSubmitting}
+        disabled={isAuthenticating}
         onClick={handleAppleSignIn}
       >
         <img className="social-icon" src="/assets/logo_icons/apple_icon.svg" alt="" />
@@ -337,7 +356,7 @@ function SocialSignInButtons({
       <button
         className="social-button"
         type="button"
-        disabled={isGoogleSubmitting || isSubmitting}
+        disabled={isAuthenticating}
         onClick={handleGoogleSignIn}
       >
         <img

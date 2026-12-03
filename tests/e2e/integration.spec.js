@@ -1,5 +1,49 @@
 import { test, expect } from '@playwright/test'
 import { mockApi, me, other, relationId, postId } from './fixtures'
+
+for (const provider of ['Google', 'Apple']) {
+  test(`${provider} sign-in defers Firebase and email login survives a load failure`, async ({ page }) => {
+    let firebaseRequests = 0
+    let releaseFirebase
+    const firebaseResponse = new Promise(resolve => { releaseFirebase = resolve })
+    await page.route('**/src/config/firebase.js*', async route => {
+      firebaseRequests++
+      await firebaseResponse
+      await route.fulfill({ status: 503 })
+    })
+    await page.route('**/api/**', route => {
+      const path = new URL(route.request().url()).pathname
+      const data = path.endsWith('/login')
+        ? { id: me, token: 'synthetic-email-session', isEmailVerified: true }
+        : []
+      return route.fulfill({ json: { status: true, data } })
+    })
+
+    await page.goto('/')
+    const emailLogin = page.getByRole('button', { name: 'Login', exact: true })
+    await expect(emailLogin).toBeEnabled()
+    expect(firebaseRequests).toBe(0)
+
+    await page.getByRole('button', { name: `Sign in with ${provider}` }).click()
+    try {
+      await expect.poll(() => firebaseRequests).toBe(1)
+      await expect(emailLogin).toBeDisabled()
+    } finally {
+      releaseFirebase()
+    }
+    await expect(page.getByText('Unable to load social sign-in. Refresh the page and try again.')).toBeVisible()
+    await expect(emailLogin).toBeEnabled()
+
+    await page.getByLabel('Email Id').fill('synthetic@example.invalid')
+    await page.getByLabel('Password', { exact: true }).fill('synthetic-password')
+    const loginRequest = page.waitForRequest('**/api/v1/login')
+    await emailLogin.click()
+    expect((await loginRequest).postDataJSON().email).toBe('synthetic@example.invalid')
+    await expect(page).toHaveURL(/\/home$/)
+    expect(firebaseRequests).toBe(1)
+  })
+}
+
 test('connections persist requests, filter correctly and stay responsive', async ({
   page,
 }, info) => {
