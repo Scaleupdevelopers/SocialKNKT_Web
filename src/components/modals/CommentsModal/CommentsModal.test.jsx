@@ -21,16 +21,16 @@ vi.mock('react-toastify', () => ({ toast: { success: vi.fn(), error: vi.fn() } }
 const observers = []
 
 async function reachEnd(label, container = document) {
-  let observer
-  await waitFor(() => {
-    observer = observers.findLast((item) => item.active && container.contains(item.target) && item.target?.dataset.paginationSentinel === label)
+  return waitFor(() => {
+    const observer = observers.findLast((item) => item.active && container.contains(item.target) && item.target?.dataset.paginationSentinel === label)
     expect(observer).toBeDefined()
+    // Another reply list can finish loading and replace this observer between ticks.
+    act(() => {
+      observer.callback([{ isIntersecting: true }])
+      observer.callback([{ isIntersecting: true }])
+    })
+    return observer
   })
-  act(() => {
-    observer.callback([{ isIntersecting: true }])
-    observer.callback([{ isIntersecting: true }])
-  })
-  return observer
 }
 
 const post = { id: 'post', username: 'Author' }
