@@ -10,7 +10,7 @@ function notify(token, result) {
   listenersBySession.get(token)?.forEach(listener => listener(result))
 }
 
-async function saveFavorite(token, id, job, jobs) {
+async function saveFavorite(token, id, job, jobs, updateItem) {
   while (readAuth()?.token === token) {
     const value = job.value
     let failed = false
@@ -23,7 +23,8 @@ async function saveFavorite(token, id, job, jobs) {
     if (readAuth()?.token !== token) break
     if (job.value !== value) continue
     jobs.delete(id)
-    notify(token, { id, confirmed: job.confirmed, failed })
+    updateItem(id, { isFavorite: job.confirmed })
+    notify(token, { failed })
     break
   }
   jobs.delete(id)
@@ -33,15 +34,14 @@ async function saveFavorite(token, id, job, jobs) {
 export function useChatFavorites({ updateItem, refresh }) {
   const token = readAuth()?.token
   const [, redraw] = useState(0)
-  const callbacks = useRef({ updateItem, refresh })
-  useEffect(() => { callbacks.current = { updateItem, refresh } }, [updateItem, refresh])
+  const refreshRooms = useRef(refresh)
+  useEffect(() => { refreshRooms.current = refresh }, [refresh])
   useEffect(() => {
     if (!token) return
     const listeners = listenersBySession.get(token) || new Set()
     function update(result) {
       if (result) {
-        callbacks.current.updateItem(result.id, { isFavorite: result.confirmed })
-        callbacks.current.refresh()
+        refreshRooms.current()
         if (result.failed) toast.error('Unable to update favorite. Please try again.')
       }
       redraw(value => value + 1)
@@ -72,7 +72,7 @@ export function useChatFavorites({ updateItem, refresh }) {
     jobs.set(room.id, job)
     jobsBySession.set(token, jobs)
     notify(token)
-    void saveFavorite(token, room.id, job, jobs)
+    void saveFavorite(token, room.id, job, jobs, updateItem)
   }
 
   return { isFavorite, toggleFavorite }

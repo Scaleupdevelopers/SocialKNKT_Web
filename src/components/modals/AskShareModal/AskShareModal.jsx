@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { QueryClientContext } from '@tanstack/react-query'
+import { readAuth } from '../../../utils/helper'
 import { toast } from 'react-toastify'
 import { ModalShell } from '../ModalShell'
 import { AutoLoadMore } from '../../common/RequestState'
@@ -16,6 +18,7 @@ function hasQuestionDetails(question, location, topics) {
 
 export function AskShareModal({ onClose, onCreated, initialQuestion = '' }) {
   const { profile } = useProfile()
+  const client = useContext(QueryClientContext)
   const [question, setQuestion] = useState(initialQuestion)
   const [location, setLocation] = useState('')
   const [selectedTopics, setSelectedTopics] = useState([])
@@ -40,6 +43,7 @@ export function AskShareModal({ onClose, onCreated, initialQuestion = '' }) {
     busy.current = true
     setSubmitting(true)
     setError('')
+    const token = readAuth()?.token
     try {
       await createThread({
         type: 1,
@@ -47,6 +51,11 @@ export function AskShareModal({ onClose, onCreated, initialQuestion = '' }) {
         location: location.trim(),
         topic: selectedTopics.map(topicId),
       })
+      if (token !== readAuth()?.token) return
+      if (client) {
+        void client.cancelQueries({ queryKey: ['knkt-threads'] })
+        void client.invalidateQueries({ queryKey: ['knkt-threads'], refetchType: 'none' })
+      }
       if (!active.current) return
       toast.success('Question posted successfully.')
       onCreated?.()

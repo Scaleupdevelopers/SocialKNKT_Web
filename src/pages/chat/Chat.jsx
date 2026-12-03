@@ -7,8 +7,9 @@ import '../settings/Settings.css'
 import { Header } from '../../layouts/Header'
 import { AutoLoadMore, LoadingSkeleton } from '../../components/common/RequestState'
 import { useProfile } from '../../context/ProfileContext'
-import { blockUser, createChatRoom, getChatCount, getChatRooms, reportUser, searchChatUsers } from '../../action/action'
+import { blockUser, createChatRoom, getChatRooms, reportUser, searchChatUsers } from '../../action/action'
 import { compareMessages, formatInboxTime, formatTime, itemId, userName } from './chatModel'
+import { useChatInbox } from './useChatInbox'
 import { useChatList } from './useChatList'
 import { useChatFavorites } from './useChatFavorites'
 import { useInboxUpdates } from './useInboxUpdates'
@@ -539,18 +540,7 @@ export function Chat() {
 }
 
 function ChatInbox({ session, userId }) {
-  const [unreadCount, setUnreadCount] = useState(0)
-  const rooms = useChatList(async () => {
-    const [roomsResult, countResult] = await Promise.allSettled([getChatRooms(), getChatCount()])
-    if (roomsResult.status === 'rejected') throw roomsResult.reason
-    return {
-      ...roomsResult.value,
-      unreadCount: countResult.status === 'fulfilled' ? countResult.value.data : undefined,
-    }
-  }, session, false)
-  useEffect(() => {
-    if (Number.isInteger(rooms.unreadCount)) setUnreadCount(rooms.unreadCount)
-  }, [rooms.unreadCount])
+  const rooms = useChatInbox()
   const [liveReceipt, setLiveReceipt] = useState(null)
   useInboxUpdates(session, rooms.refresh, setLiveReceipt)
   const [selected, setSelected] = useState(null)
@@ -566,7 +556,7 @@ function ChatInbox({ session, userId }) {
 
   return (
     <div className="chat-page">
-      <Header chatUnreadCount={unreadCount} />
+      <Header chatUnreadCount={rooms.unreadCount || 0} />
       <main className={`chat-shell ${room ? 'chat-selected' : ''}`}>
         <aside className="chat-sidebar">
           <div className="chat-title">

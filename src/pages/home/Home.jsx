@@ -1,8 +1,7 @@
-import { reloadAfterPost } from '../../components/common/AppToast'
 import { PostAttachmentPreview } from '../../components/modals/PostAttachmentPreview'
 import { useEffect, useRef, useState } from 'react'
 import { AskShareModal } from '../../components/modals/AskShareModal/AskShareModal'
-import { createPost, getFlicks, getPosts, uploadFile, getPost } from '../../action/action'
+import { createPost, uploadFile } from '../../action/action'
 import { createPdfThumbnail } from '../../utils/pdfThumbnail'
 import { toast } from 'react-toastify'
 import { Header } from '../../layouts/Header'
@@ -13,12 +12,11 @@ import { SidebarMenu } from './components/SidebarMenu'
 import './Home.css'
 import { useProfile } from '../../context/ProfileContext'
 import { Link, useSearchParams } from 'react-router-dom'
-import { mergeResults } from '../../utils/helper'
+import { useQueryClient } from '@tanstack/react-query'
+import { flickFeedKey, homeFeedKey, patchFeedPost, refreshPublishedFeeds, removeFeedPost, useFeed, useFeedItems, usePostDetail } from '../../utils/feedQueries'
+import { readAuth } from '../../utils/helper'
 
-const FEED_PAGE_SIZE = 10
 const POSTS_BEFORE_FLICKS = 5
-
-const postIdentity = (post) => post._id || post.id || post
 
 const professionalIcon = '/assets/logo_icons/Professional.svg'
 const profileTypeIcons = {
@@ -100,124 +98,32 @@ function EmptyFeedState() {
 export function Home() {
   const [searchParams] = useSearchParams()
   const postId = searchParams.get('postId')
-  const [feedError, setFeedError] = useState(false)
-  const [retry, setRetry] = useState(0)
-  const feedRequest = useRef(0)
-  const moreRequest = useRef(null)
-  const [feedPosts, setFeedPosts] = useState([])
-  const [isLoadingFeed, setIsLoadingFeed] = useState(true)
-  const [feedPage, setFeedPage] = useState(0)
-  const [hasMoreFeed, setHasMoreFeed] = useState(true)
-  const [isLoadingMoreFeed, setIsLoadingMoreFeed] = useState(false)
-  const [flicks, setFlicks] = useState([])
-  const [isLoadingFlicks, setIsLoadingFlicks] = useState(true)
+  const client = useQueryClient()
+  const isDetail = postId !== null
+  const feed = useFeed(homeFeedKey, { enabled: !isDetail })
+  const detail = usePostDetail(postId)
+  const preview = useFeed(flickFeedKey, { enabled: !isDetail })
+  const items = useFeedItems(feed.data)
+  const posts = isDetail ? (detail.data ? [detail.data] : []) : items
+  const flicks = preview.data?.pages[0] || []
   const feedEndRef = useRef(null)
+  const canLoadMore = !isDetail && feed.hasNextPage && !feed.isFetching && !feed.isFetchNextPageError
+  const { fetchNextPage } = feed
 
   useEffect(() => {
-    const requestId = ++feedRequest.current
-    let active = true
-    const isCurrent = () => active && requestId === feedRequest.current
-    moreRequest.current = null
-    setIsLoadingMoreFeed(false)
-    setIsLoadingFeed(true)
-    setFeedError(false)
-    setFeedPosts([])
-    const loadProfileMedia = async () => {
-      try {
-        const response =
-          postId !== null ? await getPost(postId) : await getPosts(0, FEED_PAGE_SIZE)
-        if (!isCurrent()) return
-        const posts = postId !== null ? [response.data] : response.data || []
-
-        setFeedPosts(mergeResults([], posts, postIdentity))
-        setFeedPage(0)
-        setHasMoreFeed(postId === null && posts.length >= FEED_PAGE_SIZE)
-      } catch {
-        if (isCurrent()) setFeedError(true)
-      } finally {
-        if (isCurrent()) setIsLoadingFeed(false)
-      }
-    }
-
-    loadProfileMedia()
-    return () => {
-      active = false
-      feedRequest.current++
-    }
-  }, [postId, retry])
-
-  const canLoadMore = postId === null && !isLoadingFeed && !isLoadingMoreFeed && hasMoreFeed
-  useEffect(() => {
-    const loadMoreFeed = async () => {
-      if (!canLoadMore || moreRequest.current) return
-      const request = {}
-      moreRequest.current = request
-      const requestId = feedRequest.current
-      const isCurrent = () =>
-        requestId === feedRequest.current && moreRequest.current === request
-      setIsLoadingMoreFeed(true)
-
-      try {
-        const nextPage = feedPage + 1
-        const response = await getPosts(nextPage, FEED_PAGE_SIZE)
-        if (!isCurrent()) return
-        const nextPosts = response.data || []
-
-        setFeedPosts((currentPosts) => mergeResults(currentPosts, nextPosts, postIdentity))
-        setFeedPage(nextPage)
-        setHasMoreFeed(nextPosts.length >= FEED_PAGE_SIZE)
-      } catch {
-        if (isCurrent()) toast.error('Unable to load more posts. Please try again.')
-      } finally {
-        if (isCurrent()) {
-          moreRequest.current = null
-          setIsLoadingMoreFeed(false)
-        }
-      }
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          loadMoreFeed()
-        }
-      },
-      { rootMargin: '280px' },
-    )
-
-    if (feedEndRef.current) {
-      observer.observe(feedEndRef.current)
-    }
-
+    if (!canLoadMore) return
+    const observer = new IntersectionObserver(entries => {
+      if (entries[0].isIntersecting) void fetchNextPage({ cancelRefetch: false })
+    }, { rootMargin: '280px' })
+    observer.observe(feedEndRef.current)
     return () => observer.disconnect()
-  }, [canLoadMore, feedPage])
+  }, [canLoadMore, fetchNextPage, feed.data])
 
-  const handleDeleted = (deletedId) => {
-    feedRequest.current++
-    moreRequest.current = null
-    setIsLoadingMoreFeed(false)
-    setFeedPosts((posts) => posts.filter((post) => (post._id || post.id) !== deletedId))
-    if (postId !== null) return
-    setIsLoadingFeed(true)
-    setFeedPage(0)
-    setHasMoreFeed(false)
-    setRetry((value) => value + 1)
+  const retry = () => {
+    if (isDetail) void detail.refetch()
+    else if (feed.isFetchNextPageError) void fetchNextPage({ cancelRefetch: false })
+    else void feed.refetch()
   }
-
-  useEffect(() => {
-    const loadFlicks = async () => {
-      try {
-        const response = await getFlicks(0)
-        setFlicks(response.data || [])
-      } catch (error) {
-        toast.error(error.message || 'Unable to load flicks.')
-      } finally {
-        setIsLoadingFlicks(false)
-      }
-    }
-
-    loadFlicks()
-  }, [])
 
   return (
     <main className="home-page">
@@ -233,17 +139,19 @@ export function Home() {
           {postId === null ? <CreatePost /> : <Link to="/home">Back to feed</Link>}
           <div className="feed-posts">
             <FeedPosts
-              loading={isLoadingFeed}
-              error={feedError}
-              posts={feedPosts}
-              flicksSection={postId === null && flicks.length > 0 && (
-                <FlicksSection key="home-flicks" flicks={flicks} isLoading={isLoadingFlicks} />
+              loading={isDetail ? detail.isPending : feed.isPending}
+              error={isDetail ? detail.isError : feed.isError}
+              posts={posts}
+              flicksSection={!isDetail && (flicks.length > 0 || preview.isError) && (
+                <FlicksSection key="home-flicks" flicks={flicks} isLoading={preview.isPending}
+                  onRetry={preview.isError ? () => void preview.refetch() : undefined} />
               )}
-              onRetry={() => setRetry((value) => value + 1)}
-              onDeleted={handleDeleted}
+              onRetry={retry}
+              onDeleted={id => removeFeedPost(client, id, isDetail ? null : homeFeedKey)}
+              onPostChanged={(id, fields) => patchFeedPost(client, id, fields)}
             />
             <div ref={feedEndRef} className="feed-end-marker" aria-hidden="true" />
-            {isLoadingMoreFeed && <PostSkeleton />}
+            {feed.isFetchingNextPage && !isDetail && <PostSkeleton />}
           </div>
         </section>
       </div>
@@ -251,9 +159,9 @@ export function Home() {
   )
 }
 
-function FeedPosts({ loading, error, posts, flicksSection, onRetry, onDeleted }) {
-  const cards = loading ? [] : posts.map((post) => (
-    <PostCard key={post._id || post.id} post={post} onDeleted={onDeleted} />
+function FeedPosts({ loading, error, posts, flicksSection, onRetry, onDeleted, onPostChanged }) {
+  const cards = loading ? [] : posts.map((post, index) => (
+    <PostCard key={post._id || post.id} post={post} onDeleted={onDeleted} onPostChanged={onPostChanged} deferMedia={index > 0} />
   ))
   if (flicksSection) cards.splice(POSTS_BEFORE_FLICKS, 0, flicksSection)
 
@@ -273,7 +181,8 @@ function FeedPosts({ loading, error, posts, flicksSection, onRetry, onDeleted })
 }
 
 export function CreatePost() {
-  const { profile, isLoading } = useProfile()
+  const { profile, isLoading, refreshProfile } = useProfile()
+  const client = useQueryClient()
   const [profileType, setProfileType] = useState('Professional')
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false)
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false)
@@ -306,6 +215,7 @@ export function CreatePost() {
     if (isSubmitting) return
     const link = typeof linkOverride === 'string' ? linkOverride : ''
     setIsSubmitting(true)
+    const token = readAuth()?.token
     try {
       const payload = {
         postType: profileType === 'Professional' ? 1 : profileType === 'Personal' ? 2 : 3,
@@ -313,8 +223,15 @@ export function CreatePost() {
         mediaType: composerMediaType(selectedFile, link, videoType),
       }
       Object.assign(payload, await uploadComposerMedia(selectedFile, link))
+      if (token !== readAuth()?.token) return
       await createPost(payload)
-      reloadAfterPost()
+      if (token !== readAuth()?.token) return
+      refreshPublishedFeeds(client, payload.mediaType)
+      void refreshProfile?.()
+      setPostText('')
+      setSelectedFile(null)
+      setVideoLink('')
+      toast.success('Post created successfully.')
     } catch (error) {
       toast.error(error.message || 'Unable to create post.')
     } finally {

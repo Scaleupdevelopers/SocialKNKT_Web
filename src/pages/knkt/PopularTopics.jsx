@@ -1,46 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { Header } from '../../layouts/Header'
-import { getTopics } from '../../action/action'
+import { topicCatalogQuery } from '../../utils/knktQueries'
 import { mergeResults } from '../../utils/helper'
 import './PopularTopics.css'
 
 export function PopularTopics() {
-  const [topics, setTopics] = useState([])
-  const [topicsLoading, setTopicsLoading] = useState(true)
-  const [error, setError] = useState(false)
-  const [retry, setRetry] = useState(0)
+  const catalog = useQuery(topicCatalogQuery)
+  const topics = mergeResults([], catalog.data?.data || [])
+  const topicsLoading = catalog.isPending
+  const error = catalog.isError
   const navigate = useNavigate()
-
-  useEffect(() => {
-    let active = true
-    getTopics()
-      .then((response) => {
-        if (active) setTopics(mergeResults([], response.data || []))
-      })
-      .catch(() => {
-        if (active) setError(true)
-      })
-      .finally(() => {
-        if (active) setTopicsLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [retry])
-
-  function retryTopics() {
-    setError(false)
-    setTopicsLoading(true)
-    setRetry((current) => current + 1)
-  }
 
   function renderFeedback() {
     if (error) {
       return (
         <p role="alert">
           Unable to load popular topics.{' '}
-          <button type="button" onClick={retryTopics}>
+          <button type="button" onClick={() => catalog.refetch()}>
             Retry popular topics
           </button>
         </p>

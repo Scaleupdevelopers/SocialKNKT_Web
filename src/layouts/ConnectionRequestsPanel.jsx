@@ -4,7 +4,7 @@ import { answerHeaderConnection } from './answerHeaderConnection'
 import { useRef, useState } from 'react'
 import { getConnectionRequests } from '../action/action'
 import { connectionsChanged, readAuth } from '../utils/helper'
-import { usePagedList } from '../utils/usePagedList'
+import { useCachedList } from '../utils/useCachedList'
 import { useProfile } from '../context/ProfileContext'
 import { AutoLoadMore, LoadingSkeleton, RequestState } from '../components/common/RequestState'
 
@@ -80,10 +80,9 @@ function RequestRow({ request, onAnswered }) {
 }
 
 export function ConnectionRequestsPanel() {
-  const list = usePagedList(getConnectionRequests)
+  const list = useCachedList(['connection-requests-panel'], getConnectionRequests, { staleTime: 15_000 })
   const { refreshProfile } = useProfile()
   function answered() {
-    list.reload()
     refreshProfile()
   }
   return (
@@ -93,7 +92,7 @@ export function ConnectionRequestsPanel() {
       </div>
       <RequestState
         loading={list.loading && !list.items.length}
-        error={list.error}
+        error={list.error && !list.items.length ? 'Unable to load requests.' : ''}
         retry={list.loadMore}
         empty={!list.items.length && 'No pending requests.'}
       >
@@ -105,12 +104,15 @@ export function ConnectionRequestsPanel() {
           />
         ))}
       </RequestState>
+      {list.error && list.items.length > 0 && (
+        <p role="alert">Unable to load requests. <button onClick={list.loadMore}>Try again</button></p>
+      )}
       {list.loading && list.items.length > 0 && (
         <LoadingSkeleton label="Loading requests…" count={2} />
       )}
       <AutoLoadMore
         hasMore={list.hasMore}
-        loading={list.loading}
+        loading={list.refreshing}
         error={list.error}
         onLoadMore={list.loadMore}
         label="Connection requests pagination"

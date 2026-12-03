@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { resendOtp, verifyOtp } from '../../action/action'
 import { AUTH_STORAGE_KEY, consumeSignup, getPendingSignupVersion } from '../../utils/helper'
+import './VerifyCode.css'
 import './VerifyAccount.css'
 
 export function VerifyAccount() {

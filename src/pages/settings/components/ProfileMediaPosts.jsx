@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { patchFeedPost } from '../../../utils/feedQueries'
 import { toast } from 'react-toastify'
 import { getAllMyFlicks, getMyAllPosts, updatePost } from '../../../action/action'
 import { AutoLoadMore, RequestState } from '../../../components/common/RequestState'
@@ -47,6 +49,7 @@ function publishedPostChanges(post, { description, postType }) {
 }
 
 export function ProfileMediaPosts({ profile, authToken, onBusy }) {
+  const client = useQueryClient()
   const userId = entityId(profile)
   const load = useCallback((page) => loadOwnedMedia(userId, page), [userId])
   const list = usePagedList(load, pageSize, entityId, newestFirst)
@@ -88,6 +91,7 @@ export function ProfileMediaPosts({ profile, authToken, onBusy }) {
       await updatePost(id, changes)
       if (!sessionMatches()) return
       list.patchItem(id, changes)
+      patchFeedPost(client, id, changes)
       setDialog(null)
       toast.success('Post updated.')
     } catch {

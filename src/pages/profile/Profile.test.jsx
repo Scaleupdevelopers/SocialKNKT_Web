@@ -1,10 +1,17 @@
 import { StrictMode } from 'react'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render as renderTest, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Profile } from './Profile'
 import { useProfile } from '../../context/ProfileContext'
 import * as api from '../../action/action'
+import { AUTH_STORAGE_KEY } from '../../utils/helper'
+import { SessionQueryProvider } from '../../context/SessionQueryProvider'
+
+function render(children) {
+  return renderTest(<SessionQueryProvider>{children}</SessionQueryProvider>)
+}
+
 
 let paginationObservers
 async function intersectPagination(label) {
@@ -21,6 +28,7 @@ async function intersectPagination(label) {
     observer.callback([entry])
     observer.callback([entry])
   })
+  return observer
 }
 
 vi.mock('../../action/action', () => ({
@@ -87,6 +95,7 @@ function mount(path = '/profile') {
   )
 }
 beforeEach(() => {
+  localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ token: 'session' }))
   vi.clearAllMocks()
   paginationObservers = new Set()
   vi.stubGlobal(
@@ -166,8 +175,9 @@ it('retries the failed posts page without dropping existing posts or skipping of
   mount()
   await intersectPagination('posts pagination')
   expect(screen.queryByRole('button', { name: /Load more/i })).not.toBeInTheDocument()
+  const retry = await screen.findByText('Retry posts')
   expect([...paginationObservers]).toHaveLength(0)
-  fireEvent.click(await screen.findByText('Retry posts'))
+  fireEvent.click(retry)
   await screen.findByText('Last post')
   expect(screen.getByText('first0')).toBeVisible()
   expect(api.getMyAllPosts.mock.calls.map((call) => call[0])).toEqual([0, 1, 1])
@@ -355,11 +365,11 @@ it.each([
     expect(region).toHaveAttribute('tabindex', '0')
     expect(region.querySelector(`[data-pagination-sentinel="${label}"]`)).toBeInTheDocument()
     expect(api[action].mock.calls.map(([page]) => page)).toEqual([0, 1])
-    expect(within(region).getByRole('status', { name: loadingLabel })).toBeInTheDocument()
+    expect(await within(region).findByRole('status', { name: loadingLabel })).toBeInTheDocument()
     expect(region.querySelectorAll('.profile-media-cell, video')).toHaveLength(10)
     expect(screen.queryByRole('button', { name: /Load more/i })).not.toBeInTheDocument()
     await act(async () => finish({ data: [{ id: 'last', media: '/last.png' }] }))
-    expect(within(region).queryByRole('status', { name: loadingLabel })).not.toBeInTheDocument()
+    await waitFor(() => expect(within(region).queryByRole('status', { name: loadingLabel })).not.toBeInTheDocument())
     expect(region.querySelectorAll('.profile-media-cell, video')).toHaveLength(11)
   },
 )
@@ -571,8 +581,10 @@ it('continues pagination past saved non-flick posts and deduplicates flicks', as
   fireEvent.click(await screen.findByRole('button', { name: 'Saved Flicks' }))
   await intersectPagination('flicks pagination')
   await screen.findByLabelText('Preview Flick 1')
+  const observer = await intersectPagination('flicks pagination')
+  await waitFor(() => expect(paginationObservers.has(observer)).toBe(false))
   await intersectPagination('flicks pagination')
-  await intersectPagination('flicks pagination')
+  await waitFor(() => expect(api.getSavedPosts).toHaveBeenCalledTimes(4))
   expect(screen.getAllByLabelText(/Preview Flick/)).toHaveLength(1)
   expect(api.getSavedPosts.mock.calls.map(call => call[0])).toEqual([0, 1, 2, 3])
 })

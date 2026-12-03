@@ -1,9 +1,14 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { SessionQueryProvider } from '../../context/SessionQueryProvider'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Home } from './Home'
 import { Knkt } from '../knkt/Knkt'
 import { getPost, getThread, getPosts, getThreads } from '../../action/action'
+
+function renderWithSession(children) {
+  return render(<SessionQueryProvider>{children}</SessionQueryProvider>)
+}
 
 vi.mock('../../layouts/Header', () => ({ Header: () => null }))
 vi.mock('../../context/ProfileContext', () => ({ useProfile: () => ({ profile: {} }) }))
@@ -43,7 +48,7 @@ it('loads a selected post without requesting the ordinary feed and ignores old r
         })
       : Promise.resolve({ data: { id: 'new', description: 'New post' } }),
   )
-  render(
+  renderWithSession(
     <MemoryRouter initialEntries={['/home?postId=old']}>
       <Navigation />
       <Home />
@@ -59,7 +64,7 @@ it('shows a safe failure and retries a post deep link', async () => {
   getPost
     .mockRejectedValueOnce(new Error('internal error'))
     .mockResolvedValueOnce({ data: { id: 'a', description: 'Recovered post' } })
-  render(
+  renderWithSession(
     <MemoryRouter initialEntries={['/home?postId=a']}>
       <Home />
     </MemoryRouter>,
@@ -78,7 +83,7 @@ it('opens a directly linked KNKT thread without an in-page back button', async (
       topic: [],
     },
   })
-  render(
+  renderWithSession(
     <MemoryRouter initialEntries={['/knkt?threadId=thread1']}>
       <Knkt />
     </MemoryRouter>,

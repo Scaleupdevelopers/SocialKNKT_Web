@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render as renderTest, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Search } from './Search'
@@ -43,7 +43,7 @@ it('replaces results after the header changes the URL query', async () => {
   fireEvent.click(screen.getByText('New query'))
   await screen.findByText('Result new')
   expect(screen.queryByText('Result old')).toBeNull()
-  expect(searchContent).toHaveBeenLastCalledWith('people', 'new', 0)
+  expect(searchContent).toHaveBeenLastCalledWith('people', 'new', 0, expect.any(AbortSignal))
   fireEvent.click(screen.getByText('Connect'))
   await screen.findByText('Request sent')
   expect(sendConnection).toHaveBeenCalledExactlyOnceWith('new', 'initial')
@@ -98,10 +98,16 @@ it('retries the same failed page and keeps existing results', async () => {
   await screen.findByText('Last person')
   expect(screen.getByText('Person 0')).toBeTruthy()
   await waitFor(() =>
-    expect(searchContent).toHaveBeenLastCalledWith('people', 'person', 1),
+    expect(searchContent).toHaveBeenLastCalledWith('people', 'person', 1, expect.any(AbortSignal)),
   )
   expect(searchContent.mock.calls.map((call) => call[2])).toEqual([0, 1, 1])
 })
+import { SessionQueryProvider } from '../../context/SessionQueryProvider'
+
+function render(children) {
+  return renderTest(<SessionQueryProvider>{children}</SessionQueryProvider>)
+}
+
 
 it('has only the four design categories and no page search form or thread request', async () => {
   searchContent.mockResolvedValue({ data: [] })

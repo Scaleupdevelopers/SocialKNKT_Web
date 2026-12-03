@@ -40,7 +40,7 @@ export function readAuth() {
   }
 }
 
-export const request = async (path, data, method, allowFailure = false) => {
+export const request = async (path, data, method, allowFailure = false, signal) => {
   const loginData = readAuth()
   const headers = { 'Content-Type': 'application/json' }
 
@@ -58,6 +58,9 @@ export const request = async (path, data, method, allowFailure = false) => {
   }
 
   const controller = new AbortController()
+  const abort = () => controller.abort()
+  if (signal?.aborted) abort()
+  else signal?.addEventListener('abort', abort, { once: true })
   const timeout = setTimeout(() => controller.abort(), 30000)
   requestOptions.signal = controller.signal
   try {
@@ -74,6 +77,7 @@ export const request = async (path, data, method, allowFailure = false) => {
     return responseData
   } finally {
     clearTimeout(timeout)
+    signal?.removeEventListener('abort', abort)
   }
 }
 
@@ -101,7 +105,7 @@ export const postRequest = async (path, data) => request(path, data, 'POST')
 export const putRequest = async (path, data) => request(path, data, 'PUT')
 export const PatchRequest = async (path, data) => request(path, data, 'PATCH')
 export const deleteRequest = async (path, data) => request(path, data, 'DELETE')
-export const getRequest = async (path, data) => request(path, data, 'GET')
+export const getRequest = async (path, data, signal) => request(path, data, 'GET', false, signal)
 export const getRequestAllowFailure = async (path, data) => request(path, data, 'GET', true)
 
 export const connectionsChanged = () => window.dispatchEvent(new Event('connections-change'))

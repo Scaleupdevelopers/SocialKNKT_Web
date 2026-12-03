@@ -8,7 +8,7 @@ const sample = {
   id: oldId, userId: me, description: 'Old photo', postType: 1, media: image, mediaType: 'image',
 }
 async function mockMediaApi(page, {
-  failFirstRead = false, failFirstUpdate = false, beforeUpdateResponse,
+  failFirstRead = false, failFirstUpdate = false, beforeUpdateResponse, onHomeRead,
 } = {}) {
   await mockApi(page, {
     resume: 'https://example.test/resume.pdf',
@@ -49,6 +49,10 @@ async function mockMediaApi(page, {
     if (['POST', 'DELETE'].includes(request.method())) {
       changes.push({ method: request.method() })
       return route.abort()
+    }
+    if (request.method() === 'GET' && onHomeRead) {
+      onHomeRead()
+      return route.fulfill({ json: { status: true, data: [posts[0]] } })
     }
     if (request.method() === 'PUT') {
       const { postId, ...fields } = request.postDataJSON()
@@ -232,6 +236,28 @@ test('edit profile Media saves edits directly from the published post dialog', a
   await cleared.click()
   await expect(caption).toHaveValue('')
   await expect(dialog.getByRole('button', { name: 'Audience: Both', exact: true })).toBeVisible()
+})
+
+test('edit profile Media updates the warm Home cache after saving a caption', async ({ page }) => {
+  let homeReads = 0
+  await mockMediaApi(page, { onHomeRead: () => { homeReads += 1 } })
+  await page.clock.setFixedTime(new Date('2026-12-03T06:30:00Z'))
+  const navigation = page.getByRole('navigation', { name: 'Primary navigation' })
+  await page.goto('/home')
+  await expect(page.getByText('Old photo', { exact: true })).toBeVisible()
+  await navigation.getByRole('button', { name: 'Profile', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit Profile', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Edit profile sections' })
+    .getByRole('button', { name: 'Media', exact: true }).click()
+  await page.getByRole('button', { name: 'Preview Old photo', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Post' })
+  await dialog.getByRole('textbox', { name: 'Caption' }).fill('Caption edited from Media')
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await navigation.getByRole('button', { name: 'Home', exact: true }).click()
+  await expect(page.getByText('Caption edited from Media', { exact: true })).toBeVisible()
+  expect(homeReads).toBe(1)
 })
 
 test('edit profile Media retries a failed read', async ({ page }) => {

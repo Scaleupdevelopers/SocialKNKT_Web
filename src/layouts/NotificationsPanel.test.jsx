@@ -1,9 +1,19 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render as renderTest, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { NotificationsPanel } from './NotificationsPanel'
 import { answerHeaderConnection } from './answerHeaderConnection'
 import { answerConnection, getNotifications, getPostComment } from '../action/action'
+import { SessionQueryProvider } from '../context/SessionQueryProvider'
+
+function render(children) {
+  const wrap = element => <SessionQueryProvider>{element}</SessionQueryProvider>
+  const result = renderTest(wrap(children))
+  return { ...result, rerender: element => result.rerender(wrap(element)) }
+}
+
+
+vi.mock('../context/ProfileContext', () => ({ useProfile: () => ({}) }))
 
 vi.mock('../action/action', () => ({ getNotifications: vi.fn(), getPostComment: vi.fn(), answerConnection: vi.fn() }))
 
@@ -46,6 +56,46 @@ beforeEach(() => {
       disconnect() {}
     },
   )
+})
+
+it('reads only page zero when reopening a previously paginated notifications panel', async () => {
+  const rows = Array.from({ length: 10 }, (_, index) => ({ ...notification, id: String(index) }))
+  getNotifications
+    .mockResolvedValueOnce({ data: rows })
+    .mockResolvedValueOnce({ data: [{ ...notification, id: 'last', user1: { fname: 'Older' } }] })
+    .mockResolvedValueOnce({ data: [{ ...notification, id: 'new', user1: { fname: 'Newer' } }] })
+  const panel = open => <MemoryRouter>{open && <NotificationsPanel onClose={() => {}} />}</MemoryRouter>
+  const { rerender } = render(panel(true))
+  await screen.findAllByText('Test liked your comment.')
+  await waitFor(() => expect(intersect).toBeTypeOf('function'))
+  act(() => intersect([{ isIntersecting: true }]))
+  await screen.findByText('Older liked your comment.')
+  rerender(panel(false))
+  rerender(panel(true))
+  expect(screen.getAllByText('Test liked your comment.')).toHaveLength(10)
+  await screen.findByText('Newer liked your comment.')
+  expect(getNotifications.mock.calls.map(([page]) => page)).toEqual([0, 1, 0])
+})
+
+it('supersedes a pending older page with the explicit read on reopen', async () => {
+  const rows = Array.from({ length: 10 }, (_, index) => ({ ...notification, id: String(index) }))
+  let release
+  getNotifications
+    .mockResolvedValueOnce({ data: rows })
+    .mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
+    .mockResolvedValueOnce({ data: [{ ...notification, id: 'new', user1: { fname: 'Newer' } }] })
+  const panel = open => <MemoryRouter>{open && <NotificationsPanel onClose={() => {}} />}</MemoryRouter>
+  const { rerender } = render(panel(true))
+  await screen.findAllByText('Test liked your comment.')
+  await waitFor(() => expect(intersect).toBeTypeOf('function'))
+  act(() => intersect([{ isIntersecting: true }]))
+  await waitFor(() => expect(release).toBeTypeOf('function'))
+  rerender(panel(false))
+  rerender(panel(true))
+  await screen.findByText('Newer liked your comment.')
+  await act(async () => release({ data: [{ ...notification, id: 'old', user1: { fname: 'Old page' } }] }))
+  expect(screen.queryByText('Old page liked your comment.')).not.toBeInTheDocument()
+  expect(getNotifications.mock.calls.map(([page]) => page)).toEqual([0, 1, 0])
 })
 
 it('automatically pages notifications and stops observing after failure until retry', async () => {

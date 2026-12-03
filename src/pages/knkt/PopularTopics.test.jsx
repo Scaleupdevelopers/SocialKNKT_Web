@@ -3,6 +3,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { PopularTopics } from './PopularTopics'
 import { getPopularTopics, getTopics } from '../../action/action'
+import { SessionQueryProvider } from '../../context/SessionQueryProvider'
+
 
 vi.mock('../../layouts/Header', () => ({ Header: () => null }))
 vi.mock('../../action/action', () => ({ getPopularTopics: vi.fn(), getTopics: vi.fn() }))
@@ -13,12 +15,14 @@ function Destination() {
 
 function setup() {
   return render(
-    <MemoryRouter initialEntries={['/knkt/topics']}>
-      <Routes>
-        <Route path="/knkt/topics" element={<PopularTopics />} />
-        <Route path="/knkt" element={<Destination />} />
-      </Routes>
-    </MemoryRouter>,
+    <SessionQueryProvider>
+      <MemoryRouter initialEntries={['/knkt/topics']}>
+        <Routes>
+          <Route path="/knkt/topics" element={<PopularTopics />} />
+          <Route path="/knkt" element={<Destination />} />
+        </Routes>
+      </MemoryRouter>
+    </SessionQueryProvider>,
   )
 }
 

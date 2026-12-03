@@ -4,7 +4,7 @@ import { answerHeaderConnection } from './answerHeaderConnection'
 import { useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { getNotifications, getPostComment } from '../action/action'
-import { usePagedList } from '../utils/usePagedList'
+import { useCachedList } from '../utils/useCachedList'
 import { AutoLoadMore, LoadingSkeleton, RequestState } from '../components/common/RequestState'
 import { connectionsChanged, readAuth } from '../utils/helper'
 
@@ -212,19 +212,24 @@ function NotificationFeedback({ state, unavailable }) {
     return <small role="alert">Unable to open notification. Select it to retry.</small>
   return null
 }
-const loadNotifications = async (page) => {
+const loadNotifications = async (page, signal) => {
   const token = readAuth()?.token
-  const response = await getNotifications(page)
+  const response = await getNotifications(page, signal)
   if (token === readAuth()?.token)
     window.dispatchEvent(new CustomEvent('notifications-read', { detail: { token } }))
   return response
 }
+const notificationsKey = ['notifications-panel']
+
 export function NotificationsPanel({ onClose }) {
-  const list = usePagedList(loadNotifications)
+  const list = useCachedList(notificationsKey, loadNotifications, {
+    staleTime: 15_000, refreshFirstPageOnMount: true,
+  })
   const [answers, setAnswers] = useState({})
   function requestAnswered(id, status) {
     if (status >= 1 && status <= 4) {
       setAnswers((current) => ({ ...current, [id]: Number(status) }))
+      list.patch(row => row.entityId === id, { connectionStatus: Number(status) })
     } else {
       list.reload()
     }
@@ -243,7 +248,7 @@ export function NotificationsPanel({ onClose }) {
       </div>
       <RequestState
         loading={list.loading && !list.items.length}
-        error={list.error}
+        error={list.error && !list.items.length ? 'Unable to load notifications.' : ''}
         retry={list.loadMore}
         empty={!list.items.length && 'No notifications yet.'}
       >
@@ -262,12 +267,15 @@ export function NotificationsPanel({ onClose }) {
           ))}
         </div>
       </RequestState>
+      {list.error && list.items.length > 0 && (
+        <p role="alert">Unable to load notifications. <button onClick={list.loadMore}>Try again</button></p>
+      )}
       {list.loading && list.items.length > 0 && (
         <LoadingSkeleton label="Loading notifications…" count={2} />
       )}
       <AutoLoadMore
         hasMore={list.hasMore}
-        loading={list.loading}
+        loading={list.refreshing}
         error={list.error}
         onLoadMore={list.loadMore}
         label="Notifications pagination"

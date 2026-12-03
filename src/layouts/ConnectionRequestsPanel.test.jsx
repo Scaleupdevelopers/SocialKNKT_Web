@@ -1,4 +1,4 @@
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render as renderTest, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { ConnectionRequestsPanel } from './ConnectionRequestsPanel'
@@ -80,6 +80,14 @@ it('keeps declined request visible on failure and can retry', async () => {
   await screen.findByText('No pending requests.')
   expect(answerConnection).toHaveBeenLastCalledWith('rel', 4)
 })
+import { SessionQueryProvider } from '../context/SessionQueryProvider'
+
+function render(children) {
+  const wrap = element => <SessionQueryProvider>{element}</SessionQueryProvider>
+  const result = renderTest(wrap(children))
+  return { ...result, rerender: element => result.rerender(wrap(element)) }
+}
+
 
 
 it('shows the timestamp and accepts a typed request through its dropdown', async () => {

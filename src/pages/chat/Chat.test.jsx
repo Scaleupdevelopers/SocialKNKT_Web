@@ -3,7 +3,7 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
+  render as renderTest,
   renderHook,
   screen,
   waitFor,
@@ -17,6 +17,14 @@ import { mergeMessages } from './chatModel'
 import * as api from '../../action/action'
 import { useProfile } from '../../context/ProfileContext'
 import { createChatSocket as io } from './chatTransport'
+import { SessionQueryProvider } from '../../context/SessionQueryProvider'
+
+function render(children) {
+  const wrap = element => <SessionQueryProvider>{element}</SessionQueryProvider>
+  const result = renderTest(wrap(children))
+  return { ...result, rerender: element => result.rerender(wrap(element)) }
+}
+
 
 vi.mock('../../action/action', () => ({
   getChatRooms: vi.fn(),
@@ -201,7 +209,7 @@ describe('chat flow', () => {
     await act(async () =>
       finishRooms({ data: [{ id: 'a', user: { id: 'other', fname: 'Alice' } }] }),
     )
-    fireEvent.click(screen.getByRole('button', { name: /Alice/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Alice/ }))
     expect(screen.getByRole('status', { name: 'Loading messages…' })).toHaveClass(
       'loading-skeleton-chat-history',
     )
@@ -671,6 +679,33 @@ it('updates the inbox for a new message without opening a conversation', async (
   expect(sockets).toHaveLength(0)
 })
 
+it('restores a warm inbox and supersedes an old snapshot after reconnect and a live message', async () => {
+  const { rerender } = render(<Chat />)
+  await screen.findByText('Hello')
+  rerender(<div />)
+  rerender(<Chat />)
+  expect(screen.getByText('Hello')).toBeVisible()
+  expect(api.getChatRooms).toHaveBeenCalledTimes(1)
+  let finishOld
+  api.getChatRooms.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve }))
+  const socket = inboxSockets.at(-1)
+  act(() => socket.handlers.connect())
+  await waitFor(() => expect(finishOld).toBeTypeOf('function'))
+  expect(screen.getByText('Hello')).toBeVisible()
+
+  api.getChatRooms.mockResolvedValueOnce({ data: [{
+    id: 'a', user: { id: 'other', fname: 'Alice' }, lastMessage: 'Live preview', unread: true,
+  }] })
+  act(() => socket.handlers.inbox())
+  await screen.findByText('Live preview')
+  await act(async () => finishOld({ data: [{
+    id: 'a', user: { id: 'other', fname: 'Alice' }, lastMessage: 'Obsolete preview',
+  }] }))
+  expect(screen.getByText('Live preview')).toBeVisible()
+  expect(screen.queryByText('Obsolete preview')).not.toBeInTheDocument()
+  expect(api.getChatRooms).toHaveBeenCalledTimes(3)
+})
+
 it('reports and blocks the selected chat participant through confirmation dialogs', async () => {
   api.reportUser.mockResolvedValue({})
   api.blockUser.mockResolvedValue({})
@@ -967,6 +1002,20 @@ it('recovers a multi-page disconnect gap without committing an interrupted check
   expect(api.getChatMessages.mock.calls.filter(([, , limit, cursor]) => limit === 50 && !cursor)).toHaveLength(2)
 })
 
+it('shows a favorite confirmed while the inbox was closed without reloading rooms', async () => {
+  let finish
+  api.setChatFavorite.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  const { rerender } = render(<Chat />)
+  fireEvent.click(await screen.findByRole('button', { name: /^Alice/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Favorite chat' }))
+  rerender(<div />)
+  await act(async () => finish({ data: { isFavorite: true } }))
+  rerender(<Chat />)
+  fireEvent.click(screen.getByRole('button', { name: /^Alice/ }))
+  expect(screen.getByRole('button', { name: 'Favorite chat' })).toHaveAttribute('aria-pressed', 'true')
+  expect(api.getChatRooms).toHaveBeenCalledTimes(1)
+})
+
 it('finishes a queued unfavorite after leaving the inbox in the same session', async () => {
   let finish
   api.setChatFavorite
@@ -1015,14 +1064,14 @@ it('retries a failed reconnect from the newest history page', async () => {
 it('keeps one favorite queue when leaving and returning during a pending save', async () => {
   let finish
   api.setChatFavorite.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
-  const first = render(<Chat />)
+  const { rerender } = render(<Chat />)
   const open = async () => fireEvent.click(await screen.findByRole('button', { name: /^Alice/ }))
   const star = () => screen.getByRole('button', { name: 'Favorite chat' })
   await open()
   fireEvent.click(star())
   fireEvent.click(star())
-  first.unmount()
-  render(<Chat />)
+  rerender(<div />)
+  rerender(<Chat />)
   await open()
   expect(star()).toHaveAttribute('aria-pressed', 'false')
   fireEvent.click(star())
@@ -1032,5 +1081,5 @@ it('keeps one favorite queue when leaving and returning during a pending save', 
   ] })
   await act(async () => finish({ data: { isFavorite: true } }))
   expect(api.setChatFavorite.mock.calls).toEqual([['a', true]])
-  expect(star()).toHaveAttribute('aria-pressed', 'true')
+  await waitFor(() => expect(star()).toHaveAttribute('aria-pressed', 'true'))
 })

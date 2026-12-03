@@ -1,22 +1,22 @@
-import { reloadAfterPost } from '../components/common/AppToast'
 import { PostAttachmentPreview } from '../components/modals/PostAttachmentPreview'
 import { PostComposerDialog, PostComposerUser, PostComposerEditor } from '../components/modals/PostComposerContent'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AskShareModal } from '../components/modals/AskShareModal/AskShareModal'
-import { AUTH_STORAGE_KEY } from '../utils/helper'
+import { AUTH_STORAGE_KEY, readAuth } from '../utils/helper'
+import { useQueryClient } from '@tanstack/react-query'
+import { refreshPublishedFeeds } from '../utils/feedQueries'
 import './Header.css'
 import { useProfile } from '../context/ProfileContext'
 import {
   createPost,
   uploadFile,
-  getConnectionCount,
-  getNotificationCount,
 } from '../action/action'
 import { createPdfThumbnail } from '../utils/pdfThumbnail'
 import { toast } from 'react-toastify'
 import { ConnectionRequestsPanel } from './ConnectionRequestsPanel'
 import { NotificationsPanel } from './NotificationsPanel'
+import { useHeaderCounts } from './useHeaderCounts'
 
 async function uploadComposerMedia(file, link) {
   if (link.trim()) {
@@ -261,7 +261,8 @@ function HeaderAction({ label, icon, count, current, expanded, onClick }) {
 }
 
 function PostComposerModal({ onClose, onQuestionCreated }) {
-  const { profile, isLoading } = useProfile()
+  const { profile, isLoading, refreshProfile } = useProfile()
+  const client = useQueryClient()
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false)
   const [profileType, setProfileType] = useState('Professional')
   const [postText, setPostText] = useState('')
@@ -308,6 +309,7 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
     if (isSubmitting) return
     const link = typeof linkOverride === 'string' ? linkOverride : ''
     setIsSubmitting(true)
+    const token = readAuth()?.token
     try {
       const payload = {
         postType: profileType === 'Professional' ? 1 : profileType === 'Personal' ? 2 : 3,
@@ -316,8 +318,13 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
       }
 
       Object.assign(payload, await uploadComposerMedia(selectedFile, link))
+      if (token !== readAuth()?.token) return
       await createPost(payload)
-      reloadAfterPost()
+      if (token !== readAuth()?.token) return
+      refreshPublishedFeeds(client, payload.mediaType)
+      void refreshProfile?.()
+      onClose()
+      toast.success('Post created successfully.')
     } catch (error) {
       toast.error(error.message || 'Unable to create post.')
     } finally {
@@ -506,48 +513,6 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
       {renderVideoLink()}
     </>
   )
-}
-
-function useHeaderCounts() {
-  const { authToken } = useProfile()
-  const [counts, setCounts] = useState({ connections: 0, notifications: 0 })
-  useEffect(() => {
-    let active = true
-    let request = 0
-    async function refresh() {
-      const id = ++request
-      if (!authToken) return
-      const results = await Promise.allSettled([getConnectionCount(), getNotificationCount()])
-      if (!active || id !== request) return
-      setCounts((current) => ({
-        connections:
-          results[0].status === 'fulfilled'
-            ? Number(results[0].value.data) || 0
-            : current.connections,
-        notifications:
-          results[1].status === 'fulfilled'
-            ? Number(results[1].value.data) || 0
-            : current.notifications,
-      }))
-    }
-    const read = (event) => {
-      if (event.detail?.token === authToken) {
-        request++
-        setCounts((current) => ({ ...current, notifications: 0 }))
-      }
-    }
-    refresh()
-    window.addEventListener('focus', refresh)
-    window.addEventListener('connections-change', refresh)
-    window.addEventListener('notifications-read', read)
-    return () => {
-      active = false
-      window.removeEventListener('focus', refresh)
-      window.removeEventListener('connections-change', refresh)
-      window.removeEventListener('notifications-read', read)
-    }
-  }, [authToken])
-  return counts
 }
 
 function HeaderSearch({ search }) {

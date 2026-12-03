@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render as renderTest, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Knkt } from './Knkt'
@@ -13,6 +13,12 @@ import {
 } from '../../action/action'
 import { toast } from 'react-toastify'
 import { AUTH_STORAGE_KEY } from '../../utils/helper'
+import { SessionQueryProvider } from '../../context/SessionQueryProvider'
+
+function render(children) {
+  return renderTest(<SessionQueryProvider>{children}</SessionQueryProvider>)
+}
+
 
 vi.mock('react-toastify', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -119,19 +125,18 @@ it('handles a topics failure and retries inside the composer without losing the 
   expect(getTopics).toHaveBeenCalledTimes(2)
 })
 
-it('ignores a stale topics result after effect cleanup', async () => {
-  const old = deferred()
-  getTopics.mockReturnValueOnce(old.promise)
+it('shares the pending topics read across StrictMode effect replay', async () => {
+  const read = deferred()
+  getTopics.mockReturnValueOnce(read.promise)
   setup({ strict: true })
   openComposer()
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Choose categories' })).toBeEnabled(),
-  )
-  fireEvent.click(screen.getByRole('button', { name: 'Choose categories' }))
-  await screen.findByText('Technology')
-  await act(async () => old.resolve({ data: [{ id: 'old', topic: 'Old topic' }] }))
-  expect(screen.getByText('Technology')).toBeVisible()
-  expect(screen.queryByText('Old topic')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Choose categories' })).toBeDisabled()
+  await act(async () => read.resolve({ data: [{ id: 'topic', topic: 'Technology' }] }))
+  const categories = screen.getByRole('button', { name: 'Choose categories' })
+  await waitFor(() => expect(categories).toBeEnabled())
+  fireEvent.click(categories)
+  expect(await screen.findByText('Technology')).toBeVisible()
+  expect(getTopics).toHaveBeenCalledTimes(1)
 })
 
 it('keeps newer location suggestions when an older request resolves later', async () => {

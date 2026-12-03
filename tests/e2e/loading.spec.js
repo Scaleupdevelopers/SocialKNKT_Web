@@ -303,11 +303,12 @@ test('KNKT keeps threads while its scroll pagination is pending', async ({ page 
     })),
   )
   await page.goto('/knkt')
-  await expect(page.getByText('Synthetic question 0', { exact: true })).toBeAttached()
-  await page.getByText('Synthetic question 9', { exact: true }).scrollIntoViewIfNeeded()
+  const feed = page.locator('.knkt-threads')
+  await expect(feed.getByText('Synthetic question 0', { exact: true })).toBeAttached()
+  await feed.getByText('Synthetic question 9', { exact: true }).scrollIntoViewIfNeeded()
   const loading = page.getByLabel('Loading more threads', { exact: true })
   await visibleShimmer(loading)
-  await expect(page.getByText('Synthetic question 0', { exact: true })).toBeAttached()
+  await expect(feed.getByText('Synthetic question 0', { exact: true })).toBeAttached()
   await finish(
     [0, 10].map((index) => ({
       _id: `thread-${index}`,
@@ -319,8 +320,8 @@ test('KNKT keeps threads while its scroll pagination is pending', async ({ page 
     })),
   )
   await expect(loading).toBeHidden()
-  await expect(page.getByText('Synthetic question 0', { exact: true })).toHaveCount(1)
-  await expect(page.getByText('Synthetic question 10', { exact: true })).toHaveCount(1)
+  await expect(feed.getByText('Synthetic question 0', { exact: true })).toHaveCount(1)
+  await expect(feed.getByText('Synthetic question 10', { exact: true })).toHaveCount(1)
 })
 
 test('shimmer replaces initial and pagination text without removing loaded connections', async ({

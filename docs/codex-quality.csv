@@ -33,3 +33,8 @@ date,task,rework_cycles,known_escaped_defects,human_intervention_minutes,evidenc
 2026-12-02,Right-side KNKT Ask a question card,unknown,unknown,unknown,docs/verification.md;knkt-questions.spec.js;synthetic before-after screenshots
 2026-12-02,Edit existing posts from Edit Profile Media,unknown,unknown,unknown,docs/verification.md;profile-media.spec.js;synthetic before-after screenshots
 2026-12-02,Open published media for direct caption and audience edits,unknown,unknown,unknown,docs/verification.md;profile-media.spec.js;live staging API and synthetic captures
+2026-12-03,Reduce initial web route and Home feed media loading,unknown,unknown,unknown,docs/verification.md;test-results/web-load-benchmark-6ec4762
+2026-12-03,Session-scoped header count cache,1,unknown,unknown,docs/verification.md;header-count-cache.spec.js;synthetic before-after captures
+2026-12-03,Session-scoped Home and Flicks cache,2,unknown,unknown,docs/verification.md;feed-cache.spec.js;synthetic before-after captures
+2026-12-03,Session-scoped KNKT Profile and Search cache,unknown,unknown,unknown,docs/verification.md;discovery-cache.spec.js;phase browser runs
+2026-12-03,Session-scoped header panels and chat inbox cache,unknown,unknown,unknown,docs/verification.md;inbox-panel-cache.spec.js;phase browser runs

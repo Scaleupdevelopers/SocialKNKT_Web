@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { SessionQueryProvider } from '../../context/SessionQueryProvider'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Flicks } from './Flicks'
@@ -27,6 +28,10 @@ async function intersectPagination() {
     observer.callback([entry])
     observer.callback([entry])
   })
+}
+
+function renderWithSession(children) {
+  return render(<SessionQueryProvider>{children}</SessionQueryProvider>)
 }
 
 vi.mock('../../layouts/Header', () => ({ Header: () => null }))
@@ -72,7 +77,7 @@ it('updates the visible flick comment count after a successful comment', async (
   })
   getComments.mockResolvedValue({ data: [], totalCount: 0 })
   commentPost.mockResolvedValue({ data: { id: 'comment-1', comment: 'New comment' } })
-  render(
+  renderWithSession(
     <MemoryRouter>
       <Flicks />
     </MemoryRouter>,
@@ -103,7 +108,7 @@ it('batches visible flicks and does not count repeated visibility', async () => 
       { id: 'flick-1', description: 'Visible flick', media: 'https://example.test/flick.mp4' },
     ],
   })
-  render(
+  renderWithSession(
     <MemoryRouter>
       <Flicks />
     </MemoryRouter>,
@@ -123,11 +128,11 @@ it('batches visible flicks and does not count repeated visibility', async () => 
   expect(recordPostViews).toHaveBeenCalledExactlyOnceWith(['flick-1'])
 })
 it('retains a flick after deletion failure and removes it after retry without reloading', async () => {
-  getFlicks.mockResolvedValue({
-    data: [{ id: 'mine', userId: 'viewer', description: 'My flick' }],
-  })
+  getFlicks
+    .mockResolvedValueOnce({ data: [{ id: 'mine', userId: 'viewer', description: 'My flick' }] })
+    .mockResolvedValueOnce({ data: [] })
   deletePost.mockRejectedValueOnce(new Error()).mockResolvedValueOnce({ status: true })
-  render(
+  renderWithSession(
     <MemoryRouter>
       <Flicks />
     </MemoryRouter>,
@@ -151,13 +156,14 @@ it('removes by ID when overlapping pagination replaces a flick during deletion',
       data: [mine, ...Array.from({ length: 9 }, (_, index) => ({ id: `other-${index}` }))],
     })
     .mockResolvedValueOnce({ data: [{ ...mine, description: 'Refreshed flick' }] })
+    .mockResolvedValueOnce({ data: Array.from({ length: 9 }, (_, index) => ({ id: `other-${index}` })) })
   let resolve
   deletePost.mockReturnValueOnce(
     new Promise((done) => {
       resolve = done
     }),
   )
-  render(
+  renderWithSession(
     <MemoryRouter>
       <Flicks />
     </MemoryRouter>,
@@ -169,7 +175,7 @@ it('removes by ID when overlapping pagination replaces a flick during deletion',
   await intersectPagination()
   await screen.findByText('Refreshed flick')
   await act(async () => resolve({ status: true }))
-  expect(screen.queryByText('Refreshed flick')).toBeNull()
+  await waitFor(() => expect(screen.queryByText('Refreshed flick')).toBeNull())
 })
 it('loads the next page, retries its failure, and deduplicates overlap', async () => {
   const first = Array.from({ length: 10 }, (_, i) => ({
@@ -184,7 +190,7 @@ it('loads the next page, retries its failure, and deduplicates overlap', async (
     .mockResolvedValueOnce({
       data: [first[0], { _id: '10', description: 'Next flick', media: '/video.mp4' }],
     })
-  render(
+  renderWithSession(
     <MemoryRouter>
       <Flicks />
     </MemoryRouter>,
@@ -194,7 +200,7 @@ it('loads the next page, retries its failure, and deduplicates overlap', async (
   fireEvent.click(await screen.findByText('Retry'))
   await screen.findByText('Next flick')
   expect(screen.getAllByText('Flick 0')).toHaveLength(1)
-  expect(getFlicks).toHaveBeenLastCalledWith(1, 10)
+  expect(getFlicks).toHaveBeenLastCalledWith(1, 10, expect.any(AbortSignal))
   expect(screen.queryByText('Load more flicks')).toBeNull()
 })
 it('restarts offset pagination after deletion and ignores an older in-flight page', async () => {
@@ -215,7 +221,7 @@ it('restarts offset pagination after deletion and ignores an older in-flight pag
     rows = rows.slice(1)
     return { status: true }
   })
-  render(
+  renderWithSession(
     <MemoryRouter>
       <Flicks />
     </MemoryRouter>,
@@ -228,18 +234,17 @@ it('restarts offset pagination after deletion and ignores an older in-flight pag
   await waitFor(() => expect(screen.queryByText('Offset flick 0')).toBeNull())
   await act(async () => oldPage({ data: [{ id: '0', description: 'Offset flick 0' }] }))
   expect(screen.queryByText('Offset flick 0')).toBeNull()
-  await intersectPagination()
   await screen.findByText('Offset flick 10')
-  expect(getFlicks).toHaveBeenLastCalledWith(0, 10)
+  expect(getFlicks.mock.calls.map(([page]) => page)).toEqual([0, 1, 0])
 })
 it('reads saved records without calling the ordinary feed or inventing an unsave', async () => {
   getSavedPosts.mockResolvedValue({ data: [] })
-  render(
+  renderWithSession(
     <MemoryRouter initialEntries={['/flicks?saved=true']}>
       <Flicks />
     </MemoryRouter>,
   )
-  await waitFor(() => expect(getSavedPosts).toHaveBeenCalledWith(0, 10))
+  await waitFor(() => expect(getSavedPosts).toHaveBeenCalledWith(0, 10, expect.any(AbortSignal)))
   expect(getFlicks).not.toHaveBeenCalled()
   expect(await screen.findByRole('heading', { name: 'No saved flicks yet' })).toBeTruthy()
 })
@@ -252,7 +257,7 @@ it('passes flick ownership to comment moderation while preserving reporting', as
     data: [{ id: 'comment', userId: 'other', comment: 'Other member comment' }],
     totalCount: 1,
   })
-  render(
+  renderWithSession(
     <MemoryRouter>
       <Flicks />
     </MemoryRouter>,
@@ -281,7 +286,7 @@ it.each([false, true])(
           finish = resolve
         }),
     )
-    render(
+    renderWithSession(
       <MemoryRouter initialEntries={[`/flicks?saved=${saved}`]}>
         <Flicks />
       </MemoryRouter>,
@@ -289,7 +294,7 @@ it.each([false, true])(
     await intersectPagination()
     expect(read.mock.calls.map(([page]) => page)).toEqual([0, 1])
     expect(screen.getByText('First 0')).toBeInTheDocument()
-    expect(screen.getByRole('status', { name: 'Loading more flicks…' })).toBeInTheDocument()
+    expect(await screen.findByRole('status', { name: 'Loading more flicks…' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Load more/i })).not.toBeInTheDocument()
     await act(async () =>
       finish({
@@ -297,7 +302,7 @@ it.each([false, true])(
       }),
     )
     expect(screen.getAllByText('First 0')).toHaveLength(1)
-    expect(screen.getByText('Last flick')).toBeInTheDocument()
+    expect(await screen.findByText('Last flick')).toBeInTheDocument()
     expect(
       screen.queryByRole('status', { name: 'Loading more flicks…' }),
     ).not.toBeInTheDocument()
@@ -329,7 +334,7 @@ it('resets pagination when switching to saved flicks and ignores pending feed re
   getSavedPosts.mockResolvedValue({
     data: [{ id: 'saved', description: 'Saved result', mediaType: 'flicks' }],
   })
-  render(
+  renderWithSession(
     <MemoryRouter>
       <FlickNavigation />
     </MemoryRouter>,
@@ -339,12 +344,12 @@ it('resets pagination when switching to saved flicks and ignores pending feed re
   await screen.findByText('Saved result')
   await act(async () => finish({ data: [{ id: 'old', description: 'Stale feed result' }] }))
   expect(screen.queryByText('Stale feed result')).not.toBeInTheDocument()
-  expect(getSavedPosts).toHaveBeenCalledExactlyOnceWith(0, 10)
+  expect(getSavedPosts).toHaveBeenCalledExactlyOnceWith(0, 10, expect.any(AbortSignal))
 })
 
 it('reads the initial flick page once during StrictMode effect replay', async () => {
   getFlicks.mockResolvedValue({ data: [{ id: 'strict-flick', description: 'Strict flick' }] })
-  render(
+  renderWithSession(
     <StrictMode>
       <MemoryRouter>
         <Flicks />
@@ -357,7 +362,7 @@ it('reads the initial flick page once during StrictMode effect replay', async ()
 
 it('shows the neutral user icon when a flick author has no photo', async () => {
   getFlicks.mockResolvedValue({ data: [{ id: 'no-photo', description: 'No photo flick' }] })
-  const { container } = render(<MemoryRouter><Flicks /></MemoryRouter>)
+  const { container } = renderWithSession(<MemoryRouter><Flicks /></MemoryRouter>)
   await screen.findByText('No photo flick')
   expect(container.querySelector('.flick-feed-user img')).toHaveAttribute('src', '/assets/logo_icons/profile_alt.avif')
 })
@@ -365,7 +370,7 @@ it('shows the neutral user icon when a flick author has no photo', async () => {
 
 it('shows a clear empty-feed heading and supporting message', async () => {
   getFlicks.mockResolvedValue({ data: [] })
-  render(<MemoryRouter><Flicks /></MemoryRouter>)
+  renderWithSession(<MemoryRouter><Flicks /></MemoryRouter>)
   expect(await screen.findByRole('heading', { name: 'No flicks available yet' })).toBeVisible()
   expect(screen.getByText('Check back soon for new moments from your connections.')).toBeVisible()
   expect(screen.queryByLabelText('Loading flick')).toBeNull()

@@ -1,6 +1,7 @@
 import { Navigate, Outlet } from 'react-router-dom'
 
 import { useProfile } from '../../context/ProfileContext'
+import { SessionQueryProvider } from '../../context/SessionQueryProvider'
 
 export function ProtectedRoute() {
   const { authToken } = useProfile()
@@ -8,5 +9,9 @@ export function ProtectedRoute() {
     return <Navigate to="/" replace />
   }
 
-  return <Outlet key={authToken} />
+  return (
+    <SessionQueryProvider key={authToken}>
+      <Outlet />
+    </SessionQueryProvider>
+  )
 }

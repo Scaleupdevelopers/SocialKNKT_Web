@@ -106,8 +106,9 @@ describe('discovery API contracts', () => {
       postId: id,
       shareStatus: true,
     })
-    await getSavedPosts(2)
-    expect(getRequest).toHaveBeenCalledWith('user/post/get-saved-posts', { page: 2, limit: 10 })
+    const { signal } = new AbortController()
+    await getSavedPosts(2, 10, signal)
+    expect(getRequest).toHaveBeenCalledWith('user/post/get-saved-posts', { page: 2, limit: 10 }, signal)
     expect(new URL(postLink(id)).searchParams.get('postId')).toBe(id)
   })
   it('deduplicates overlapping pages', () => {

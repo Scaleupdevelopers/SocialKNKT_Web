@@ -1,17 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
-import { ForgotPassword } from './pages/password/ForgotPassword'
-import { VerifyCode } from './pages/verification/VerifyCode'
-import ResetPassword from './pages/password/ResetPassword'
-import PasswordSuccess from './pages/password/PasswordSuccess'
-import { LegalPage } from './pages/legal/LegalPage'
-import { ContactUs } from './pages/support/ContactUs'
-import { VerifyAccount } from './pages/verification/VerifyAccount'
-import { AccountCreated } from './pages/signup/AccountCreated'
-import { KnktFund } from './pages/knktfund/KnktFund'
 import { AppToast } from './components/common/AppToast'
-import { ProtectedRoute } from './components/common/ProtectedRoute'
 import { PublicOnlyRoute } from './components/common/PublicOnlyRoute'
 import { ProfileProvider } from './context/ProfileContext'
 
@@ -21,6 +11,7 @@ function lazyRoute(load, name) {
   return lazy(async () => ({ default: (await load())[name] }))
 }
 
+const ProtectedRoute = lazyRoute(() => import('./components/common/ProtectedRoute'), 'ProtectedRoute')
 const SignIn = lazyRoute(() => import('./pages/signin/SignIn'), 'SignIn')
 const SignUp = lazyRoute(() => import('./pages/signup/SignUp'), 'SignUp')
 const WorkExperience = lazyRoute(() => import('./pages/onboarding/WorkExperience'), 'WorkExperience')
@@ -37,6 +28,15 @@ const Knkt = lazyRoute(() => import('./pages/knkt/Knkt'), 'Knkt')
 const PopularTopics = lazyRoute(() => import('./pages/knkt/PopularTopics'), 'PopularTopics')
 const Search = lazyRoute(() => import('./pages/search/Search'), 'Search')
 const Chat = lazyRoute(() => import('./pages/chat/Chat'), 'Chat')
+const ForgotPassword = lazyRoute(() => import('./pages/password/ForgotPassword'), 'ForgotPassword')
+const VerifyCode = lazyRoute(() => import('./pages/verification/VerifyCode'), 'VerifyCode')
+const ResetPassword = lazy(() => import('./pages/password/ResetPassword'))
+const PasswordSuccess = lazy(() => import('./pages/password/PasswordSuccess'))
+const LegalPage = lazyRoute(() => import('./pages/legal/LegalPage'), 'LegalPage')
+const ContactUs = lazyRoute(() => import('./pages/support/ContactUs'), 'ContactUs')
+const VerifyAccount = lazyRoute(() => import('./pages/verification/VerifyAccount'), 'VerifyAccount')
+const AccountCreated = lazyRoute(() => import('./pages/signup/AccountCreated'), 'AccountCreated')
+const KnktFund = lazyRoute(() => import('./pages/knktfund/KnktFund'), 'KnktFund')
 
 function App() {
   return (

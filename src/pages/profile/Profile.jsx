@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Header } from '../../layouts/Header'
 import { CreatePost } from '../home/Home'
@@ -19,7 +19,9 @@ import {
 import '../home/Home.css'
 import '../settings/Settings.css'
 import './Profile.css'
-import { usePagedList } from '../../utils/usePagedList'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { SessionQuerySignal } from '../../context/sessionQuerySignal'
+import { assertActiveSession, useCachedList } from '../../utils/useCachedList'
 import { AutoLoadMore, LoadingSkeleton } from '../../components/common/RequestState'
 
 import { ProfileMediaModal } from './ProfileMediaModal'
@@ -161,42 +163,36 @@ export function Profile() {
 }
 
 function ProfileView({ context, viewedUserId, isOwnProfile }) {
-  const [remote, setRemote] = useState({
-    profile: null,
-    loading: !isOwnProfile,
-    error: false,
-  })
-  const [revision, setRevision] = useState(0)
   const [activeTab, setActiveTab] = useState('all')
-  useEffect(() => {
-    if (isOwnProfile) return
-    const changed = () => setRevision((value) => value + 1)
-    window.addEventListener('connections-change', changed)
-    return () => window.removeEventListener('connections-change', changed)
-  }, [isOwnProfile])
-  useEffect(() => {
-    if (isOwnProfile) return
-    let active = true
-    setRemote({ profile: null, loading: true, error: false })
-    getOtherUserProfile(viewedUserId)
-      .then((response) => {
-        const data = response.data?.data || response.data
-        if (!data || Array.isArray(data)) throw new Error('Missing profile')
-        if (active) setRemote({ profile: normalizeProfile(data), loading: false, error: false })
-      })
-      .catch(() => {
-        if (active) setRemote({ profile: null, loading: false, error: true })
-      })
-    return () => {
-      active = false
-    }
-  }, [isOwnProfile, viewedUserId, revision])
-  const displayed = isOwnProfile ? context.profile : remote.profile
-  const loading = isOwnProfile ? context.isLoading : remote.loading
-  const error = isOwnProfile ? context.error : remote.error
+  const client = useQueryClient()
+  const signal = useContext(SessionQuerySignal)
+  const remote = useQuery({
+    queryKey: ['profile-access', viewedUserId],
+    enabled: !isOwnProfile,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+    queryFn: async () => {
+      if (context.authToken) assertActiveSession(context.authToken)
+      const response = await getOtherUserProfile(viewedUserId, signal)
+      const data = response.data?.data || response.data
+      if (!data || Array.isArray(data)) throw new Error('Missing profile')
+      return normalizeProfile(data)
+    },
+  })
+  const checkingAccess = remote.isFetching && remote.isStale
+  const verifiedProfile = checkingAccess || remote.isError ? null : remote.data
+  const displayed = isOwnProfile ? context.profile : verifiedProfile
+  const loading = isOwnProfile ? context.isLoading : remote.isPending || checkingAccess
+  const error = isOwnProfile ? context.error : remote.isError
   const refresh = () => {
     if (isOwnProfile) return context.refreshProfile()
-    setRevision((value) => value + 1)
+    const state = client.getQueryState(['profile-access', viewedUserId])
+    if (state?.data) {
+      client.removeQueries({ queryKey: ['profile-content', viewedUserId] })
+      return client.resetQueries({ queryKey: ['profile-access', viewedUserId], exact: true })
+    }
+    return remote.refetch({ cancelRefetch: false })
   }
 
   return (
@@ -233,7 +229,7 @@ function ProfileView({ context, viewedUserId, isOwnProfile }) {
           ))}
         </div>
         {displayed && (
-          <div key={`${activeTab}:${revision}`}>
+          <div key={activeTab}>
             <ProfileTabContent
               activeTab={activeTab}
               profile={displayed}
@@ -307,7 +303,7 @@ function ListFeedback({ list, label, variant = 'rows' }) {
       <ProfileListError list={list} label={label} />
       <AutoLoadMore
         hasMore={list.hasMore}
-        loading={list.loading}
+        loading={list.refreshing}
         error={list.error}
         onLoadMore={list.loadMore}
         label={`${label} pagination`}
@@ -343,11 +339,10 @@ function ProfilePostList({ profile, isOwnProfile, viewedUserId, postType }) {
     },
     [isOwnProfile, viewedUserId, postType, profile],
   )
-  const list = usePagedList(
+  const list = useCachedList(
+    ['profile-content', viewedUserId, isOwnProfile, 'posts', postType, profile.profileType, privateProfileAudiences(profile)],
     loadPage,
-    PROFILE_PAGE_SIZE,
-    undefined,
-    privateContentOrder(profile, isOwnProfile),
+    { pageSize: PROFILE_PAGE_SIZE, compare: privateContentOrder(profile, isOwnProfile) },
   )
   const posts = list.items
   return (
@@ -363,7 +358,7 @@ function ProfilePostList({ profile, isOwnProfile, viewedUserId, postType }) {
           showReport={!isOwnProfile}
           reportInMenu={!isOwnProfile}
           fallbackAuthorImage={profile?.image}
-          onDeleted={list.reload}
+          onDeleted={list.remove}
         />
       ))}
       <ListFeedback list={list} label="posts" variant="card" />
@@ -649,17 +644,15 @@ function MediaContent({ profile, isOwnProfile, viewedUserId }) {
     },
     [isOwnProfile, viewedUserId, profile],
   )
-  const feed = usePagedList(
+  const feed = useCachedList(
+    ['profile-content', viewedUserId, isOwnProfile, 'feed', profile.profileType, privateProfileAudiences(profile)],
     loadFeed,
-    PROFILE_PAGE_SIZE,
-    undefined,
-    privateContentOrder(profile, isOwnProfile),
+    { pageSize: PROFILE_PAGE_SIZE, compare: privateContentOrder(profile, isOwnProfile) },
   )
-  const flicks = usePagedList(
+  const flicks = useCachedList(
+    ['profile-content', viewedUserId, isOwnProfile, 'flicks', profile.profileType, privateProfileAudiences(profile)],
     loadFlicks,
-    PROFILE_PAGE_SIZE,
-    undefined,
-    privateContentOrder(profile, isOwnProfile),
+    { pageSize: PROFILE_PAGE_SIZE, compare: privateContentOrder(profile, isOwnProfile) },
   )
   const [previewImage, setPreviewImage] = useState(null)
   const [previewFlick, setPreviewFlick] = useState(null)
@@ -782,7 +775,7 @@ function ProfileMediaStrip({ list, label, ariaLabel, className, skeletonClassNam
               {skeleton ?? <ProfileMediaSkeleton count={list.items.length ? 1 : 5} className={skeletonClassName} />}
             </>
           )}
-          <AutoLoadMore hasMore={list.hasMore} loading={list.loading} error={list.error}
+          <AutoLoadMore hasMore={list.hasMore} loading={list.refreshing} error={list.error}
             onLoadMore={list.loadMore} label={`${label} pagination`} axis="horizontal" />
         </div>
       </div>
@@ -900,7 +893,7 @@ function SavedFlickMedia({ tabs, onPreview }) {
     const rows = getResponseList(response)
     return { data: rows.filter(item => item.mediaType === 'flicks'), hasMore: rows.length > 0 }
   }, [])
-  const flicks = usePagedList(loadPage, PROFILE_PAGE_SIZE)
+  const flicks = useCachedList(['profile-content', 'saved-flicks'], loadPage, { pageSize: PROFILE_PAGE_SIZE })
   return <FlickMediaSection flicks={flicks} onPreview={onPreview} tabs={tabs} alwaysShow saved />
 }
 

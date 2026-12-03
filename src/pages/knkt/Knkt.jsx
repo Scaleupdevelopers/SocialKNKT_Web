@@ -1,3 +1,5 @@
+import { topicCatalogQuery } from '../../utils/knktQueries'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'react-toastify'
@@ -12,7 +14,6 @@ import {
   getThreadCommentReplies,
   getThreadLocations,
   getThreads,
-  getTopics,
   getPopularTopics,
   uploadFile,
   reportThread,
@@ -159,6 +160,26 @@ function threadPayload(form, media) {
   }
 }
 
+const threadSessionState = new WeakMap()
+
+function getThreadSession(client) {
+  if (!threadSessionState.has(client)) {
+    threadSessionState.set(client, { pending: new Set(), likes: new Map() })
+  }
+  return threadSessionState.get(client)
+}
+
+async function readThreadPage(pending, read, mapResponse) {
+  const patches = []
+  pending.add(patches)
+  try {
+    const rows = mapResponse(await read())
+    return patches.reduce((current, patch) => current.map(patch).filter(Boolean), rows)
+  } finally {
+    pending.delete(patches)
+  }
+}
+
 export function Knkt() {
   const { authToken } = useProfile()
   return <KnktContent key={authToken || 'anonymous'} />
@@ -166,14 +187,6 @@ export function Knkt() {
 
 function KnktContent() {
   const [isComposerOpen, setIsComposerOpen] = useState(false)
-  const [topics, setTopics] = useState([])
-  const [topicsLoading, setTopicsLoading] = useState(true)
-  const [topicsError, setTopicsError] = useState(false)
-  const [topicsRetry, setTopicsRetry] = useState(0)
-  const [popularTopics, setPopularTopics] = useState([])
-  const [popularLoading, setPopularLoading] = useState(true)
-  const [popularError, setPopularError] = useState(false)
-  const [popularRetry, setPopularRetry] = useState(0)
   const [locationSuggestions, setLocationSuggestions] = useState([])
   const [locationsLoading, setLocationsLoading] = useState(false)
   const [locationsError, setLocationsError] = useState(false)
@@ -184,7 +197,8 @@ function KnktContent() {
   const locationsBusy = useRef(false)
   const [threadFilter, setThreadFilter] = useState(1)
   const [threadFilterOpen, setThreadFilterOpen] = useState(false)
-  const [threadData, setThreadData] = useState([])
+  const [threadRows, setThreadData] = useState([])
+  const [loadedThreadKey, setLoadedThreadKey] = useState('')
   const [threadsLoading, setThreadsLoading] = useState(true)
   const [threadPage, setThreadPage] = useState(0)
   const [isLoadingMoreThreads, setIsLoadingMoreThreads] = useState(false)
@@ -210,7 +224,6 @@ function KnktContent() {
   const [selectedMedia, setSelectedMedia] = useState(null)
   const [mediaPreviewUrl, setMediaPreviewUrl] = useState('')
   const threadLikeStateRef = useRef(new Map())
-  const threadLikeVersionRef = useRef(new Map())
   const threadRequestIdRef = useRef(0)
   const photoInputRef = useRef(null)
   const videoInputRef = useRef(null)
@@ -222,6 +235,62 @@ function KnktContent() {
   const [threadError, setThreadError] = useState(false)
   const [threadRetry, setThreadRetry] = useState(0)
   const { profile } = useProfile()
+  const client = useQueryClient()
+  const { pending: pendingThreadReads, likes: likeRequests } = getThreadSession(client)
+  const topicQuery = useQuery(topicCatalogQuery)
+  const popularQuery = useQuery({
+    queryKey: ['knkt-popular'], queryFn: getPopularTopics, staleTime: 30_000, retry: false,
+    refetchOnWindowFocus: false,
+  })
+  const topics = topicQuery.data?.data || []
+  const topicsLoading = topicQuery.isPending
+  const topicsError = topicQuery.isError
+  const popularTopics = mergeResults([], popularQuery.data?.data || [])
+  const popularLoading = popularQuery.isPending
+  const popularError = popularQuery.isError
+
+  const threadQueryKey = selectedThreadId === null
+    ? ['knkt-threads', selectedTopicId, threadFilter]
+    : ['knkt-thread', selectedThreadId]
+  const threadKey = JSON.stringify(threadQueryKey)
+  const threadData = loadedThreadKey === threadKey
+    ? threadRows
+    : client.getQueryData(threadQueryKey) || []
+
+  function invalidateThreads() {
+    void client.cancelQueries({ queryKey: ['knkt-threads'] })
+    void client.invalidateQueries({ queryKey: ['knkt-threads'], refetchType: 'none' })
+  }
+
+  function patchThread(id, update) {
+    const patch = row => (row._id || row.id) === id ? update(row) : row
+    for (const pending of pendingThreadReads) pending.push(patch)
+    for (const prefix of ['knkt-threads', 'knkt-thread']) {
+      for (const [key, rows] of client.getQueriesData({ queryKey: [prefix] })) {
+        if (!rows?.some(row => (row._id || row.id) === id)) continue
+        const state = client.getQueryState(key)
+        client.setQueryData(key, rows.map(patch).filter(Boolean),
+          { updatedAt: state.dataUpdatedAt })
+        if (state.isInvalidated) void client.invalidateQueries({ queryKey: key, exact: true, refetchType: 'none' })
+      }
+    }
+  }
+
+  useEffect(() => {
+    function resetThreadAccess() {
+      threadRequestIdRef.current++
+      threadPageRequest.current = null
+      setThreadData([])
+      setThreadsLoading(true)
+      setThreadRetry(current => current + 1)
+    }
+    window.addEventListener('feed-access-change', resetThreadAccess)
+    window.addEventListener('connections-change', resetThreadAccess)
+    return () => {
+      window.removeEventListener('feed-access-change', resetThreadAccess)
+      window.removeEventListener('connections-change', resetThreadAccess)
+    }
+  }, [])
 
   useEffect(() => {
     if (openThreadMenu === null) return
@@ -265,40 +334,6 @@ function KnktContent() {
   }, [])
 
   useEffect(() => {
-    let active = true
-    getTopics()
-      .then((response) => {
-        if (active) setTopics(response.data || [])
-      })
-      .catch(() => {
-        if (active) setTopicsError(true)
-      })
-      .finally(() => {
-        if (active) setTopicsLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [topicsRetry])
-
-  useEffect(() => {
-    let active = true
-    getPopularTopics()
-      .then((response) => {
-        if (active) setPopularTopics(mergeResults([], response.data || []))
-      })
-      .catch(() => {
-        if (active) setPopularError(true)
-      })
-      .finally(() => {
-        if (active) setPopularLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [popularRetry])
-
-  useEffect(() => {
     const query = threadForm.location.trim()
     let active = true
     locationsRequest.current++
@@ -339,21 +374,36 @@ function KnktContent() {
     const requestId = threadRequestIdRef.current + 1
     threadRequestIdRef.current = requestId
     let isActive = true
-    setThreadsLoading(true)
+    const queryKey = JSON.parse(threadKey)
+    const cachedQuery = client.getQueryCache().find({ queryKey, exact: true })
+    const cached = cachedQuery?.state.data
+    setThreadsLoading(cachedQuery?.isStaleByTime(30_000) ?? true)
     threadPageRequest.current = null
     setIsLoadingMoreThreads(false)
     setThreadError(false)
     setCreateRefreshError(false)
     setThreadPage(0)
-    setThreadData([])
+    setThreadData(cached || [])
+    setLoadedThreadKey(threadKey)
     setHasMoreThreads(false)
-    ;(selectedThreadId !== null
-      ? getThread(selectedThreadId)
-      : getThreads(0, threadFilter, 10, selectedTopicId)
-    )
-      .then((response) => {
+    const session = currentSession()
+    client.fetchQuery({
+      queryKey,
+      staleTime: 30_000,
+      retry: false,
+      queryFn: async () => {
+        if (session !== currentSession()) throw new Error('Session changed')
+        const read = () => selectedThreadId !== null
+          ? getThread(selectedThreadId)
+          : getThreads(0, threadFilter, 10, selectedTopicId)
+        const threads = await readThreadPage(pendingThreadReads, read,
+          response => selectedThreadId !== null ? [response.data] : response.data || [])
+        if (session !== currentSession()) throw new Error('Session changed')
+        return threads
+      },
+    })
+      .then((threads) => {
         if (!isActive || threadRequestIdRef.current !== requestId) return
-        const threads = selectedThreadId !== null ? [response.data] : response.data || []
         setThreadData(mergeResults([], threads))
         setHasMoreThreads(selectedThreadId === null && threads.length >= 10)
       })
@@ -361,15 +411,13 @@ function KnktContent() {
         if (isActive && threadRequestIdRef.current === requestId) setThreadError(true)
       })
       .finally(() => {
-        if (isActive && threadRequestIdRef.current === requestId) {
-          setThreadsLoading(false)
-        }
+        if (isActive && threadRequestIdRef.current === requestId) setThreadsLoading(false)
       })
     return () => {
       isActive = false
       threadRequestIdRef.current++
     }
-  }, [selectedTopicId, selectedThreadId, threadFilter, threadRetry])
+  }, [client, selectedTopicId, selectedThreadId, threadFilter, threadRetry, threadKey, pendingThreadReads])
 
   useEffect(() => {
     const canLoadMore =
@@ -386,9 +434,20 @@ function KnktContent() {
       const requestId = threadRequestIdRef.current
       try {
         const nextPage = threadPage + 1
-        const response = await getThreads(nextPage, threadFilter, 10, selectedTopicId)
-        if (threadRequestIdRef.current !== requestId) return
-        const nextThreads = response.data || []
+        const headKey = JSON.parse(threadKey)
+        const generation = client.getQueryState(headKey)?.dataUpdatedAt
+        const session = currentSession()
+        const nextThreads = await client.fetchQuery({
+          queryKey: [...headKey, 'page', generation, nextPage],
+          staleTime: 30_000,
+          retry: false,
+          queryFn: async () => {
+            if (session !== currentSession()) throw new Error('Session changed')
+            return readThreadPage(pendingThreadReads,
+              () => getThreads(nextPage, threadFilter, 10, selectedTopicId), response => response.data || [])
+          },
+        })
+        if (threadRequestIdRef.current !== requestId || session !== currentSession()) return
         setThreadData((currentThreads) => mergeResults(currentThreads, nextThreads))
         setThreadPage(nextPage)
         setHasMoreThreads(nextThreads.length >= 10)
@@ -420,6 +479,9 @@ function KnktContent() {
     threadFilter,
     threadPage,
     threadsLoading,
+    client,
+    threadKey,
+    pendingThreadReads,
   ])
 
   const updateThreadForm = (field, value) =>
@@ -446,12 +508,20 @@ function KnktContent() {
   const handleDeleteThread = async () => {
     if (!deleteThreadId || isDeletingThread) return
     setIsDeletingThread(true)
+    const session = currentSession()
     try {
       await deleteThread(deleteThreadId)
+      if (session !== currentSession()) return
+      invalidateThreads()
+      patchThread(deleteThreadId, () => null)
+      const detailKey = ['knkt-thread', deleteThreadId]
+      void client.cancelQueries({ queryKey: detailKey, exact: true })
+      client.setQueryData(detailKey, [])
       setThreadData((currentThreads) =>
         currentThreads.filter((thread) => (thread._id || thread.id) !== deleteThreadId),
       )
       setDeleteThreadId(null)
+      if (selectedThreadId === null) setThreadRetry(current => current + 1)
     } catch (error) {
       console.error(error)
     } finally {
@@ -466,9 +536,9 @@ function KnktContent() {
       ? threadLikeStateRef.current.get(threadId)
       : Boolean(thread.isLiked ?? thread.liked ?? thread.likeStatus)
     const nextLiked = !previousLiked
-    const requestVersion = (threadLikeVersionRef.current.get(threadId) || 0) + 1
+    const requestVersion = Symbol()
     threadLikeStateRef.current.set(threadId, nextLiked)
-    threadLikeVersionRef.current.set(threadId, requestVersion)
+    likeRequests.set(threadId, requestVersion)
     setThreadData((currentThreads) =>
       currentThreads.map((item) =>
         (item._id || item.id) === threadId
@@ -482,10 +552,22 @@ function KnktContent() {
       ),
     )
     setLikingThreadIds((current) => new Set(current).add(threadId))
+    const session = currentSession()
     try {
       await updateThreadLike(threadId, nextLiked)
+      if (session === currentSession() && likeRequests.get(threadId) === requestVersion) {
+        const confirm = item => {
+          if (Boolean(item.isLiked ?? item.liked ?? item.likeStatus) === nextLiked) return item
+          return {
+            ...item, isLiked: nextLiked, likeStatus: nextLiked,
+            likeCount: Math.max(0, Number(item.likeCount || 0) + (nextLiked ? 1 : -1)),
+          }
+        }
+        patchThread(threadId, confirm)
+        setThreadData(rows => rows.map(item => (item._id || item.id) === threadId ? confirm(item) : item))
+      }
     } catch (error) {
-      const isLatestRequest = threadLikeVersionRef.current.get(threadId) === requestVersion
+      const isLatestRequest = likeRequests.get(threadId) === requestVersion
       if (isLatestRequest && threadLikeStateRef.current.get(threadId) === nextLiked) {
         threadLikeStateRef.current.set(threadId, previousLiked)
         setThreadData((currentThreads) =>
@@ -595,10 +677,11 @@ function KnktContent() {
     setCreateRefreshError(false)
     setHasMoreThreads(false)
     try {
-      const response = await getThreads(0, threadFilter, 10, selectedTopicId)
+      const threads = await readThreadPage(pendingThreadReads,
+        () => getThreads(0, threadFilter, 10, selectedTopicId), response => response.data || [])
       if (!createdRefreshIsCurrent(requestId, submission)) return
-      const threads = response.data || []
       setThreadPage(0)
+      client.setQueryData(threadQueryKey, mergeResults([], threads))
       setThreadData(mergeResults([], threads))
       setHasMoreThreads(threads.length >= 10)
     } catch {
@@ -635,6 +718,7 @@ function KnktContent() {
       const media = await uploadThreadMedia(selectedMedia, () => submissionIsCurrent(submission))
       if (!submissionIsCurrent(submission)) return
       await createThread(threadPayload(threadForm, media))
+      if (submission.session === currentSession()) invalidateThreads()
       if (!submissionIsCurrent(submission)) return
       setThreadForm(emptyThreadForm)
       setSubmitAttempted(false)
@@ -686,7 +770,10 @@ function KnktContent() {
         {createRefreshError
           ? 'Thread posted, but the feed could not refresh. Retry loading the feed.'
           : 'Unable to load thread. It may no longer be available.'}{' '}
-        <button onClick={() => setThreadRetry((value) => value + 1)}>Retry</button>
+        <button onClick={() => {
+          void client.invalidateQueries({ queryKey: threadQueryKey, exact: true, refetchType: 'none' })
+          setThreadRetry(value => value + 1)
+        }}>Retry</button>
       </p>
     )
   }
@@ -700,9 +787,7 @@ function KnktContent() {
             type="button"
             onClick={(event) => {
               event.stopPropagation()
-              setPopularError(false)
-              setPopularLoading(true)
-              setPopularRetry((current) => current + 1)
+              void popularQuery.refetch()
             }}
           >
             Retry popular topics
@@ -716,9 +801,7 @@ function KnktContent() {
 
   function retryTopics(event) {
     event.stopPropagation()
-    setTopicsError(false)
-    setTopicsLoading(true)
-    setTopicsRetry((current) => current + 1)
+    void topicQuery.refetch()
   }
 
   function renderTopicsFeedback() {
@@ -1257,18 +1340,16 @@ function KnktContent() {
             commentDeleteAction={deleteThreadComment}
             commentLikeAction={updateThreadCommentLike}
             onClose={() => setCommentThread(null)}
-            onCommentCountChange={(change) =>
-              setThreadData((current) =>
-                current.map((item) =>
-                  (item._id || item.id) === (commentThread._id || commentThread.id)
-                    ? {
-                        ...item,
-                        commentCount: Math.max(0, Number(item.commentCount || 0) + change),
-                      }
-                    : item,
-                ),
-              )
-            }
+            onCommentCountChange={(change) => {
+              const id = commentThread._id || commentThread.id
+              const cached = ['knkt-threads', 'knkt-thread'].flatMap(prefix =>
+                client.getQueriesData({ queryKey: [prefix] }).flatMap(([, rows]) => rows || []),
+              ).find(row => (row._id || row.id) === id)
+              const commentCount = Math.max(0, Number((cached || commentThread).commentCount || 0) + change)
+              const update = item => ({ ...item, commentCount })
+              patchThread(id, update)
+              setThreadData(rows => rows.map(item => (item._id || item.id) === id ? update(item) : item))
+            }}
           />
         )}
       </>
@@ -1326,7 +1407,10 @@ function KnktContent() {
     )
   }
 
-  const refreshThreads = () => setThreadRetry((current) => current + 1)
+  const refreshThreads = () => {
+    invalidateThreads()
+    setThreadRetry(current => current + 1)
+  }
 
   return (
     <div className="knkt-page">

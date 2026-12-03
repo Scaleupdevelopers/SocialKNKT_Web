@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { ReportPostModal } from '../../../components/modals/ReportPostModal/ReportPostModal'
 import { CommentsModal } from '../../../components/modals/CommentsModal/CommentsModal'
 import {
@@ -9,6 +9,8 @@ import {
 } from '../../../action/action'
 import { toast } from 'react-toastify'
 import { useProfile } from '../../../context/ProfileContext'
+import { QueryClientContext } from '@tanstack/react-query'
+import { changeCommentCount, patchFeedPost, removeFeedPost } from '../../../utils/feedQueries'
 import { readAuth, postLink } from '../../../utils/helper'
 
 const profileIcon = '/assets/logo_icons/profile_alt.avif'
@@ -38,11 +40,14 @@ function PostTypeIcons({ postType }) {
 export function PostCard({
   post,
   onDeleted,
+  onPostChanged,
   showReport = true,
   reportInMenu = false,
   fallbackAuthorImage,
+  deferMedia = false,
 }) {
   const { profile } = useProfile()
+  const client = useContext(QueryClientContext)
   const [isReportOpen, setIsReportOpen] = useState(false)
   const [isShareOpen, setIsShareOpen] = useState(false)
   const [isCommentsOpen, setIsCommentsOpen] = useState(false)
@@ -51,10 +56,17 @@ export function PostCard({
   const initial = getPostCounts(post)
   const [isLiked, setIsLiked] = useState(initial.liked)
   const [likeCount, setLikeCount] = useState(initial.likes)
-  const [commentCount, setCommentCount] = useState(initial.comments)
+  const [localCommentCount, setCommentCount] = useState(initial.comments)
   const liking = useRef(false)
   const deleting = useRef(false)
   const authData = readAuth()
+  const observesFeed = Boolean(onPostChanged)
+  const commentCount = observesFeed ? initial.comments : localCommentCount
+  useEffect(() => {
+    if (!observesFeed || liking.current) return
+    setIsLiked(initial.liked)
+    setLikeCount(initial.likes)
+  }, [initial.liked, initial.likes, observesFeed])
   const cardRef = useRef(null)
   const viewed = useRef(new Set())
   const postId = post._id || post.id
@@ -82,7 +94,9 @@ export function PostCard({
     setIsDeleting(true)
     try {
       await deletePost(postId)
+      if (authData?.token !== readAuth()?.token) return
       setIsDeleteModalOpen(false)
+      if (!observesFeed && client) removeFeedPost(client, postId)
       onDeleted?.(postId)
       toast.success('Post deleted successfully.')
     } catch {
@@ -104,6 +118,11 @@ export function PostCard({
     setLikeCount((count) => Math.max(0, count + (nextLikeStatus ? 1 : -1)))
     try {
       await updatePostLike(postId, nextLikeStatus)
+      if (authData?.token === readAuth()?.token) {
+        const fields = { isLiked: nextLikeStatus, likeCount: Math.max(0, likeCount + (nextLikeStatus ? 1 : -1)) }
+        if (onPostChanged) onPostChanged(postId, fields)
+        else if (client) patchFeedPost(client, postId, fields)
+      }
     } catch {
       setIsLiked(previousLikeStatus)
       setLikeCount((count) => Math.max(0, count + (nextLikeStatus ? -1 : 1)))
@@ -195,7 +214,7 @@ export function PostCard({
 
       <PostDescription postDescription={postDescription} />
 
-      <PostMedia post={post} mediaUrl={mediaUrl} mediaAlt={mediaAlt} />
+      <PostMedia post={post} mediaUrl={mediaUrl} mediaAlt={mediaAlt} deferMedia={deferMedia} />
 
       <PostActions
         isLiked={isLiked}
@@ -218,9 +237,12 @@ export function PostCard({
           post={post}
           postOwnerId={postOwnerId(post)}
           onClose={() => setIsCommentsOpen(false)}
-          onCommentCountChange={(change) =>
-            setCommentCount((count) => Math.max(0, count + change))
-          }
+          onCommentCountChange={change => {
+            if (!observesFeed) setCommentCount(count => Math.max(0, count + change))
+            if (authData?.token !== readAuth()?.token) return
+            if (onPostChanged) onPostChanged(postId, changeCommentCount(change))
+            else if (client) patchFeedPost(client, postId, changeCommentCount(change))
+          }}
         />
       )}
 
@@ -511,10 +533,12 @@ function PostDeleteDialog({
   )
 }
 
-function PostMedia({ post, mediaUrl, mediaAlt }) {
+function PostMedia({ post, mediaUrl, mediaAlt, deferMedia }) {
   if (!mediaUrl) {
     return null
   }
+
+  const loading = deferMedia ? 'lazy' : undefined
 
   if (isDocumentMedia(post)) {
     const thumbnail = getDocumentThumbnail(post)
@@ -528,7 +552,7 @@ function PostMedia({ post, mediaUrl, mediaAlt }) {
         aria-label={`Open ${mediaAlt}`}
       >
         {thumbnail ? (
-          <img src={thumbnail} alt={mediaAlt} />
+          <img src={thumbnail} alt={mediaAlt} loading={loading} />
         ) : (
           <div className="post-document-placeholder">Document</div>
         )}
@@ -545,6 +569,7 @@ function PostMedia({ post, mediaUrl, mediaAlt }) {
         className="post-image post-video-embed"
         src={embedUrl}
         title={mediaAlt}
+        loading={loading}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
         allowFullScreen
       />
@@ -558,13 +583,13 @@ function PostMedia({ post, mediaUrl, mediaAlt }) {
         src={post.media}
         poster={post.thumbnail || undefined}
         controls
-        preload="metadata"
+        preload={deferMedia && post.thumbnail ? 'none' : 'metadata'}
         aria-label={mediaAlt}
       />
     )
   }
 
-  return <img className="post-image" src={mediaUrl} alt={mediaAlt} />
+  return <img className="post-image" src={mediaUrl} alt={mediaAlt} loading={loading} />
 }
 
 function isVideoMedia(post) {

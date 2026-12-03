@@ -1,7 +1,6 @@
 import {
   createContext,
   useContext,
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -12,8 +11,9 @@ import { PostCard } from '../home/components/PostCard'
 import { toast } from 'react-toastify'
 import { useProfile } from '../../context/ProfileContext'
 import { searchContent, sendConnection, SEARCH_PAGE_SIZE } from '../../action/action'
-import { entityId, mergeResults, readAuth, connectionsChanged } from '../../utils/helper'
+import { entityId, readAuth, connectionsChanged } from '../../utils/helper'
 import { AutoLoadMore, LoadingSkeleton } from '../../components/common/RequestState'
+import { useCachedList } from '../../utils/useCachedList'
 import '../home/Home.css'
 import './Search.css'
 
@@ -127,42 +127,9 @@ function useSearchConnections() {
 
 function SearchResults({ kind, query, preview, onSeeAll, onMedia }) {
   const [audience, setAudience] = useState(0)
-  const [items, setItems] = useState([])
-  const [page, setPage] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
-  const [hasMore, setHasMore] = useState(false)
-  const active = useRef(false)
-  const busy = useRef(false)
-  const load = useCallback(
-    async (nextPage) => {
-      if (busy.current) return
-      busy.current = true
-      setLoading(true)
-      setError(false)
-      try {
-        const response = await searchContent(kind, query, nextPage)
-        if (!active.current) return
-        const next = response.data || []
-        setItems((current) => mergeResults(nextPage ? current : [], next))
-        setPage(nextPage + 1)
-        setHasMore(next.length >= SEARCH_PAGE_SIZE)
-      } catch {
-        if (active.current) setError(true)
-      } finally {
-        busy.current = false
-        if (active.current) setLoading(false)
-      }
-    },
-    [kind, query],
-  )
-  useEffect(() => {
-    active.current = true
-    load(0)
-    return () => {
-      active.current = false
-    }
-  }, [load])
+  const list = useCachedList(['search', kind, query], (page, signal) =>
+    searchContent(kind, query, page, signal), { pageSize: SEARCH_PAGE_SIZE })
+  const { items, loading, error, hasMore, loadMore, remove } = list
   const filtered = items.filter(
     (item) =>
       preview ||
@@ -195,9 +162,7 @@ function SearchResults({ kind, query, preview, onSeeAll, onMedia }) {
             key={entityId(item)}
             kind={kind}
             item={item}
-            onDeleted={(id) =>
-              setItems((current) => current.filter((entry) => entityId(entry) !== id))
-            }
+            onDeleted={remove}
           />
         ))}
       </div>
@@ -207,13 +172,13 @@ function SearchResults({ kind, query, preview, onSeeAll, onMedia }) {
         error={error}
         kind={kind}
         count={hasMore ? Math.max(1, filtered.length) : filtered.length}
-        onRetry={() => load(page)}
+        onRetry={loadMore}
       />
       <AutoLoadMore
         hasMore={!preview && hasMore}
-        loading={loading}
+        loading={list.refreshing}
         error={error}
-        onLoadMore={() => load(page)}
+        onLoadMore={loadMore}
         label={`${kind} results pagination`}
       />
     </section>

@@ -6,6 +6,7 @@ import {
   postRequest,
   putRequest,
   request,
+  readAuth,
 } from '../utils/helper'
 
 //------------------|| USER AUTH ||------------------//
@@ -96,8 +97,8 @@ export const getProfileConnections = async (
   })
 }
 
-export const getPosts = async (page = 0, limit = 10) => {
-  return getRequest('user/post', { page, limit })
+export const getPosts = async (page = 0, limit = 10, signal) => {
+  return getRequest('user/post', { page, limit }, signal)
 }
 
 //------------------|| HOME FEED & POSTS ||------------------//
@@ -239,14 +240,17 @@ export const getUserProfile = async () => {
   return getRequest('user/profile/get-my-profile')
 }
 
-export const getOtherUserProfile = async (userId) => {
-  return postRequest('user/profile/get-other-user-profile', { userId })
+export const getOtherUserProfile = async (userId, signal) => {
+  return request('user/profile/get-other-user-profile', { userId }, 'POST', false, signal)
 }
 
 //------------------|| BLOCKED USERS ||------------------//
 
 export const blockUser = async (blockedUserId, blockStatus) => {
-  return postRequest('user/block', { blockedUserId, blockStatus })
+  const token = readAuth()?.token
+  const response = await postRequest('user/block', { blockedUserId, blockStatus })
+  if (token === readAuth()?.token) window.dispatchEvent(new Event('feed-access-change'))
+  return response
 }
 
 export const reportUser = async (userId, description) => {
@@ -257,8 +261,8 @@ export const getBlockedUsers = async () => {
   return getRequest('user/block')
 }
 
-export const getFlicks = async (page = 0, limit = 10) => {
-  return getRequest('user/flick', { page, limit })
+export const getFlicks = async (page = 0, limit = 10, signal) => {
+  return getRequest('user/flick', { page, limit }, signal)
 }
 
 //------------------|| KNKT ||------------------//
@@ -347,9 +351,8 @@ export const changePassword = async (data) => {
 //------------------|| CHAT ||------------------//
 
 // Keep authentication and response handling in the existing request layer.
-// Reads are cancelled at the consumer boundary because the shared helper has no signal option.
-export const getChatRooms = () => {
-  return getRequest('user/chat/room')
+export const getChatRooms = (signal) => {
+  return signal ? getRequest('user/chat/room', undefined, signal) : getRequest('user/chat/room')
 }
 
 export const searchChatUsers = (q, page = 0, limit = 20) => {
@@ -366,7 +369,9 @@ export async function createChatRoom(userId) {
 export const setChatFavorite = (roomId, isFavorite) =>
   putRequest('user/chat/room/favorite', { roomId, isFavorite })
 
-export const getChatCount = () => getRequest('user/chat/count')
+export const getChatCount = (signal) => signal
+  ? getRequest('user/chat/count', undefined, signal)
+  : getRequest('user/chat/count')
 
 export const getChatMessages = (roomId, page = 0, limit = 20, beforeMessageId) => {
   return getRequest('user/chat/messages', {
@@ -380,12 +385,13 @@ export const deleteChat = (roomId, userId) => {
 
 //------------------|| CONNECTIONS ||------------------//
 
-export const getConnectionRequests = (page = 0) => {
-  return getRequest('user/connection-request', { page, limit: 10 })
+export const getConnectionRequests = (page = 0, signal) => {
+  const params = { page, limit: 10 }
+  return signal ? getRequest('user/connection-request', params, signal) : getRequest('user/connection-request', params)
 }
 
-export const getConnectionCount = () => {
-  return getRequest('user/connection-request/count')
+export const getConnectionCount = (signal) => {
+  return getRequest('user/connection-request/count', undefined, signal)
 }
 
 export const sendConnection = (connectUserId, connectionType) => {
@@ -412,27 +418,28 @@ export async function getIncomingConnection(userId) {
 
 //------------------|| DISCOVERY ||------------------//
 
-async function getEntity(kind, id) {
+async function getEntity(kind, id, signal) {
   if (!/^[a-f\d]{24}$/i.test(id || '')) {
     throw new Error('Invalid link.')
   }
-  const response = await getRequest(`user/${kind}/${encodeURIComponent(id)}`)
+  const path = `user/${kind}/${encodeURIComponent(id)}`
+  const response = signal ? await getRequest(path, undefined, signal) : await getRequest(path)
   if (!response.data || Array.isArray(response.data) || response.data.deletedAt) {
     throw new Error('Content unavailable.')
   }
   return response
 }
 
-export const getPost = (id) => {
-  return getEntity('post', id)
+export const getPost = (id, signal) => {
+  return getEntity('post', id, signal)
 }
 
 export const getThread = (id) => {
   return getEntity('thread', id)
 }
 
-export const getSavedPosts = (page = 0, limit = 10) => {
-  return getRequest('user/post/get-saved-posts', { page, limit })
+export const getSavedPosts = (page = 0, limit = 10, signal) => {
+  return getRequest('user/post/get-saved-posts', { page, limit }, signal)
 }
 
 export const recordPostShare = (postId) => {
@@ -445,12 +452,12 @@ export const recordPostViews = (postIds) => {
 
 //------------------|| NOTIFICATIONS ||------------------//
 
-export const getNotifications = (page = 0) => {
-  return getRequest('user/notifications', { page })
+export const getNotifications = (page = 0, signal) => {
+  return signal ? getRequest('user/notifications', { page }, signal) : getRequest('user/notifications', { page })
 }
 
-export const getNotificationCount = () => {
-  return getRequest('user/notifications/count')
+export const getNotificationCount = (signal) => {
+  return getRequest('user/notifications/count', undefined, signal)
 }
 
 //------------------|| PROFILE ||------------------//
@@ -484,14 +491,16 @@ export async function uploadFile(
 //------------------|| SEARCH ||------------------//
 
 export const SEARCH_PAGE_SIZE = 10
-export function searchContent(kind, query, page = 0) {
+export function searchContent(kind, query, page = 0, signal) {
   const q = query.trim()
   if (!q) {
     return Promise.resolve({ data: [] })
   }
 
+  const read = (path, data) => signal ? getRequest(path, data, signal) : getRequest(path, data)
+
   if (kind === 'people') {
-    return getRequest('user/search', {
+    return read('user/search', {
       q,
       type: 'people',
       media: false,
@@ -502,10 +511,10 @@ export function searchContent(kind, query, page = 0) {
   // These endpoints interpret q as a regular expression. Search literal user input.
   const literalQuery = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   if (kind === 'threads') {
-    return getRequest('user/threads/search', { q: literalQuery, page, limit: SEARCH_PAGE_SIZE })
+    return read('user/threads/search', { q: literalQuery, page, limit: SEARCH_PAGE_SIZE })
   }
   // media=false currently returns threads, not posts, at backend main 854ad9a.
-  return getRequest('user/search', {
+  return read('user/search', {
     q: literalQuery,
     type: 'feeds',
     media: true,

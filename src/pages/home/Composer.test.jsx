@@ -10,6 +10,7 @@ import {
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Header } from '../../layouts/Header'
+import { SessionQueryProvider } from '../../context/SessionQueryProvider'
 import { CreatePost, Home } from './Home'
 import { usePagedList } from '../../utils/usePagedList'
 import { toast } from 'react-toastify'
@@ -57,7 +58,7 @@ vi.mock('../../action/action', async (original) => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // Stop after the observable write payload; successful post reload is existing behavior.
+  // Payload tests stop after the write; the success test exercises the feed refresh.
   createPost.mockRejectedValue(new Error('Controlled write failure'))
   createThread.mockResolvedValue({ data: {} })
   uploadFile.mockResolvedValue('uploaded.mp4')
@@ -74,9 +75,13 @@ beforeEach(() => {
   )
 })
 
+function renderWithSession(children) {
+  return render(<SessionQueryProvider>{children}</SessionQueryProvider>)
+}
+
 describe.each(['Home', 'Header'])('%s composer', (surface) => {
   function openComposer() {
-    render(<MemoryRouter>{surface === 'Home' ? <CreatePost /> : <Header />}</MemoryRouter>)
+    renderWithSession(<MemoryRouter>{surface === 'Home' ? <CreatePost /> : <Header />}</MemoryRouter>)
     if (surface === 'Header') fireEvent.click(screen.getByRole('button', { name: 'New Post' }))
   }
 
@@ -115,8 +120,24 @@ describe.each(['Home', 'Header'])('%s composer', (surface) => {
   })
 })
 
+it('refreshes Home in place after publishing and resets the composer', async () => {
+  createPost.mockResolvedValue({ data: {} })
+  getPosts
+    .mockResolvedValueOnce({ data: [{ id: 'existing', description: 'Existing post' }] })
+    .mockResolvedValueOnce({ data: [{ id: 'published', description: 'Published post' }] })
+  renderWithSession(<MemoryRouter initialEntries={['/home']}><Home /></MemoryRouter>)
+  await screen.findByText('Existing post', { exact: true })
+  const caption = screen.getByRole('textbox')
+  fireEvent.change(caption, { target: { value: 'Published post' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Post', exact: true }))
+  await screen.findByText('Published post', { exact: true })
+  expect(caption).toHaveValue('')
+  expect(getPosts.mock.calls.map(([page]) => page)).toEqual([0, 0])
+  expect(getFlicks).toHaveBeenCalledTimes(1)
+})
+
 it('refreshes the KNKT list after posting a question from its header', async () => {
-  render(
+  renderWithSession(
     <MemoryRouter initialEntries={['/knkt']}>
       <Knkt />
     </MemoryRouter>,
@@ -149,7 +170,7 @@ it('copies a resolvable thread URL rather than notification text', async () => {
   getThreads.mockResolvedValue({
     data: [{ _id: 'thread-1', title: 'Thread title', body: 'Body', topic: [] }],
   })
-  render(
+  renderWithSession(
     <MemoryRouter initialEntries={['/knkt']}>
       <Knkt />
     </MemoryRouter>,
@@ -164,7 +185,7 @@ it('copies a resolvable thread URL rather than notification text', async () => {
 it('uses id-only topics for navigation, selected chips and thread creation', async () => {
   getTopics.mockResolvedValueOnce({ data: [{ id: 'fallback-topic', topic: 'Technology' }] })
   getPopularTopics.mockResolvedValueOnce({ data: [{ id: 'fallback-topic', topic: 'Technology' }] })
-  const { container } = render(
+  const { container } = renderWithSession(
     <MemoryRouter initialEntries={['/knkt']}>
       <Knkt />
     </MemoryRouter>,
@@ -219,7 +240,7 @@ function mountFeed(path = '/home') {
       }
     },
   )
-  render(
+  renderWithSession(
     <MemoryRouter initialEntries={[path]}>
       <Home />
     </MemoryRouter>,
@@ -245,7 +266,7 @@ describe('Home feed pagination', () => {
     await screen.findByText('Post 18', { exact: true })
     expect(screen.getAllByText('Post 9', { exact: true })).toHaveLength(1)
     await scroll()
-    await waitFor(() => expect(getPosts).toHaveBeenLastCalledWith(2, 10))
+    await waitFor(() => expect(getPosts).toHaveBeenLastCalledWith(2, 10, expect.any(AbortSignal)))
     expect(screen.getAllByRole('article')).toHaveLength(19)
   })
 
@@ -262,7 +283,7 @@ describe('Home feed pagination', () => {
     expect(screen.queryByText('Post 0', { exact: true })).not.toBeInTheDocument()
     expect(getPosts.mock.calls.map(([page]) => page)).toEqual([0, 0])
     await scroll()
-    await waitFor(() => expect(getPosts).toHaveBeenLastCalledWith(1, 10))
+    await waitFor(() => expect(getPosts).toHaveBeenLastCalledWith(1, 10, expect.any(AbortSignal)))
     expect(screen.getAllByRole('article')).toHaveLength(10)
   })
 
@@ -287,13 +308,13 @@ describe('Home feed pagination', () => {
         failure: () => oldPage.reject(new Error('stale failure')),
       }
       await act(async () => settle[outcome]())
-      expect(screen.getByLabelText('Loading post')).toBeInTheDocument()
+      expect(await screen.findByLabelText('Loading post')).toBeInTheDocument()
       expect(screen.queryByText('Post 99', { exact: true })).not.toBeInTheDocument()
       expect(toast.error).not.toHaveBeenCalled()
       await scroll()
       expect(getPosts.mock.calls.map(([page]) => page)).toEqual([0, 1, 0, 1])
       await act(async () => newPage.resolve({ data: [feedPost(11)] }))
-      expect(screen.getByText('Post 11', { exact: true })).toBeInTheDocument()
+      expect(await screen.findByText('Post 11', { exact: true })).toBeInTheDocument()
       expect(screen.queryByLabelText('Loading post')).not.toBeInTheDocument()
     },
   )
@@ -399,7 +420,7 @@ describe('shared paged list identity', () => {
 })
 
 it('uses the combined user and briefcase icon for Both in the inline post composer', () => {
-  render(<MemoryRouter><CreatePost /></MemoryRouter>)
+  renderWithSession(<MemoryRouter><CreatePost /></MemoryRouter>)
   fireEvent.click(screen.getByRole('button', { name: 'Professional', exact: true }))
   const both = screen.getByRole('button', { name: 'Both', exact: true })
   expect(both.querySelector('img')).toHaveAttribute('src', '/assets/logo_icons/personal-professional.webp')

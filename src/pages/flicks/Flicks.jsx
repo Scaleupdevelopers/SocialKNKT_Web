@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
-  getSavedPosts,
   recordPostShare,
   recordPostViews,
   deletePost,
-  getFlicks,
   savePost,
   updatePostLike,
 } from '../../action/action'
-import { mergeResults, postLink, readAuth } from '../../utils/helper'
+import { postLink, readAuth } from '../../utils/helper'
 import { toast } from 'react-toastify'
+import { useQueryClient } from '@tanstack/react-query'
+import { changeCommentCount, flickFeedKey, patchFeedPost, removeFeedPost, savedFlicksKey, useFeed, useFeedItems } from '../../utils/feedQueries'
 
 import { ReportPostModal } from '../../components/modals/ReportPostModal/ReportPostModal'
 import { useProfile } from '../../context/ProfileContext'
@@ -29,92 +29,39 @@ export function Flicks() {
 }
 
 function FlickFeed({ saved }) {
-  const [flicks, setFlicks] = useState([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [savedFlickIds, setSavedFlickIds] = useState(() => new Set())
+  const client = useQueryClient()
+  const key = saved ? savedFlicksKey : flickFeedKey
+  const feed = useFeed(key)
+  const flicks = useFeedItems(feed.data, saved)
   const [savingFlickIds, setSavingFlickIds] = useState(() => new Set())
   const feedRef = useRef(null)
-  const active = useRef(false)
-  const busy = useRef(false)
-  const generation = useRef(0)
   const viewed = useRef(new Set())
-  const [page, setPage] = useState(0)
-  const [hasMore, setHasMore] = useState(true)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [loadError, setLoadError] = useState(false)
-  const loadPage = useCallback(
-    async (nextPage) => {
-      if (busy.current) return
-      const requestGeneration = generation.current
-      const isCurrent = () => active.current && requestGeneration === generation.current
-      busy.current = true
-      setLoadingMore(true)
-      setLoadError(false)
-      try {
-        const { rows, next } = await readFlickPage(saved, nextPage)
-        if (!isCurrent()) return
-        setFlicks((current) => mergeResults(current, next))
-        setSavedFlickIds(
-          (current) =>
-            new Set([
-              ...current,
-              ...next
-                .filter((item) => saved || item.isSaved)
-                .map((item) => item._id || item.id),
-            ]),
-        )
-        setPage(nextPage + 1)
-        // Saved records can reference deleted posts; only an empty response ends pagination.
-        setHasMore(saved ? rows.length > 0 : rows.length >= 10)
-      } catch {
-        if (isCurrent()) setLoadError(true)
-      } finally {
-        if (isCurrent()) {
-          busy.current = false
-          setIsLoading(false)
-          setLoadingMore(false)
-        }
-      }
-    },
-    [saved],
-  )
 
-  const removeFlick = (flickId) => {
-    generation.current++
-    busy.current = false
-    setFlicks((current) =>
-      current.filter((item) => String(item._id || item.id) !== String(flickId)),
-    )
-    // Offset pages shift after deletion. Re-read from page zero on the next load.
-    setPage(0)
-    setHasMore(true)
-    setLoadingMore(false)
-    setLoadError(false)
+  function loadMore() {
+    if (feed.isFetching) return
+    if (feed.isError && !feed.isFetchNextPageError) void feed.refetch()
+    else if (feed.hasNextPage) void feed.fetchNextPage({ cancelRefetch: false })
   }
 
-  const toggleSavedFlick = async (flickId) => {
-    if (savingFlickIds.has(flickId) || savedFlickIds.has(flickId)) return
-    const flick = flicks.find(
-      (item, index) => (item._id || item.id || item.media || index) === flickId,
-    )
-    const postId = flick?._id || flick?.id
-    if (!postId) return
-
-    setSavingFlickIds((currentIds) => new Set(currentIds).add(flickId))
+  async function toggleSavedFlick(flick, flickId) {
+    const postId = flick._id || flick.id
+    if (!postId || saved || flick.isSaved || savingFlickIds.has(flickId)) return
+    const token = readAuth()?.token
+    setSavingFlickIds(current => new Set(current).add(flickId))
     try {
       await savePost(postId)
-      setSavedFlickIds((currentIds) => {
-        const nextIds = new Set(currentIds)
-        nextIds.add(flickId)
-        return nextIds
-      })
+      if (token !== readAuth()?.token) return
+      patchFeedPost(client, postId, { isSaved: true })
+      void client.cancelQueries({ queryKey: savedFlicksKey, exact: true })
+      void client.invalidateQueries({ queryKey: savedFlicksKey, exact: true })
+      void client.invalidateQueries({ queryKey: ['profile-content', 'saved-flicks'] })
     } catch {
       toast.error('Unable to save flick. Please try again.')
     } finally {
-      setSavingFlickIds((currentIds) => {
-        const nextIds = new Set(currentIds)
-        nextIds.delete(flickId)
-        return nextIds
+      setSavingFlickIds(current => {
+        const ids = new Set(current)
+        ids.delete(flickId)
+        return ids
       })
     }
   }
@@ -157,21 +104,6 @@ function FlickFeed({ saved }) {
     return () => observer.disconnect()
   }, [flicks])
 
-  useEffect(() => {
-    active.current = true
-    let cancelled = false
-    // Skip the discarded StrictMode setup without disabling its lifecycle checks.
-    queueMicrotask(() => {
-      if (!cancelled) loadPage(0)
-    })
-    return () => {
-      cancelled = true
-      active.current = false
-      generation.current++
-      busy.current = false
-    }
-  }, [loadPage])
-
   return (
     <main className="flicks-page">
       <Header />
@@ -181,33 +113,34 @@ function FlickFeed({ saved }) {
         aria-label={saved ? 'Saved Flicks' : 'Flicks feed'}
       >
         <FlickFeedStart
-          isLoading={isLoading}
-          loadError={loadError}
+          isLoading={feed.isPending}
+          loadError={feed.isError}
           count={flicks.length}
           saved={saved}
         />
 
-        {!isLoading &&
+        {!feed.isPending &&
           flicks.map((flick, index) => {
             const flickId = flick._id || flick.id || flick.media || index
-            const isSaved = savedFlickIds.has(flickId) || savingFlickIds.has(flickId)
+            const isSaved = saved || flick.isSaved || savingFlickIds.has(flickId)
 
             return (
               <FlickCard
                 key={flickId}
                 flick={flick}
                 isSaved={isSaved}
-                onToggleSaved={() => toggleSavedFlick(flickId)}
-                onDeleted={() => removeFlick(flickId)}
+                onToggleSaved={() => toggleSavedFlick(flick, flickId)}
+                onDeleted={() => removeFeedPost(client, flick._id || flick.id, key)}
+                onPostChanged={(id, fields) => patchFeedPost(client, id, fields)}
               />
             )
           })}
         <FlickFeedFeedback
-          isLoading={isLoading}
-          loadingMore={loadingMore}
-          loadError={loadError}
-          hasMore={hasMore}
-          onLoad={() => loadPage(page)}
+          isLoading={feed.isPending}
+          loadingMore={feed.isFetchingNextPage}
+          loadError={feed.isError}
+          hasMore={feed.hasNextPage && !feed.isFetching}
+          onLoad={loadMore}
         />
       </section>
     </main>
@@ -261,7 +194,7 @@ function FlickFeedStart({ isLoading, loadError, count, saved }) {
   )
 }
 
-function FlickCard({ flick, isSaved, onToggleSaved, onDeleted }) {
+function FlickCard({ flick, isSaved, onToggleSaved, onDeleted, onPostChanged }) {
   const { profile } = useProfile()
   const videoRef = useRef(null)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -272,8 +205,8 @@ function FlickCard({ flick, isSaved, onToggleSaved, onDeleted }) {
   const [isReportOpen, setIsReportOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
-  const [initial] = useState(() => initialFlickState(flick))
-  const [commentCount, setCommentCount] = useState(initial.commentCount)
+  const initial = initialFlickState(flick)
+  const commentCount = initial.commentCount
   const deleting = useRef(false)
   const syncingLike = useRef(false)
   const desiredLike = useRef(initial.isLiked)
@@ -282,9 +215,17 @@ function FlickCard({ flick, isSaved, onToggleSaved, onDeleted }) {
   const [isLiked, setIsLiked] = useState(initial.isLiked)
   const likeCount = Math.max(0, initial.likeCount + Number(isLiked) - Number(initial.isLiked))
 
+  useEffect(() => {
+    if (syncingLike.current) return
+    desiredLike.current = initial.isLiked
+    confirmedLike.current = initial.isLiked
+    setIsLiked(initial.isLiked)
+  }, [initial.isLiked])
+
   const handleLike = async () => {
     const postId = flick._id || flick.id
     if (!postId) return
+    const token = readAuth()?.token
     desiredLike.current = !desiredLike.current
     setIsLiked(desiredLike.current)
     if (syncingLike.current) return
@@ -294,6 +235,7 @@ function FlickCard({ flick, isSaved, onToggleSaved, onDeleted }) {
       // Apply the latest tap after the current request settles.
       while (desiredLike.current !== confirmedLike.current) {
         const nextLike = desiredLike.current
+        if (token !== readAuth()?.token) return
         await updatePostLike(postId, nextLike)
         confirmedLike.current = nextLike
       }
@@ -303,6 +245,12 @@ function FlickCard({ flick, isSaved, onToggleSaved, onDeleted }) {
       toast.error('Unable to update like. Please try again.')
     } finally {
       syncingLike.current = false
+      if (token === readAuth()?.token && confirmedLike.current !== initial.isLiked) {
+        onPostChanged(postId, {
+          isLiked: confirmedLike.current,
+          likeCount: Math.max(0, initial.likeCount + Number(confirmedLike.current) - Number(initial.isLiked)),
+        })
+      }
     }
   }
 
@@ -358,8 +306,10 @@ function FlickCard({ flick, isSaved, onToggleSaved, onDeleted }) {
     if (!postId || deleting.current) return
     deleting.current = true
     setIsDeleting(true)
+    const token = readAuth()?.token
     try {
       await deletePost(postId)
+      if (token !== readAuth()?.token) return
       setIsDeleteOpen(false)
       setIsOptionsOpen(false)
       onDeleted()
@@ -408,7 +358,7 @@ function FlickCard({ flick, isSaved, onToggleSaved, onDeleted }) {
     handleDelete,
     isCommentsOpen,
     setIsCommentsOpen,
-    setCommentCount,
+    onCommentCountChange: change => onPostChanged(flick._id || flick.id, changeCommentCount(change)),
   }
   return (
     <article className="flick-feed-card">
@@ -418,12 +368,6 @@ function FlickCard({ flick, isSaved, onToggleSaved, onDeleted }) {
       <FlickDialogs flick={flick} {...dialogs} />
     </article>
   )
-}
-
-async function readFlickPage(saved, page) {
-  const response = await (saved ? getSavedPosts(page, 10) : getFlicks(page, 10))
-  const rows = response.data || []
-  return { rows, next: saved ? rows.filter((item) => item.mediaType === 'flicks') : rows }
 }
 
 function entityId(entity) {
@@ -656,9 +600,7 @@ function FlickDialogs(dialogs) {
           post={dialogs.flick}
           postOwnerId={ownerId(dialogs.flick)}
           onClose={() => dialogs.setIsCommentsOpen(false)}
-          onCommentCountChange={(change) =>
-            dialogs.setCommentCount((count) => Math.max(0, count + change))
-          }
+          onCommentCountChange={dialogs.onCommentCountChange}
         />
       )}
     </>

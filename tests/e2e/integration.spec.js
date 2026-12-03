@@ -1839,9 +1839,9 @@ for (const scenario of [
       await expect(dialog).toBeVisible()
       await expect(dialog.getByRole('img').first()).toBeVisible()
       if (title !== 'Headshot') {
-        const lastPage = dialog.getByRole('img', { name: 'Document page 3', exact: true })
-        await lastPage.scrollIntoViewIfNeeded()
-        await expect.poll(() => lastPage.evaluate(canvas => canvas.width)).toBe(1000)
+        await dialog.locator('.profile-pdf-page').nth(2).scrollIntoViewIfNeeded()
+        await expect(dialog.getByRole('img', { name: 'Document page 3', exact: true }))
+          .toHaveJSProperty('width', 1000, { timeout: 15_000 })
       }
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
@@ -1863,6 +1863,58 @@ for (const scenario of [
     await expect(page.getByRole('complementary', { name: 'Profile documents' })).toHaveCount(0)
   })
 }
+
+test('account verification loads its OTP styles on a direct visit', async ({ page }) => {
+  await page.goto('/verify-account')
+  const fields = page.locator('.otp-fields')
+  await expect(fields).toHaveCSS('display', 'flex')
+  await expect(fields.getByRole('textbox')).toHaveCount(6)
+})
+
+test('Home defers distant feed media until the reader approaches it', async ({ page }, info) => {
+  await mockApi(page)
+  const photos = Array.from({ length: 8 }, (_, i) => ({
+    id: `media-post-${i}`, description: `Photo post ${i}`, mediaType: 'image', media: `/feed-performance/photo-${i}.svg`,
+  }))
+  const video = {
+    id: 'poster-video', description: 'Poster video', mediaType: 'video',
+    media: '/feed-performance/movie.webm', thumbnail: '/feed-performance/poster.svg',
+  }
+  await page.route('**/user/post?*', route => route.fulfill({ json: { status: true, data: [...photos, video] } }))
+  const requested = new Set()
+  await page.route('**/feed-performance/*', (route) => {
+    const path = new URL(route.request().url()).pathname
+    requested.add(path)
+    if (path.endsWith('.webm')) return route.fulfill({ path: 'tests/e2e/media/flick-preview.webm', contentType: 'video/webm' })
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="750" height="490"><rect width="100%" height="100%" fill="#65467d"/></svg>',
+    })
+  })
+
+  await page.goto('/home')
+  const feed = page.getByRole('region', { name: 'Home feed' })
+  const first = feed.locator('img[src="/feed-performance/photo-0.svg"]')
+  const last = feed.locator('img[src="/feed-performance/photo-7.svg"]')
+  const player = feed.locator('video[src="/feed-performance/movie.webm"]')
+  await expect.poll(() => first.evaluate(image => image.naturalWidth)).toBe(750)
+  expect(await first.getAttribute('loading')).toBeNull()
+  await expect(last).toHaveAttribute('loading', 'lazy')
+  await expect(player).toHaveAttribute('preload', 'none')
+  expect(requested.has('/feed-performance/photo-7.svg')).toBe(false)
+  expect(requested.has('/feed-performance/movie.webm')).toBe(false)
+  await page.screenshot({ path: info.outputPath('home-feed-first-viewport.png') })
+  await last.scrollIntoViewIfNeeded()
+  await expect.poll(() => last.evaluate(image => image.naturalWidth)).toBe(750)
+  expect(requested.has('/feed-performance/photo-7.svg')).toBe(true)
+  await player.scrollIntoViewIfNeeded()
+  await player.evaluate(async (video) => {
+    video.muted = true
+    await video.play()
+  })
+  expect(requested.has('/feed-performance/movie.webm')).toBe(true)
+  await expect.poll(() => player.evaluate(video => video.videoWidth)).toBeGreaterThan(0)
+})
 
 test('Home puts Flicks after five posts and keeps the remaining posts below', async ({ page }) => {
   await mockApi(page)
@@ -2106,8 +2158,8 @@ test('topics See All loads the full catalog instead of the popular eight', async
   }
   await page.getByRole('button', { name: 'See All', exact: true }).click()
   await expect(page.locator('button.popular-topic')).toHaveCount(74)
-  expect(catalogRequests).toBe(4) // Development StrictMode runs each page effect twice.
-  expect(popularRequests).toBe(2)
+  expect(catalogRequests).toBe(1)
+  expect(popularRequests).toBe(1)
   await page.getByRole('button', { name: 'Topic 74 Topic 74', exact: true }).click()
   await expect(page).toHaveURL(/\/knkt\?topicId=topic-73$/)
   await expect(page.getByText('There are no threads available for this topic yet.')).toBeVisible()
