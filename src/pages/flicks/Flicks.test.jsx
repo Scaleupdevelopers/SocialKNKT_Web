@@ -265,7 +265,7 @@ it('passes flick ownership to comment moderation while preserving reporting', as
   await screen.findByText('Owned flick')
   fireEvent.click(screen.getByRole('button', { name: 'Comments', exact: true }))
   fireEvent.click(await screen.findByLabelText('Comment options'))
-  expect(screen.getByRole('button', { name: 'Delete Comment' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Report', exact: true })).toBeVisible()
 })
 

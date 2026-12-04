@@ -880,3 +880,25 @@ The web header groups notifications by the browser's local calendar day using th
 Posts, Flicks, comments, replies, and KNKT threads update the heart and count immediately. The web client sends each tap in order for the same item and session through the existing like endpoints. Home and Flicks share the queue for the same post, and each cached copy keeps its own current aggregate count. A failed request clears its remaining taps and restores the last confirmed state, since a redundant unlike can decrement the backend count. Changing accounts discards pending taps from the old session.
 
 The focused browser checks cover repeated taps during a held write, navigation between Home and Flicks, background refresh, account switching, and recovery. Comment unit tests cover queued comment and thread-reply writes and failure handling. Synthetic captures of the pending state are under ignored `test-results/queued-likes`.
+
+### New Post validation and text-only rendering (2026-12-04)
+
+PMS #1077 and #1079 were reproduced at `39262ae` and fixed on `feature/bug-fixing`. The Header, Home and My Profile composers keep an empty or whitespace-only draft open and show “Add text or an attachment before posting.” No create request is sent unless the draft has text, a selected file or an explicitly submitted video link. Post cards use `media` for attachments. The feed response's `image` field duplicates the author's `userImage`, which remains visible on the author row.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'rejects an empty post|a text-only post|shows a top success toast|composer previews photos'`. The eight new desktop Chrome and emulated iPhone 13 checks reproduced the two bugs before the patch. This local suite intercepts API requests. Synthetic screenshots are under ignored `test-results/composer-qa-before-39262ae` and `test-results/composer-qa-after`. The component tests also cover cancelling a video link and preserving a real photo attachment. Authenticated staging verification remains pending.
+
+On Node 22.22.2, the full unit suite passed 496 tests and the focused Chrome suite passed 20 checks. The production build and lint passed with existing warnings. The changed functions passed the maximum complexity check of nine, and independent review cleared the patch.
+
+### Home feed scroll pagination (2026-12-04)
+
+Home used a zero-height loading marker with a viewport-based observer. The feed scrolls inside its own panel, whose clipping could keep that marker outside the observed area and stall pagination. Home now uses the shared scroll-container-aware pagination control. The query cache, page size, error recovery and direct post behavior retain their existing rules.
+
+Run `npm run test:e2e -- tests/e2e/feed-cache.spec.js`. The new regression stalled at 10 posts on desktop and emulated iPhone 13 before the fix. It verifies requests for pages 0, 1 and 2, a warm Flicks-to-Home return with the first 20 posts retained, and completion at 28 after the short final page. Before and after captures from the `39262ae` working baseline and patched checkout use synthetic posts and are in ignored `test-results/home-pagination-before` and `test-results/home-pagination-after`.
+
+On signed-in Chrome at `localhost:5173/home`, the patched app rendered 10 posts after reload, 20 after the first scroll, kept 20 after visiting Flicks and returning, and rendered 28 after the next scroll. Staging verification of the patch remains pending.
+
+On Node 22.22.2, 18 focused browser checks, the production build, lint and the Home complexity check passed. An existing Chat pagination test failed on the first full unit run while waiting for its observer. The full rerun with `npm test -- --maxWorkers=2` passed all 496 tests. Independent review cleared the Home patch.
+
+### Comment and reply menu dismissal (2026-12-04)
+
+The open comment or reply menu closes on an outside click or tap inside the Comments dialog. The Comments dialog stays open, and the three-dot trigger, Report and Delete remain actionable. The focused component suite passed 49 tests. The `three-dot action menus share` Playwright check reproduced the open menu before the fix and passed on desktop Chrome and emulated iPhone 13 after it. Synthetic captures from the `39262ae` working baseline and patched checkout are in ignored `test-results/comment-menu-dismiss-before` and `test-results/comment-menu-dismiss-after`.

@@ -28,6 +28,51 @@ function feedRow(description, flick = false) {
   }
 }
 
+test('Home loads past 10 and 20 posts, including after a cached return', async ({ page }, info) => {
+  await mockApi(page)
+  await page.clock.setFixedTime(start)
+  const posts = Array.from({ length: 28 }, (_, index) => ({
+    ...feedRow(`Home post ${index + 1}`), id: `home-post-${index + 1}`,
+  }))
+  const pages = []
+  await page.route(homeUrl, route => {
+    const params = new URL(route.request().url()).searchParams
+    const pageNumber = Number(params.get('page'))
+    const limit = Number(params.get('limit'))
+    pages.push(pageNumber)
+    const offset = pageNumber * limit
+    return route.fulfill({ json: { status: true, data: posts.slice(offset, offset + limit) } })
+  })
+
+  await page.goto('/home')
+  const feed = page.getByRole('region', { name: 'Home feed' })
+  const cards = feed.locator('.feed-post:not(.feed-post-skeleton)')
+  const scrollNearEnd = () => feed.evaluate(element => {
+    element.scrollTop = element.scrollHeight - element.clientHeight - 100
+  })
+
+  await expect(cards).toHaveCount(10)
+  expect(pages).toEqual([0])
+  await scrollNearEnd()
+  await feed.screenshot({ path: info.outputPath('home-near-end-of-first-page.png') })
+  await expect(cards).toHaveCount(20)
+
+  await navigate(page, 'Flicks', '/flicks')
+  await expect(page.getByRole('region', { name: 'Flicks feed' })).toBeVisible()
+  await navigate(page, 'Home', '/home')
+  await expect(cards).toHaveCount(20)
+  expect(pages).toEqual([0, 1])
+
+  await scrollNearEnd()
+  await expect(cards).toHaveCount(28)
+  await expect(cards.last()).toContainText('Home post 28')
+  await expect(feed.getByText('Home post 1', { exact: true })).toBeAttached()
+  await expect(feed.locator('[data-pagination-sentinel="Home feed pagination"]')).toHaveCount(0)
+  await cards.last().scrollIntoViewIfNeeded()
+  await feed.screenshot({ path: info.outputPath('home-after-third-page.png') })
+  expect(pages).toEqual([0, 1, 2])
+})
+
 test('feed cache shares pending and fresh requests and revalidates stale results in the background', async ({ page }, info) => {
   await mockApi(page)
   const initialFlicks = gate()

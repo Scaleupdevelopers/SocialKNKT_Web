@@ -79,7 +79,7 @@ async function offsetCollection(kind, size) {
 
 function deleteFirst(options) {
   fireEvent.click(screen.getAllByLabelText(options)[0])
-  fireEvent.click(screen.getByRole('button', { name: 'Delete Comment' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }))
   fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }))
 }
 beforeEach(() => {
@@ -245,13 +245,13 @@ describe('comment mutations', () => {
     fireEvent.click(screen.getByLabelText('Like reply'))
     expect(api.updateCommentLike).toHaveBeenCalledWith('server-reply', 'post', true)
     fireEvent.click(screen.getByLabelText('Reply options'))
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Comment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }))
     await waitFor(() => expect(api.deleteComment).toHaveBeenCalledWith('post', 'server-reply'))
     await waitFor(() => expect(screen.queryByText('New reply')).not.toBeInTheDocument())
     expect(count.mock.calls).toEqual([[1]])
     fireEvent.click(screen.getByLabelText('Comment options'))
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Comment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }))
     await waitFor(() => expect(count.mock.calls).toEqual([[1], [-1]]))
     expect(api.deleteComment).toHaveBeenLastCalledWith('post', 'server-comment')
@@ -278,7 +278,7 @@ describe('comment mutations', () => {
     render(<CommentsModal post={post} onCommentCountChange={count} />)
     await screen.findByText('mine')
     fireEvent.click(screen.getByLabelText('Comment options'))
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Comment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }))
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled(),
@@ -472,6 +472,32 @@ it('keeps replies lazy and observes only the opened reply list inside the commen
 })
 
 describe('post-owner moderation', () => {
+  it.each(['comment', 'reply'])('dismisses the %s menu on outside press and keeps Report actionable', async (kind) => {
+    const other = comment('other-comment', { userId: 'another-user' })
+    api.getComments.mockResolvedValue({
+      data: kind === 'comment' ? [other] : [comment('parent', { commentReplies: 1 })],
+      totalCount: 1,
+    })
+    api.getCommentReplies.mockResolvedValue({ data: [other], totalCount: 1 })
+    render(<CommentsModal post={post} postOwnerId="me" />)
+    if (kind === 'reply') fireEvent.click(await screen.findByRole('button', { name: /View 1 Replies/ }))
+
+    const trigger = await screen.findByLabelText(kind === 'comment' ? 'Comment options' : 'Reply options')
+    fireEvent.click(trigger)
+    expect(screen.getByRole('button', { name: 'Report', exact: true })).toBeVisible()
+    fireEvent.pointerDown(screen.getByRole('heading', { name: 'Comments', exact: true }))
+    expect(screen.queryByRole('button', { name: 'Report', exact: true })).not.toBeInTheDocument()
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+
+    fireEvent.click(trigger)
+    fireEvent.pointerDown(trigger)
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    const report = screen.getByRole('button', { name: 'Report', exact: true })
+    fireEvent.pointerDown(report)
+    fireEvent.click(report)
+    expect(screen.getByRole('heading', { name: 'Report Comment', exact: true })).toBeVisible()
+  })
+
   it.each(['comments', 'replies'])('lets the post owner delete others %s while retaining Report', async (kind) => {
     const other = comment('other-comment', { userId: 'another-user' })
     api.getComments.mockResolvedValue({
@@ -485,7 +511,7 @@ describe('post-owner moderation', () => {
     await screen.findByText('other-comment')
     fireEvent.click(screen.getByLabelText(kind === 'comments' ? 'Comment options' : 'Reply options'))
     expect(screen.getByRole('button', { name: 'Report', exact: true })).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Comment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }))
     await waitFor(() => expect(api.deleteComment).toHaveBeenCalledWith('post', 'other-comment'))
   })
@@ -495,14 +521,14 @@ describe('post-owner moderation', () => {
     render(<CommentsModal post={{ ...post, userId: 'me' }} postOwnerId={postOwnerId} />)
     fireEvent.click(await screen.findByLabelText('Comment options'))
     expect(screen.getByRole('button', { name: 'Report', exact: true })).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Delete Comment' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete', exact: true })).not.toBeInTheDocument()
   })
 
   it('keeps an author able to delete their comment on another owners post without self-report', async () => {
     api.getComments.mockResolvedValue({ data: [comment('mine')], totalCount: 1 })
     render(<CommentsModal post={post} postOwnerId="another-user" />)
     fireEvent.click(await screen.findByLabelText('Comment options'))
-    expect(screen.getByRole('button', { name: 'Delete Comment' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Report', exact: true })).not.toBeInTheDocument()
   })
 })

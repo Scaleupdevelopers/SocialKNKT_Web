@@ -1,8 +1,8 @@
 import { PostAttachmentPreview } from '../../components/modals/PostAttachmentPreview'
+import { AutoLoadMore } from '../../components/common/RequestState'
+import { hasComposerContent, publishComposerPost } from '../../components/modals/publishComposerPost'
 import { useEffect, useRef, useState } from 'react'
 import { AskShareModal } from '../../components/modals/AskShareModal/AskShareModal'
-import { createPost, uploadFile } from '../../action/action'
-import { createPdfThumbnail } from '../../utils/pdfThumbnail'
 import { toast } from 'react-toastify'
 import { Header } from '../../layouts/Header'
 import { FlicksSection } from './components/FlicksSection'
@@ -14,7 +14,6 @@ import { useProfile } from '../../context/ProfileContext'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { flickFeedKey, homeFeedKey, patchFeedPost, refreshPublishedFeeds, removeFeedPost, useFeed, useFeedItems, usePostDetail } from '../../utils/feedQueries'
-import { readAuth } from '../../utils/helper'
 
 const POSTS_BEFORE_FLICKS = 5
 
@@ -25,28 +24,6 @@ const profileTypeIcons = {
   Both: '/assets/logo_icons/personal-professional.webp',
 }
 const dropdownIcon = '/assets/logo_icons/postadddropdown.svg'
-
-async function uploadComposerMedia(file, link) {
-  if (link.trim()) {
-    return { media: link.trim(), thumbnail: link.trim() }
-  }
-  if (!file) return {}
-
-  const media = await uploadFile(file)
-  const extension = file.name.split('.').pop().toLowerCase()
-  if (file.type !== 'application/pdf' && extension !== 'pdf') return { media }
-
-  const thumbnailBlob = await createPdfThumbnail(file)
-  const thumbnail = await uploadFile(thumbnailBlob, 'png', 'image/png')
-  return { media, thumbnail }
-}
-
-function composerMediaType(file, link, videoType) {
-  if (link.trim()) return 'link'
-  if (!file) return undefined
-  if (file.type.startsWith('video/')) return videoType
-  return file.type.startsWith('image/') ? 'image' : 'document'
-}
 
 const addOptions = [
   ['post_card_img.svg', 'Add a photo'],
@@ -104,20 +81,9 @@ export function Home() {
   const detail = usePostDetail(postId)
   const preview = useFeed(flickFeedKey, { enabled: !isDetail })
   const items = useFeedItems(feed.data)
-  const posts = isDetail ? (detail.data ? [detail.data] : []) : items
-  const flicks = preview.data?.pages[0] || []
-  const feedEndRef = useRef(null)
-  const canLoadMore = !isDetail && feed.hasNextPage && !feed.isFetching && !feed.isFetchNextPageError
+  const posts = isDetail ? [detail.data].filter(Boolean) : items
+  const postsQuery = isDetail ? detail : feed
   const { fetchNextPage } = feed
-
-  useEffect(() => {
-    if (!canLoadMore) return
-    const observer = new IntersectionObserver(entries => {
-      if (entries[0].isIntersecting) void fetchNextPage({ cancelRefetch: false })
-    }, { rootMargin: '280px' })
-    observer.observe(feedEndRef.current)
-    return () => observer.disconnect()
-  }, [canLoadMore, fetchNextPage, feed.data])
 
   const retry = () => {
     if (isDetail) void detail.refetch()
@@ -139,23 +105,39 @@ export function Home() {
           {postId === null ? <CreatePost /> : <Link to="/home">Back to feed</Link>}
           <div className="feed-posts">
             <FeedPosts
-              loading={isDetail ? detail.isPending : feed.isPending}
-              error={isDetail ? detail.isError : feed.isError}
+              loading={postsQuery.isPending}
+              error={postsQuery.isError}
               posts={posts}
-              flicksSection={!isDetail && (flicks.length > 0 || preview.isError) && (
-                <FlicksSection key="home-flicks" flicks={flicks} isLoading={preview.isPending}
-                  onRetry={preview.isError ? () => void preview.refetch() : undefined} />
-              )}
+              flicksSection={isDetail ? null : renderFlicksPreview(preview)}
               onRetry={retry}
               onDeleted={id => removeFeedPost(client, id, isDetail ? null : homeFeedKey)}
               onPostChanged={(id, fields) => patchFeedPost(client, id, fields)}
             />
-            <div ref={feedEndRef} className="feed-end-marker" aria-hidden="true" />
+            <AutoLoadMore
+              hasMore={!isDetail && feed.hasNextPage}
+              loading={feed.isFetching}
+              error={feed.isFetchNextPageError}
+              onLoadMore={() => void fetchNextPage({ cancelRefetch: false })}
+              label="Home feed pagination"
+            />
             {feed.isFetchingNextPage && !isDetail && <PostSkeleton />}
           </div>
         </section>
       </div>
     </main>
+  )
+}
+
+function renderFlicksPreview(preview) {
+  const flicks = preview.data?.pages[0] || []
+  if (!flicks.length && !preview.isError) return null
+  return (
+    <FlicksSection
+      key="home-flicks"
+      flicks={flicks}
+      isLoading={preview.isPending}
+      onRetry={preview.isError ? () => void preview.refetch() : undefined}
+    />
   )
 }
 
@@ -211,21 +193,18 @@ export function CreatePost() {
     setIsAddMenuOpen(false)
   }
 
-  const handlePost = async (linkOverride = videoLink) => {
+  const handlePost = async (link = '') => {
     if (isSubmitting) return
-    const link = typeof linkOverride === 'string' ? linkOverride : ''
+    if (!hasComposerContent(postText, selectedFile, link)) {
+      toast.error('Add text or an attachment before posting.')
+      return
+    }
     setIsSubmitting(true)
-    const token = readAuth()?.token
     try {
-      const payload = {
-        postType: profileType === 'Professional' ? 1 : profileType === 'Personal' ? 2 : 3,
-        description: postText,
-        mediaType: composerMediaType(selectedFile, link, videoType),
-      }
-      Object.assign(payload, await uploadComposerMedia(selectedFile, link))
-      if (token !== readAuth()?.token) return
-      await createPost(payload)
-      if (token !== readAuth()?.token) return
+      const payload = await publishComposerPost({
+        profileType, description: postText, file: selectedFile, link, videoType,
+      })
+      if (!payload) return
       refreshPublishedFeeds(client, payload.mediaType)
       void refreshProfile?.()
       setPostText('')

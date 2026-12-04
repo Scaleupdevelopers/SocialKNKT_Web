@@ -119,6 +119,19 @@ describe.each(['Home', 'Header'])('%s composer', (surface) => {
     )
     expect(uploadFile).not.toHaveBeenCalled()
   })
+
+  it('does not publish an untouched draft after cancelling a video link', async () => {
+    openComposer()
+    fireEvent.click(screen.getByRole('button', { name: 'Add', exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add Video Link' }))
+    fireEvent.change(screen.getByPlaceholderText('Enter video link'), {
+      target: { value: 'https://youtu.be/example' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Post', exact: true })))
+    expect(toast.error).toHaveBeenCalledWith('Add text or an attachment before posting.')
+    expect(createPost).not.toHaveBeenCalled()
+  })
 })
 
 it('refreshes Home in place after publishing and resets the composer', async () => {
@@ -234,7 +247,7 @@ function mountFeed(path = '/home') {
         this.callback = callback
       }
       observe(element) {
-        if (element.classList.contains('feed-end-marker')) observers.add(this)
+        if (element.dataset.paginationSentinel === 'Home feed pagination') observers.add(this)
       }
       disconnect() {
         observers.delete(this)

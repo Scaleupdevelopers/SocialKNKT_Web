@@ -1,44 +1,18 @@
 import { PostAttachmentPreview } from '../components/modals/PostAttachmentPreview'
 import { PostComposerDialog, PostComposerUser, PostComposerEditor } from '../components/modals/PostComposerContent'
+import { hasComposerContent, publishComposerPost } from '../components/modals/publishComposerPost'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AskShareModal } from '../components/modals/AskShareModal/AskShareModal'
-import { AUTH_STORAGE_KEY, readAuth } from '../utils/helper'
+import { AUTH_STORAGE_KEY } from '../utils/helper'
 import { useQueryClient } from '@tanstack/react-query'
 import { refreshPublishedFeeds } from '../utils/feedQueries'
 import './Header.css'
 import { useProfile } from '../context/ProfileContext'
-import {
-  createPost,
-  uploadFile,
-} from '../action/action'
-import { createPdfThumbnail } from '../utils/pdfThumbnail'
 import { toast } from 'react-toastify'
 import { ConnectionRequestsPanel } from './ConnectionRequestsPanel'
 import { NotificationsPanel } from './NotificationsPanel'
 import { useHeaderCounts } from './useHeaderCounts'
-
-async function uploadComposerMedia(file, link) {
-  if (link.trim()) {
-    return { media: link.trim(), thumbnail: link.trim() }
-  }
-  if (!file) return {}
-
-  const media = await uploadFile(file)
-  const extension = file.name.split('.').pop().toLowerCase()
-  if (file.type !== 'application/pdf' && extension !== 'pdf') return { media }
-
-  const thumbnailBlob = await createPdfThumbnail(file)
-  const thumbnail = await uploadFile(thumbnailBlob, 'png', 'image/png')
-  return { media, thumbnail }
-}
-
-function composerMediaType(file, link, videoType) {
-  if (link.trim()) return 'link'
-  if (!file) return undefined
-  if (file.type.startsWith('video/')) return videoType
-  return file.type.startsWith('image/') ? 'image' : 'document'
-}
 
 const navigationItems = [
   {
@@ -305,22 +279,18 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
     if (label === 'Add a document') documentInputRef.current?.click()
   }
 
-  const handleSubmit = async (linkOverride = videoLink) => {
+  const handleSubmit = async (link = '') => {
     if (isSubmitting) return
-    const link = typeof linkOverride === 'string' ? linkOverride : ''
+    if (!hasComposerContent(postText, selectedFile, link)) {
+      toast.error('Add text or an attachment before posting.')
+      return
+    }
     setIsSubmitting(true)
-    const token = readAuth()?.token
     try {
-      const payload = {
-        postType: profileType === 'Professional' ? 1 : profileType === 'Personal' ? 2 : 3,
-        description: postText,
-        mediaType: composerMediaType(selectedFile, link, videoType),
-      }
-
-      Object.assign(payload, await uploadComposerMedia(selectedFile, link))
-      if (token !== readAuth()?.token) return
-      await createPost(payload)
-      if (token !== readAuth()?.token) return
+      const payload = await publishComposerPost({
+        profileType, description: postText, file: selectedFile, link, videoType,
+      })
+      if (!payload) return
       refreshPublishedFeeds(client, payload.mediaType)
       void refreshProfile?.()
       onClose()

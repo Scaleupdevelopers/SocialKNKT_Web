@@ -169,7 +169,22 @@ test('three-dot action menus share the Accept dropdown appearance', async ({ pag
   await page.getByLabel('Connections', { exact: true }).click()
   await page.getByRole('button', { name: /\d+ Comments/ }).click()
   await page.getByRole('button', { name: 'Comment options' }).click()
-  expect(await appearance(page.locator('.comment-options-menu'))).toEqual(expected)
+  const commentMenu = page.locator('.comment-options-menu')
+  expect(await appearance(commentMenu)).toEqual(expected)
+  await commentMenu.screenshot({ path: info.outputPath('comment-options.png') })
+  await expect(commentMenu.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
+  const commentsDialog = page.getByRole('dialog', { name: 'Comments' })
+  const outsideMenu = commentsDialog.getByRole('heading', { name: 'Comments', exact: true })
+  if (info.project.name === 'mobile') await outsideMenu.tap()
+  else await outsideMenu.click()
+  await commentsDialog.screenshot({ path: info.outputPath('comment-menu-outside-click.png') })
+  await expect(commentMenu).toHaveCount(0)
+  await expect(commentsDialog).toBeVisible()
+  await commentsDialog.getByRole('button', { name: 'Comment options' }).click()
+  await commentMenu.getByRole('button', { name: 'Delete', exact: true }).click()
+  const deleteCommentDialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Delete Comment' }) })
+  await expect(deleteCommentDialog).toBeVisible()
+  await deleteCommentDialog.getByRole('button', { name: 'No', exact: true }).click()
 
   await page.goto('/home')
   await page.locator('.create-post').getByRole('button', { name: 'Add', exact: true }).click()
@@ -312,6 +327,24 @@ test('header New Post keeps the heading and Add options reachable', async ({ pag
 })
 
 for (const surface of ['Header', 'Home', 'Profile']) {
+  test(`${surface} rejects an empty post`, async ({ page }, info) => {
+    const { calls } = await mockApi(page)
+    await page.goto(surface === 'Profile' ? '/profile' : '/home')
+    if (surface === 'Profile') await page.getByRole('button', { name: 'Posts', exact: true }).click()
+    if (surface === 'Header') await page.getByRole('button', { name: 'New Post', exact: true }).click()
+    const composer = surface === 'Header' ? page.getByRole('dialog', { name: 'Post' }) : page.locator('.create-post')
+    if (surface !== 'Header') await composer.locator('textarea').fill('   ')
+    await composer.getByRole('button', { name: 'Post', exact: true }).click()
+
+    const error = page.getByText('Add text or an attachment before posting.', { exact: true })
+    const success = page.getByText('Post created successfully.', { exact: true })
+    await expect(error.or(success)).toBeVisible()
+    await page.screenshot({ path: info.outputPath('empty-post.png') })
+    expect(calls.filter(call => call.path === 'user/post' && call.method === 'POST')).toHaveLength(0)
+    await expect(error).toBeVisible()
+    await expect(composer).toBeVisible()
+  })
+
   test(`${surface} shows a top success toast after posting`, async ({ page }) => {
     const { calls } = await mockApi(page)
     await page.goto(surface === 'Profile' ? '/profile' : '/home')
@@ -377,6 +410,33 @@ for (const surface of ['Header', 'Home', 'Profile']) {
     await expect(preview).toHaveCount(0)
   })
 }
+
+test('a text-only post keeps the author photo out of the post body', async ({ page }, info) => {
+  const { calls } = await mockApi(page)
+  const authorImage = '/assets/logo_icons/profile_alt.avif'
+  const caption = 'QA plain-text post'
+  await page.route('**/user/post?*', route => {
+    const published = calls.find(call => call.path === 'user/post' && call.method === 'POST')
+    const data = published ? [{
+      id: postId, fname: 'Test', lname: 'Author', userId: me,
+      ...published.body, userImage: authorImage, image: authorImage,
+    }] : []
+    return route.fulfill({ json: { status: true, data } })
+  })
+
+  await page.goto('/home')
+  await page.getByRole('button', { name: 'New Post', exact: true }).click()
+  const composer = page.getByRole('dialog', { name: 'Post' })
+  await composer.locator('textarea').fill(caption)
+  await composer.getByRole('button', { name: 'Post', exact: true }).click()
+
+  const card = page.getByRole('article').filter({ hasText: caption })
+  await expect(card.getByRole('img', { name: 'Test Author', exact: true })).toHaveAttribute('src', authorImage)
+  await card.screenshot({ path: info.outputPath('text-only-post.png') })
+  await expect(card.locator('.post-image')).toHaveCount(0)
+  const write = calls.find(call => call.path === 'user/post' && call.method === 'POST')
+  expect(write.body).toEqual({ description: caption, postType: 1 })
+})
 
 test('profile photos have no purple ring', async ({ page }, info) => {
   await mockApi(page, { image: '/assets/logo_icons/profile_alt.avif' })

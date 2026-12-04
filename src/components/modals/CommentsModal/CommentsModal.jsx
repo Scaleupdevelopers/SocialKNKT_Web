@@ -576,6 +576,25 @@ function ReplyRow({ reply, actions }) {
 function CommentControls({ item, actions, likeCount, isReply }) {
   const id = getId(item)
   const target = { _id: id, username: item.username || 'user' }
+  const { openMenuId, setOpenMenuId } = actions
+  const isMenuOpen = openMenuId === id
+  const triggerRef = useRef(null)
+  const menuRef = useRef(null)
+
+  useEffect(() => {
+    if (!isMenuOpen) return
+
+    function dismissOnOutsidePress(event) {
+      const path = event.composedPath()
+      if (!path.includes(triggerRef.current) && !path.includes(menuRef.current)) {
+        setOpenMenuId(null)
+      }
+    }
+
+    document.addEventListener('pointerdown', dismissOnOutsidePress, true)
+    return () => document.removeEventListener('pointerdown', dismissOnOutsidePress, true)
+  }, [isMenuOpen, setOpenMenuId])
+
   return (
     <div className="comment-meta">
       {!isReply && (
@@ -592,16 +611,19 @@ function CommentControls({ item, actions, likeCount, isReply }) {
       )}
       <span>{likeCount} Likes</span>
       <button
+        ref={triggerRef}
         className="comment-meta-more"
         type="button"
         disabled={item.pending}
         aria-label={isReply ? 'Reply options' : 'Comment options'}
-        onClick={() => actions.setOpenMenuId(actions.openMenuId === id ? null : id)}
+        aria-expanded={isMenuOpen}
+        onClick={() => setOpenMenuId(isMenuOpen ? null : id)}
       >
         •••
       </button>
-      {actions.openMenuId === id && (
+      {isMenuOpen && (
         <CommentMenu
+          menuRef={menuRef}
           canDelete={actions.isPostOwner || actions.isOwnComment(item)}
           canReport={!actions.isOwnComment(item)}
           onReport={() => {
@@ -791,13 +813,13 @@ function replaceComment(items, tempId, saved) {
   })
 }
 
-function CommentMenu({ canDelete, canReport, onReport, onDelete }) {
+function CommentMenu({ menuRef, canDelete, canReport, onReport, onDelete }) {
   return (
-    <div className="comment-options-menu action-dropdown">
+    <div ref={menuRef} className="comment-options-menu action-dropdown">
       {canDelete && (
         <button type="button" onClick={onDelete}>
           <img src="/assets/logo_icons/red_delete_icon.svg" alt="" />
-          <span>Delete Comment</span>
+          <span>Delete</span>
         </button>
       )}
       {canReport && (

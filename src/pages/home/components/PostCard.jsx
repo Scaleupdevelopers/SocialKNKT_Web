@@ -269,7 +269,7 @@ function getAuthorImage(post, fallback) {
   return post.userImage || post.authorImage || fallback || profileIcon
 }
 function getMediaUrl(post) {
-  if (!post.media) return post.image
+  if (!post.media) return ''
   return post.mediaType === 'flicks' ? post.thumbnail || post.media : post.media
 }
 function getMediaAlt(post, name) {

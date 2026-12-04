@@ -95,7 +95,7 @@ it('passes post ownership to comment moderation while preserving reporting', asy
   render(<PostCard post={{ ...post, userId: 'viewer' }} />)
   fireEvent.click(screen.getByRole('button', { name: /Comment/ }))
   fireEvent.click(await screen.findByLabelText('Comment options'))
-  expect(screen.getByRole('button', { name: 'Delete Comment' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Report', exact: true })).toBeVisible()
 })
 
@@ -107,4 +107,12 @@ it('uses the neutral user icon for an author without a photo, never the demo por
 it('preserves an actual author photo', () => {
   render(<PostCard post={{ ...post, userImage: 'https://example.test/author.jpg' }} />)
   expect(screen.getByRole('img', { name: 'Author', exact: true })).toHaveAttribute('src', 'https://example.test/author.jpg')
+})
+
+it('uses the attached photo as post media and keeps the avatar on the author row', () => {
+  const image = 'https://example.test/author.jpg'
+  const media = 'https://example.test/attachment.jpg'
+  render(<PostCard post={{ ...post, image, userImage: image, media, mediaType: 'image' }} />)
+  expect(screen.getByRole('img', { name: 'Author', exact: true })).toHaveAttribute('src', image)
+  expect(screen.getByRole('img', { name: "Author's post", exact: true })).toHaveAttribute('src', media)
 })
