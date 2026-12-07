@@ -131,7 +131,7 @@ test('three-dot action menus share the Accept dropdown appearance', async ({ pag
     { id: postId, userId: me, fname: 'Test', description: 'Example post', mediaType: 'text' },
   ] } }))
   await page.route('**/user/post/comment?*', route => route.fulfill({ json: { status: true, data: [
-    { id: 'example-comment', userId: other, comment: 'Example comment' },
+    { id: 'example-comment', userId: other, comment: 'Example comment', canDelete: true, isReportedByViewer: true },
   ] } }))
   await page.route('**/user/flick?*', route => route.fulfill({ json: { status: true, data: [
     { id: 'example-flick', userId: other, username: 'example', description: 'Example Flick' },
@@ -552,13 +552,25 @@ test('header panels omit three-dot menus and still switch and close', async ({ p
   await expect(notificationsPanel).toHaveCount(0)
 })
 
-test('notifications open a real post detail link', async ({ page }) => {
+test('notifications open a real post detail link', async ({ page }, info) => {
   await mockApi(page)
   await page.goto('/connections')
   await page.getByLabel('Notifications', { exact: true }).click()
   await page.getByRole('button', { name: /Sample Member liked/ }).click()
   await expect(page).toHaveURL(new RegExp('postId=' + postId))
   await expect(page.getByText('Shared post detail', { exact: true })).toBeVisible()
+  const backLink = page.getByRole('link', { name: /^Back to Feed$/i })
+  await backLink.screenshot({ path: info.outputPath('back-to-feed.png') })
+  await expect(backLink).toHaveCSS('text-decoration-line', 'none')
+  await expect(backLink).toHaveCSS('background-image', /linear-gradient/)
+  await expect(backLink).toHaveAccessibleName('Back to Feed')
+  await page.keyboard.press('Tab')
+  await backLink.focus()
+  await expect(backLink).toHaveCSS('outline-style', 'solid')
+  await expect(backLink).toHaveCSS('outline-offset', '-3px')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL('/home')
+  await expect(page.getByRole('textbox', { name: 'Post content' })).toBeVisible()
 })
 
 const notificationCommentId = '666666666666666666666666'

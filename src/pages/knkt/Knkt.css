@@ -52,7 +52,7 @@
   margin: 24px 0 14px;
 }
 
-.knkt-section-title button:where(:not(.action-dropdown > button)) {
+.knkt-section-title button:where(:not(.action-dropdown > button, .back-navigation)) {
   border: 0;
   background: none;
   color: #ff27ad;
@@ -69,32 +69,6 @@
 
 .knkt-thread-heading h2 {
   margin: 0;
-}
-
-.knkt-thread-heading .knkt-back-to-threads {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 4px 10px;
-  border: 1px solid transparent;
-  border-radius: 22px;
-  background: linear-gradient(#1a1a1a, #1a1a1a) padding-box,
-    var(--search-gradient) border-box;
-  color: #fff;
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.knkt-back-to-threads:focus-visible {
-  outline: 2px solid #ff6eb8;
-  outline-offset: 2px;
-}
-
-@media (forced-colors: active) {
-  .knkt-thread-heading .knkt-back-to-threads {
-    border-color: ButtonText;
-  }
 }
 
 .knkt-new-post {

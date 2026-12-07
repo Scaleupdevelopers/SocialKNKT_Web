@@ -90,15 +90,18 @@ function clearUnauthorizedSession(status, loginData) {
 
 function validateResponse(response, responseData, allowFailure) {
   if (!response.ok || (responseData?.status === false && !allowFailure)) {
-    const message =
-      response.status >= 500
-        ? 'Unable to complete this request. Please try again.'
-        : responseData?.message || 'Unable to complete this request. Please try again.'
-    throw new Error(message)
+    throw responseError(response.status, responseData)
   }
   if (!responseData || typeof responseData !== 'object' || Array.isArray(responseData)) {
     throw new Error('Unexpected server response. Please try again.')
   }
+}
+
+function responseError(status, data) {
+  const fallback = 'Unable to complete this request. Please try again.'
+  const error = new Error(status >= 500 ? fallback : data?.message || fallback)
+  if (typeof data?.code === 'string') error.code = data.code
+  return error
 }
 
 export const postRequest = async (path, data) => request(path, data, 'POST')

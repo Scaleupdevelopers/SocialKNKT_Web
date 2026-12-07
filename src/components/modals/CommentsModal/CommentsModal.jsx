@@ -15,6 +15,7 @@ import { useQueuedLike } from '../../../utils/useQueuedLike'
 import { AutoLoadMore, LoadingSkeleton } from '../../common/RequestState'
 
 export function CommentsModal(props) {
+  const { authToken } = useProfile()
   const defaults = {
     getCommentsAction: getComments,
     commentAction: commentPost,
@@ -25,12 +26,11 @@ export function CommentsModal(props) {
   const actions = Object.fromEntries(
     Object.entries(defaults).map(([key, action]) => [key, props[key] ?? action]),
   )
-  return <CommentsContent key={getId(props.post)} {...props} {...actions} />
+  return <CommentsContent key={JSON.stringify([authToken, getId(props.post)])} {...props} {...actions} />
 }
 
 function CommentsContent({
   post,
-  postOwnerId,
   onClose,
   onCommentCountChange,
   getCommentsAction,
@@ -58,12 +58,16 @@ function CommentsContent({
   const [submitError, setSubmitError] = useState(false)
   const listBusy = useRef(false)
   const listRequest = useRef(null)
+  const pendingCountSync = useRef(null)
   const submitBusy = useRef(false)
+  const reportBusy = useRef(false)
   const deleteBusy = useRef(false)
   const replyRequests = useRef(new Map())
   const mounted = useRef(false)
   const [openMenuId, setOpenMenuId] = useState(null)
   const [reportTarget, setReportTarget] = useState(null)
+  const [confirmedReports, setConfirmedReports] = useState({})
+  const [isReporting, setIsReporting] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const postId = getId(post)
@@ -86,6 +90,7 @@ function CommentsContent({
       )
       commentsPage.current = nextPage
       setHasMoreComments(hasNextPage(response, nextPage))
+      if (nextPage === 0) pendingCountSync.current?.(response.totalCount)
     } catch {
       if (isCurrent()) setCommentsError(true)
     } finally {
@@ -147,7 +152,7 @@ function CommentsContent({
     }
   }
 
-  const loadReplies = async (item, reset = false) => {
+  const loadReplies = async (item, reset = false, expectedCount) => {
     const commentId = getId(item)
     if (!commentId || replyRequests.current.has(commentId)) return
     const nextPage = nextReplyPage(replyPages[commentId], reset)
@@ -166,7 +171,9 @@ function CommentsContent({
     try {
       const response = await repliesAction(commentId, nextPage)
       if (!isCurrent()) return
-      setComments((current) => mergeReplies(current, commentId, normalizeList(response.data)))
+      setComments((current) => mergeReplies(current, commentId, normalizeList(response.data), {
+        expectedCount, totalCount: response.totalCount,
+      }))
       setReplyPages((current) => ({
         ...current,
         [commentId]: {
@@ -194,25 +201,32 @@ function CommentsContent({
     if (expanded && !item.repliesLoaded) loadReplies(item)
   }
 
+  const isCurrentSession = () => mounted.current && authData?.token === readAuth()?.token
+
   const submitCommentReport = async (description) => {
+    if (!reportTarget || reportBusy.current || !isCurrentSession()) return
+    reportBusy.current = true
+    setIsReporting(true)
     try {
-      if (commentReportAction)
-        await commentReportAction(post._id || post.id, reportTarget, description)
-      else await reportComment(post._id || post.id, reportTarget, description)
+      const report = commentReportAction ?? reportComment
+      const response = await report(postId, reportTarget, description)
+      if (!isCurrentSession()) return
+      const permissions = getConfirmedReport(response, reportTarget)
+      setConfirmedReports(current => ({ ...current, [reportTarget]: permissions }))
       toast.success('Comment reported successfully.')
       setReportTarget(null)
     } catch {
-      toast.error('Unable to report comment. Please try again.')
+      if (isCurrentSession()) toast.error('Unable to report comment. Please try again.')
+    } finally {
+      reportBusy.current = false
+      if (isCurrentSession()) setIsReporting(false)
     }
   }
 
-  const isPostOwner = Boolean(
-    currentUserId && postOwnerId && String(postOwnerId) === String(currentUserId),
-  )
   const isOwnComment = (item) =>
     Boolean(currentUserId && item.userId && String(item.userId) === String(currentUserId))
 
-  const refreshAfterDelete = (deletedId) => {
+  const refreshAfterDelete = (deletedId, alreadyDeleted) => {
     const parent = comments.find((item) =>
       item.replies?.some((reply) => getId(reply) === deletedId),
     )
@@ -220,7 +234,8 @@ function CommentsContent({
     if (parent) {
       replyRequests.current.delete(getId(parent))
       setComments((current) => clearReplies(current, getId(parent)))
-      loadReplies(parent, true)
+      const expectedCount = alreadyDeleted && !submitBusy.current ? replyCountAfterRemoval(parent) : undefined
+      loadReplies(parent, true, expectedCount)
       return
     }
     listRequest.current = null
@@ -233,22 +248,34 @@ function CommentsContent({
   }
 
   const confirmDeleteComment = async () => {
-    if (!deleteTarget || deleteBusy.current) return
+    if (!deleteTarget || deleteBusy.current || !isCurrentSession()) return
     deleteBusy.current = true
     const isTopLevel = comments.some((item) => (item._id || item.id) === deleteTarget)
     setIsDeleting(true)
+    function finishDelete(message, alreadyDeleted = false) {
+      if (isTopLevel && alreadyDeleted) {
+        pendingCountSync.current = (count) => {
+          if (!validCommentCount(count)) return
+          pendingCountSync.current = null
+          if (isCurrentSession()) onCommentCountChange?.(0, count)
+        }
+      } else if (isTopLevel) onCommentCountChange?.(-1)
+      refreshAfterDelete(deleteTarget, alreadyDeleted)
+      setDeleteTarget(null)
+      toast.success(message)
+    }
+    function handleDeleteFailure(error) {
+      if (error?.code === 'COMMENT_NOT_FOUND') finishDelete('This comment is no longer available.', true)
+      else toast.error('Unable to delete comment. Please try again.')
+    }
     try {
       await commentDeleteAction(postId, deleteTarget)
-      if (!mounted.current) return
-      refreshAfterDelete(deleteTarget)
-      if (isTopLevel) onCommentCountChange?.(-1)
-      setDeleteTarget(null)
-      toast.success('Comment deleted successfully.')
-    } catch {
-      toast.error('Unable to delete comment. Please try again.')
+      if (isCurrentSession()) finishDelete('Comment deleted successfully.')
+    } catch (error) {
+      if (isCurrentSession()) handleDeleteFailure(error)
     } finally {
       deleteBusy.current = false
-      setIsDeleting(false)
+      if (isCurrentSession()) setIsDeleting(false)
     }
   }
 
@@ -265,7 +292,7 @@ function CommentsContent({
       if (mounted.current) setComments(current => updateCommentTree(current, commentId, isLiked))
     },
     isOwnComment,
-    isPostOwner,
+    confirmedReports,
   }
   const list = {
     comments,
@@ -296,6 +323,7 @@ function CommentsContent({
         submitError,
       }}
       reportTarget={reportTarget}
+      isReporting={isReporting}
       onCloseReport={() => setReportTarget(null)}
       onReport={submitCommentReport}
       deleteTarget={deleteTarget}
@@ -313,6 +341,7 @@ function CommentsView({
   list,
   composer,
   reportTarget,
+  isReporting,
   onCloseReport,
   onReport,
   deleteTarget,
@@ -345,7 +374,7 @@ function CommentsView({
           <CommentComposer {...composer} />
         </div>
       </section>
-      {reportTarget && <CommentReportModal onClose={onCloseReport} onSubmit={onReport} />}
+      {reportTarget && <CommentReportModal onClose={onCloseReport} onSubmit={onReport} isReporting={isReporting} />}
       {deleteTarget && (
         <DeleteCommentModal
           onClose={onCloseDelete}
@@ -624,8 +653,8 @@ function CommentControls({ item, actions, likeCount, isReply }) {
       {isMenuOpen && (
         <CommentMenu
           menuRef={menuRef}
-          canDelete={actions.isPostOwner || actions.isOwnComment(item)}
-          canReport={!actions.isOwnComment(item)}
+          permissions={actions.confirmedReports[id] ?? item}
+          isOwnComment={actions.isOwnComment(item)}
           onReport={() => {
             actions.setReportTarget(id)
             actions.setOpenMenuId(null)
@@ -776,15 +805,25 @@ function mergeComments(current, incoming) {
   ]
 }
 
-function mergeReplies(items, commentId, incoming) {
+function mergeReplies(items, commentId, incoming, { expectedCount, totalCount }) {
   return items.map((item) => {
     if ((item._id || item.id) !== commentId) return item
+    const reconcileCount = expectedCount !== undefined && item.commentReplies === expectedCount && validCommentCount(totalCount)
     return {
       ...item,
+      commentReplies: reconcileCount ? totalCount : item.commentReplies,
       replies: mergeComments(item.replies || [], incoming),
       repliesLoaded: true,
     }
   })
+}
+
+function validCommentCount(value) {
+  return Number.isInteger(value) && value >= 0
+}
+
+function replyCountAfterRemoval(item) {
+  return Math.max(0, (item.commentReplies || 1) - 1)
 }
 
 function hasNextPage(response, page) {
@@ -813,23 +852,39 @@ function replaceComment(items, tempId, saved) {
   })
 }
 
-function CommentMenu({ menuRef, canDelete, canReport, onReport, onDelete }) {
+function getConfirmedReport(response, target) {
+  const fields = response?.data
+  if (response?.status !== true || fields?.commentId !== String(target) ||
+      fields.isReportedByViewer !== true || typeof fields.canDelete !== 'boolean') {
+    throw new Error('Unable to confirm comment report.')
+  }
+  return { isReportedByViewer: true, canDelete: fields.canDelete }
+}
+
+function CommentMenu({ menuRef, permissions, isOwnComment, onReport, onDelete }) {
+  const canDelete = permissions.canDelete ?? isOwnComment
+  const reported = permissions.isReportedByViewer === true
   return (
     <div ref={menuRef} className="comment-options-menu action-dropdown">
-      {canDelete && (
+      {canDelete === true && (
         <button type="button" onClick={onDelete}>
           <img src="/assets/logo_icons/red_delete_icon.svg" alt="" />
           <span>Delete</span>
         </button>
       )}
-      {canReport && (
-        <button type="button" onClick={onReport}>
+      {!isOwnComment && (
+        <button type="button" onClick={onReport} disabled={reported}>
           <img src="/assets/logo_icons/report.svg" alt="" />
-          <span>Report</span>
+          <span>{reported ? 'Reported' : 'Report'}</span>
         </button>
       )}
     </div>
   )
+}
+
+function dismissConfirmation(event, isBusy, onClose) {
+  event.stopPropagation()
+  if (!isBusy) onClose()
 }
 
 function DeleteCommentModal({ onClose, onConfirm, isDeleting }) {
@@ -837,7 +892,7 @@ function DeleteCommentModal({ onClose, onConfirm, isDeleting }) {
     <div
       className="comment-report-backdrop"
       role="presentation"
-      onClick={isDeleting ? undefined : onClose}
+      onClick={(event) => dismissConfirmation(event, isDeleting, onClose)}
     >
       <div
         className="comment-delete-modal"
@@ -867,7 +922,7 @@ function DeleteCommentModal({ onClose, onConfirm, isDeleting }) {
   )
 }
 
-function CommentReportModal({ onClose, onSubmit }) {
+function CommentReportModal({ onClose, onSubmit, isReporting }) {
   const reasons = [
     'Spam or misleading content',
     'Harassment or bullying',
@@ -882,13 +937,17 @@ function CommentReportModal({ onClose, onSubmit }) {
     onSubmit(reason === 'Other' ? description.trim() || 'Other' : reason || 'Other')
 
   return (
-    <div className="comment-report-backdrop" role="presentation" onClick={onClose}>
+    <div
+      className="comment-report-backdrop"
+      role="presentation"
+      onClick={(event) => dismissConfirmation(event, isReporting, onClose)}
+    >
       <div
         className="comment-report-modal"
         role="dialog"
         onClick={(event) => event.stopPropagation()}
       >
-        <button className="comment-report-close" type="button" onClick={onClose}>
+        <button className="comment-report-close" type="button" onClick={onClose} disabled={isReporting} aria-label="Close report">
           ×
         </button>
         <h2>Report Comment</h2>
@@ -900,6 +959,7 @@ function CommentReportModal({ onClose, onSubmit }) {
                 type="radio"
                 name="comment-report-reason"
                 checked={reason === item}
+                disabled={isReporting}
                 onChange={() => setReason(item)}
               />
               <span>{item}</span>
@@ -910,11 +970,12 @@ function CommentReportModal({ onClose, onSubmit }) {
           <textarea
             placeholder="Describe..."
             value={description}
+            disabled={isReporting}
             onChange={(event) => setDescription(event.target.value)}
           />
         ) : null}
-        <button className="comment-report-submit" type="button" onClick={handleSubmit}>
-          Report
+        <button className="comment-report-submit" type="button" onClick={handleSubmit} disabled={isReporting}>
+          {isReporting ? 'Reporting...' : 'Report'}
         </button>
       </div>
     </div>
@@ -956,7 +1017,7 @@ function removeCommentTree(items, commentId) {
             ...item,
             replies: removeCommentTree(item.replies, commentId),
             commentReplies: item.replies.some((reply) => (reply._id || reply.id) === commentId)
-              ? Math.max(0, (item.commentReplies || 1) - 1)
+              ? replyCountAfterRemoval(item)
               : item.commentReplies,
           }
         : item,

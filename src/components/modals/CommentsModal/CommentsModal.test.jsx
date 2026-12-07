@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CommentsModal } from './CommentsModal'
 import * as api from '../../../action/action'
 import { toast } from 'react-toastify'
+import { useProfile } from '../../../context/ProfileContext'
+import { AUTH_STORAGE_KEY } from '../../../utils/helper'
 
 vi.mock('../../../action/action', () => ({
   commentPost: vi.fn(),
@@ -14,7 +16,7 @@ vi.mock('../../../action/action', () => ({
   reportComment: vi.fn(),
 }))
 vi.mock('../../../context/ProfileContext', () => ({
-  useProfile: () => ({ profile: { id: 'me', username: 'Member' } }),
+  useProfile: vi.fn(),
 }))
 vi.mock('react-toastify', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -84,6 +86,8 @@ function deleteFirst(options) {
 }
 beforeEach(() => {
   vi.resetAllMocks()
+  localStorage.removeItem(AUTH_STORAGE_KEY)
+  useProfile.mockReturnValue({ profile: { id: 'me', username: 'Member' } })
   observers.length = 0
   vi.stubGlobal('IntersectionObserver', class {
     constructor(callback, options) {
@@ -197,8 +201,8 @@ describe('comment mutations', () => {
     render(<CommentsModal post={post} commentLikeAction={threadLike} />)
     fireEvent.click(await screen.findByRole('button', { name: /View 1 Replies/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Like reply' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Unlike reply' }))
-    expect(screen.getByRole('button', { name: 'Like reply' })).toBeEnabled()
+    fireEvent.click(await screen.findByRole('button', { name: 'Unlike reply' }))
+    expect(await screen.findByRole('button', { name: 'Like reply' })).toBeEnabled()
     expect(threadLike.mock.calls).toEqual([['post', 'reply', true]])
     await act(async () => release({ status: true }))
     expect(threadLike.mock.calls).toEqual([['post', 'reply', true], ['post', 'reply', false]])
@@ -285,6 +289,35 @@ describe('comment mutations', () => {
     )
     expect(count).not.toHaveBeenCalled()
     expect(screen.getByText('mine')).toBeInTheDocument()
+  })
+
+  it('refreshes after another viewer already deleted the selected comment', async () => {
+    api.getComments.mockResolvedValueOnce({ data: [comment('mine')], totalCount: 1 })
+    api.deleteComment.mockRejectedValue(Object.assign(new Error('Comment not found'), { code: 'COMMENT_NOT_FOUND' }))
+    const countChanged = vi.fn()
+    render(<CommentsModal post={post} onCommentCountChange={countChanged} />)
+    await screen.findByText('mine')
+    deleteFirst('Comment options')
+    await screen.findByText('No comments')
+    expect(countChanged).toHaveBeenCalledExactlyOnceWith(0, 0)
+    expect(api.getComments).toHaveBeenCalledTimes(2)
+  })
+
+  it('reconciles the parent reply count when the selected reply was already deleted', async () => {
+    api.getComments.mockResolvedValue({ data: [comment('parent', { commentReplies: 3 })], totalCount: 1 })
+    api.getCommentReplies
+      .mockResolvedValueOnce({ data: [comment('mine'), comment('remaining')], totalCount: 3 })
+      .mockResolvedValueOnce({ data: [comment('remaining')], totalCount: 1 })
+    api.deleteComment.mockRejectedValue(Object.assign(new Error('Comment not found'), { code: 'COMMENT_NOT_FOUND' }))
+    const countChanged = vi.fn()
+    render(<CommentsModal post={post} onCommentCountChange={countChanged} />)
+    fireEvent.click(await screen.findByRole('button', { name: /View 3 Replies/ }))
+    await screen.findByText('mine')
+    deleteFirst('Reply options')
+    await screen.findByRole('button', { name: /View 1 Replies/ })
+    expect(screen.getByText('remaining')).toBeVisible()
+    expect(screen.queryByText('mine')).not.toBeInTheDocument()
+    expect(countChanged).not.toHaveBeenCalled()
   })
 })
 
@@ -479,7 +512,7 @@ describe('post-owner moderation', () => {
       totalCount: 1,
     })
     api.getCommentReplies.mockResolvedValue({ data: [other], totalCount: 1 })
-    render(<CommentsModal post={post} postOwnerId="me" />)
+    render(<CommentsModal post={post} />)
     if (kind === 'reply') fireEvent.click(await screen.findByRole('button', { name: /View 1 Replies/ }))
 
     const trigger = await screen.findByLabelText(kind === 'comment' ? 'Comment options' : 'Reply options')
@@ -498,35 +531,120 @@ describe('post-owner moderation', () => {
     expect(screen.getByRole('heading', { name: 'Report Comment', exact: true })).toBeVisible()
   })
 
-  it.each(['comments', 'replies'])('lets the post owner delete others %s while retaining Report', async (kind) => {
-    const other = comment('other-comment', { userId: 'another-user' })
+  it.each(['comments', 'replies'])('unlocks only the reported item in %s after a confirmed report', async (kind) => {
+    const other = comment('other-comment', { userId: 'another-user', canDelete: false, isReportedByViewer: false })
+    const sibling = comment('another-item', { userId: other.userId, canDelete: false })
     api.getComments.mockResolvedValue({
-      data: kind === 'comments' ? [other] : [comment('parent', { commentReplies: 1 })],
-      totalCount: 1,
+      data: kind === 'comments' ? [other, sibling] : [comment('parent', { commentReplies: 2 })],
+      totalCount: kind === 'comments' ? 2 : 1,
     })
-    api.getCommentReplies.mockResolvedValue({ data: [other], totalCount: 1 })
-    render(<CommentsModal post={post} postOwnerId="me" />)
+    api.getCommentReplies.mockResolvedValue({ data: [other, sibling], totalCount: 2 })
+    let finishReport
+    api.reportComment.mockReturnValueOnce(new Promise(resolve => { finishReport = resolve }))
+    const onClose = vi.fn()
+    render(<CommentsModal post={{ ...post, userId: 'me' }} onClose={onClose} />)
     if (kind === 'replies')
-      fireEvent.click(await screen.findByRole('button', { name: /View 1 Replies/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /View 2 Replies/ }))
     await screen.findByText('other-comment')
-    fireEvent.click(screen.getByLabelText(kind === 'comments' ? 'Comment options' : 'Reply options'))
-    expect(screen.getByRole('button', { name: 'Report', exact: true })).toBeVisible()
+    const options = screen.getAllByLabelText(kind === 'comments' ? 'Comment options' : 'Reply options')
+    fireEvent.click(options[0])
+    expect(screen.queryByRole('button', { name: 'Delete', exact: true })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Report', exact: true }))
+    const submit = screen.getByRole('button', { name: 'Report', exact: true })
+    fireEvent.click(submit)
+    fireEvent.click(submit)
+    expect(api.reportComment).toHaveBeenCalledExactlyOnceWith('post', 'other-comment', 'Other')
+    expect(screen.getByRole('button', { name: 'Reporting...' })).toBeDisabled()
+    const backdrop = screen.getByRole('heading', { name: 'Report Comment' }).closest('.comment-report-backdrop')
+    fireEvent.click(backdrop)
+    expect(screen.getByRole('button', { name: 'Reporting...' })).toBeDisabled()
+    expect(onClose).not.toHaveBeenCalled()
+    await act(async () => finishReport({ status: true, data: {
+      commentId: other.id, isReportedByViewer: true, canDelete: true,
+    } }))
+    fireEvent.click(options[1])
+    expect(screen.queryByRole('button', { name: 'Delete', exact: true })).not.toBeInTheDocument()
+    fireEvent.click(options[0])
+    expect(screen.getByRole('button', { name: 'Reported', exact: true })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }))
     await waitFor(() => expect(api.deleteComment).toHaveBeenCalledWith('post', 'other-comment'))
   })
 
-  it.each(['other-owner', undefined])('keeps others comments report-only without matching post owner context (%s)', async (postOwnerId) => {
-    api.getComments.mockResolvedValue({ data: [comment('other', { userId: 'another-user' })], totalCount: 1 })
-    render(<CommentsModal post={{ ...post, userId: 'me' }} postOwnerId={postOwnerId} />)
+  it.each([false, true])('uses persisted viewer-specific permissions on open (canDelete=%s)', async (canDelete) => {
+    api.getComments.mockResolvedValue({ data: [comment('other', {
+      userId: 'another-user', isReportedByViewer: true, canDelete,
+    })], totalCount: 1 })
+    render(<CommentsModal post={post} />)
     fireEvent.click(await screen.findByLabelText('Comment options'))
-    expect(screen.getByRole('button', { name: 'Report', exact: true })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Reported', exact: true })).toBeDisabled()
+    expect(screen.queryAllByRole('button', { name: 'Delete', exact: true })).toHaveLength(Number(canDelete))
+  })
+
+  it('keeps a failed report open for retry and never unlocks Delete for an unconfirmed response', async () => {
+    api.getComments.mockResolvedValue({ data: [comment('other', { userId: 'another-user', canDelete: false })] })
+    api.reportComment.mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce({ status: true, data: {
+      commentId: 'wrong-comment', isReportedByViewer: true, canDelete: true,
+    } })
+    render(<CommentsModal post={post} />)
+    const trigger = await screen.findByLabelText('Comment options')
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('button', { name: 'Report', exact: true }))
+    const reportDialog = screen.getByRole('heading', { name: 'Report Comment' }).closest('[role="dialog"]')
+    fireEvent.click(within(reportDialog).getByLabelText('Spam or misleading content'))
+    const submit = within(reportDialog).getByRole('button', { name: 'Report', exact: true })
+    fireEvent.click(submit)
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    expect(submit).toBeEnabled()
+    expect(within(reportDialog).getByLabelText('Spam or misleading content')).toBeChecked()
+    fireEvent.click(submit)
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2))
+    expect(toast.success).not.toHaveBeenCalled()
+    fireEvent.click(within(reportDialog).getByRole('button', { name: 'Close report' }))
+    fireEvent.click(trigger)
+    expect(screen.queryByRole('button', { name: 'Delete', exact: true })).not.toBeInTheDocument()
+  })
+
+  it('ignores a prior account’s pending report and leaves Delete hidden for a different reporter', async () => {
+    function setViewer(id, token) {
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ token, user: { id } }))
+      useProfile.mockReturnValue({ profile: { id }, authToken: token })
+    }
+    setViewer('me', 'first-session')
+    api.getComments.mockResolvedValue({ data: [comment('target', { userId: 'third-user', canDelete: false })] })
+    let releaseReport
+    api.reportComment.mockReturnValueOnce(new Promise(resolve => { releaseReport = resolve }))
+    const { rerender } = render(<CommentsModal post={post} />)
+    fireEvent.click(await screen.findByLabelText('Comment options'))
+    const reportButton = () => screen.getByRole('button', { name: 'Report', exact: true })
+    fireEvent.click(reportButton())
+    fireEvent.click(reportButton())
+
+    setViewer('second-user', 'second-session')
+    rerender(<CommentsModal post={post} />)
+    const nextTrigger = await screen.findByLabelText('Comment options')
+    await act(async () => releaseReport({ status: true, data: {
+      commentId: 'target', isReportedByViewer: true, canDelete: true,
+    } }))
+    expect(toast.success).not.toHaveBeenCalled()
+    fireEvent.click(nextTrigger)
+    expect(reportButton()).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Delete', exact: true })).not.toBeInTheDocument()
+
+    api.reportComment.mockResolvedValueOnce({ status: true, data: {
+      commentId: 'target', isReportedByViewer: true, canDelete: false,
+    } })
+    fireEvent.click(reportButton())
+    fireEvent.click(reportButton())
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Report Comment' })).not.toBeInTheDocument())
+    fireEvent.click(nextTrigger)
+    expect(screen.getByRole('button', { name: 'Reported', exact: true })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Delete', exact: true })).not.toBeInTheDocument()
   })
 
   it('keeps an author able to delete their comment on another owners post without self-report', async () => {
     api.getComments.mockResolvedValue({ data: [comment('mine')], totalCount: 1 })
-    render(<CommentsModal post={post} postOwnerId="another-user" />)
+    render(<CommentsModal post={{ ...post, userId: 'another-user' }} />)
     fireEvent.click(await screen.findByLabelText('Comment options'))
     expect(screen.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Report', exact: true })).not.toBeInTheDocument()

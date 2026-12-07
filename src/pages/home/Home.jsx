@@ -102,7 +102,11 @@ export function Home() {
         </aside>
 
         <section className="home-feed" aria-label="Home feed">
-          {postId === null ? <CreatePost /> : <Link to="/home">Back to feed</Link>}
+          {isDetail ? (
+            <Link className="back-navigation" to="/home">
+              <span aria-hidden="true">←</span> Back to Feed
+            </Link>
+          ) : <CreatePost />}
           <div className="feed-posts">
             <FeedPosts
               loading={postsQuery.isPending}

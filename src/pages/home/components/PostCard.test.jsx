@@ -87,15 +87,15 @@ it('keeps documents accessible through the existing direct link', () => {
 })
 
 
-it('passes post ownership to comment moderation while preserving reporting', async () => {
+it('uses the backend permissions for comment moderation on an owned post', async () => {
   getComments.mockResolvedValue({
-    data: [{ id: 'comment', userId: 'other', comment: 'Other member comment' }],
+    data: [{ id: 'comment', userId: 'other', comment: 'Other member comment', canDelete: false }],
     totalCount: 1,
   })
   render(<PostCard post={{ ...post, userId: 'viewer' }} />)
   fireEvent.click(screen.getByRole('button', { name: /Comment/ }))
   fireEvent.click(await screen.findByLabelText('Comment options'))
-  expect(screen.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Delete', exact: true })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Report', exact: true })).toBeVisible()
 })
 

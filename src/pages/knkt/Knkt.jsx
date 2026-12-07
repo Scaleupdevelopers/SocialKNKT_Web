@@ -1324,12 +1324,12 @@ function KnktContent() {
             commentDeleteAction={deleteThreadComment}
             commentLikeAction={updateThreadCommentLike}
             onClose={() => setCommentThread(null)}
-            onCommentCountChange={(change) => {
+            onCommentCountChange={(change, totalCount) => {
               const id = commentThread._id || commentThread.id
               const cached = ['knkt-threads', 'knkt-thread'].flatMap(prefix =>
                 client.getQueriesData({ queryKey: [prefix] }).flatMap(([, rows]) => rows || []),
               ).find(row => (row._id || row.id) === id)
-              const commentCount = Math.max(0, Number((cached || commentThread).commentCount || 0) + change)
+              const commentCount = totalCount ?? Math.max(0, Number((cached || commentThread).commentCount || 0) + change)
               const update = item => ({ ...item, commentCount })
               patchThread(id, update)
               setThreadData(rows => rows.map(item => (item._id || item.id) === id ? update(item) : item))
@@ -1418,7 +1418,7 @@ function KnktContent() {
             <div className="knkt-section-title">
               <div className="knkt-thread-heading">
                 {questionFromPanel !== null ? (
-                  <button className="knkt-back-to-threads" type="button" onClick={backToThreads}>
+                  <button className="back-navigation" type="button" onClick={backToThreads}>
                     <span aria-hidden="true">←</span> Back to Threads
                   </button>
                 ) : (

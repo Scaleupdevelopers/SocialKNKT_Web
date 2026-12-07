@@ -147,8 +147,8 @@ export function refreshPublishedFeeds(client, mediaType) {
   }
 }
 
-export function changeCommentCount(delta) {
-  return post => ({ commentCount: Math.max(0, Number(post.commentCount ?? post.comments ?? 0) + delta) })
+export function changeCommentCount(delta, totalCount) {
+  return post => ({ commentCount: totalCount ?? Math.max(0, Number(post.commentCount ?? post.comments ?? 0) + delta) })
 }
 
 export function changePostLike(isLiked) {

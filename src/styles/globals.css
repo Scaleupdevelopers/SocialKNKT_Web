@@ -35,6 +35,34 @@ input {
   font: inherit;
 }
 
+.back-navigation {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 22px;
+  background: linear-gradient(#1a1a1a, #1a1a1a) padding-box,
+    var(--search-gradient) border-box;
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.back-navigation:focus-visible {
+  outline: 2px solid #ff6eb8;
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .back-navigation {
+    border-color: ButtonText;
+  }
+}
+
 /* Read-loading placeholders share Home's soft, sweeping highlight. */
 .loading-skeleton {
   display: grid;

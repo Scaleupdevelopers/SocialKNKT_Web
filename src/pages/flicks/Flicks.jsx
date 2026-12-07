@@ -324,7 +324,7 @@ function FlickCard({ flick, isSaved, onToggleSaved, onDeleted, onPostChanged }) 
     handleDelete,
     isCommentsOpen,
     setIsCommentsOpen,
-    onCommentCountChange: change => onPostChanged(flick._id || flick.id, changeCommentCount(change)),
+    onCommentCountChange: (change, totalCount) => onPostChanged(flick._id || flick.id, changeCommentCount(change, totalCount)),
   }
   return (
     <article className="flick-feed-card">
@@ -564,7 +564,6 @@ function FlickDialogs(dialogs) {
       {dialogs.isCommentsOpen && (
         <CommentsModal
           post={dialogs.flick}
-          postOwnerId={ownerId(dialogs.flick)}
           onClose={() => dialogs.setIsCommentsOpen(false)}
           onCommentCountChange={dialogs.onCommentCountChange}
         />

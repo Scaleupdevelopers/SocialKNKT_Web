@@ -902,3 +902,17 @@ On Node 22.22.2, 18 focused browser checks, the production build, lint and the H
 ### Comment and reply menu dismissal (2026-12-04)
 
 The open comment or reply menu closes on an outside click or tap inside the Comments dialog. The Comments dialog stays open, and the three-dot trigger, Report and Delete remain actionable. The focused component suite passed 49 tests. The `three-dot action menus share` Playwright check reproduced the open menu before the fix and passed on desktop Chrome and emulated iPhone 13 after it. Synthetic captures from the `39262ae` working baseline and patched checkout are in ignored `test-results/comment-menu-dismiss-before` and `test-results/comment-menu-dismiss-after`.
+
+### Report-first comment moderation (2026-12-07)
+
+PMS #1078 applies to comments and replies on Posts, Flicks and KNKT. The shared web menu reads the viewer-specific `isReportedByViewer` and `canDelete` booleans on existing GET endpoints. The comment or reply author can delete immediately. A successful report updates only the selected item from the returned flags and displays the disabled **Reported** label on one line. Changing accounts discards viewer-specific menu state and ignores late responses. If permissions are absent on an older response, the menu offers direct deletion only to the item author.
+
+The contract was inspected at backend `cbb19c6c18d53b611823c99423452f6fe2e6a88d`. Deployment requires that backend contract before the frontend. A `COMMENT_NOT_FOUND` delete response refreshes the affected list and reconciles the server count. Retryable report and delete failures keep their respective dialogs available for retry. Reply count recovery preserves a concurrent local reply change.
+
+Run `npm test -- --maxWorkers=2` and `npm run test:e2e -- tests/e2e/comment-moderation.spec.js tests/e2e/integration.spec.js --grep 'unlocks Delete|three-dot action menus share'`. The baseline at `1d12b91` showed Delete before a report on desktop Chrome and emulated iPhone 13. The patched browser suite covers Home, Flicks and KNKT with mocked APIs, including exact-item permissions and reload persistence. Component coverage includes replies, failed and repeated reports, account switches, and already-deleted count recovery. Synthetic captures are under ignored `test-results/comment-moderation-1078-before` and `test-results/comment-moderation-1078`. Authenticated staging writes remain unverified.
+
+On Node 22.22.2, 503 unit tests and eight focused browser checks passed. The production build, lint, diff check and independent review also passed. Lint and the production build retain their existing warnings.
+
+### Back to Feed control
+
+Home post detail uses the same gradient-outline style as KNKT’s **Back to Threads** button. **Back to Feed** links to `/home` and uses an inset keyboard focus ring so the Home scroll panel does not clip it. The focused notification and KNKT browser checks cover navigation and appearance on Chrome desktop and emulated iPhone 13. Synthetic captures are under ignored `test-results/back-to-feed-before` and `test-results/back-to-feed-after`.

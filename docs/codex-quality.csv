@@ -39,3 +39,4 @@ date,task,rework_cycles,known_escaped_defects,human_intervention_minutes,evidenc
 2026-12-03,Session-scoped KNKT Profile and Search cache,unknown,unknown,unknown,docs/verification.md;discovery-cache.spec.js;phase browser runs
 2026-12-03,Session-scoped header panels and chat inbox cache,unknown,unknown,unknown,docs/verification.md;inbox-panel-cache.spec.js;phase browser runs
 2026-12-03,Queue optimistic like and unlike taps,1,unknown,unknown,docs/verification.md;test-results/queued-likes
+2026-12-07,PMS 1078 report-first comment moderation,2,unknown,unknown,docs/verification.md;test-results/comment-moderation-1078

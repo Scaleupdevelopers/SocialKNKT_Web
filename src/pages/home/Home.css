@@ -32,6 +32,10 @@
   display: none;
 }
 
+.home-feed > .back-navigation:focus-visible {
+  outline-offset: -3px;
+}
+
 .empty-feed-state {
   padding: 112px 20px 80px;
   text-align: center;

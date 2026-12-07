@@ -215,13 +215,13 @@ export function PostCard({
       {isCommentsOpen && (
         <CommentsModal
           post={post}
-          postOwnerId={postOwnerId(post)}
           onClose={() => setIsCommentsOpen(false)}
-          onCommentCountChange={change => {
-            if (!observesFeed) setCommentCount(count => Math.max(0, count + change))
+          onCommentCountChange={(change, totalCount) => {
+            const update = changeCommentCount(change, totalCount)
+            if (!observesFeed) setCommentCount(count => update({ commentCount: count }).commentCount)
             if (authData?.token !== readAuth()?.token) return
-            if (onPostChanged) onPostChanged(postId, changeCommentCount(change))
-            else if (client) patchFeedPost(client, postId, changeCommentCount(change))
+            if (onPostChanged) onPostChanged(postId, update)
+            else if (client) patchFeedPost(client, postId, update)
           }}
         />
       )}

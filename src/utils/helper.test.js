@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { getRequestAllowFailure, postRequest } from './helper'
+import { deleteRequest, getRequestAllowFailure, postRequest } from './helper'
 
 function respond(status, body) {
   vi.stubGlobal(
@@ -34,6 +34,13 @@ it('preserves normal login success and business-error rejection', async () => {
   ).resolves.toEqual(body)
   respond(200, { status: false, message: 'Invalid email or password' })
   await expect(postRequest('login', {})).rejects.toThrow('Invalid email or password')
+})
+
+it('preserves a structured code when an HTTP 200 response rejects a comment deletion', async () => {
+  respond(200, { status: false, code: 'COMMENT_NOT_FOUND', message: 'Comment not found' })
+  await expect(deleteRequest('user/post/comment')).rejects.toMatchObject({
+    code: 'COMMENT_NOT_FOUND', message: 'Comment not found',
+  })
 })
 
 it('clears the matching session on unauthorized responses', async () => {

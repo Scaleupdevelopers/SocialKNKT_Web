@@ -249,12 +249,12 @@ it('reads saved records without calling the ordinary feed or inventing an unsave
   expect(await screen.findByRole('heading', { name: 'No saved flicks yet' })).toBeTruthy()
 })
 
-it('passes flick ownership to comment moderation while preserving reporting', async () => {
+it('uses viewer-specific report state for comment moderation on a Flick', async () => {
   getFlicks.mockResolvedValue({
     data: [{ id: 'mine', userId: 'viewer', description: 'Owned flick' }],
   })
   getComments.mockResolvedValue({
-    data: [{ id: 'comment', userId: 'other', comment: 'Other member comment' }],
+    data: [{ id: 'comment', userId: 'other', comment: 'Other member comment', canDelete: true, isReportedByViewer: true }],
     totalCount: 1,
   })
   renderWithSession(
@@ -266,7 +266,7 @@ it('passes flick ownership to comment moderation while preserving reporting', as
   fireEvent.click(screen.getByRole('button', { name: 'Comments', exact: true }))
   fireEvent.click(await screen.findByLabelText('Comment options'))
   expect(screen.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Report', exact: true })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Reported', exact: true })).toBeDisabled()
 })
 
 it.each([false, true])(
