@@ -21,6 +21,7 @@ export function usePagedList(loadPage, pageSize = 10, getId = entityId, compareI
     items: [],
     page: -1,
     loading: true,
+    refreshing: false,
     error: '',
     hasMore: false,
   })
@@ -38,6 +39,7 @@ export function usePagedList(loadPage, pageSize = 10, getId = entityId, compareI
         ...s,
         ...(reset ? { items: [], page: -1, hasMore: false } : {}),
         loading: true,
+        refreshing: Boolean(refresh),
         error: '',
       }))
       try {
@@ -48,6 +50,7 @@ export function usePagedList(loadPage, pageSize = 10, getId = entityId, compareI
           items: mergePagedItems(replace ? [] : s.items, next, getId, compareItems),
           page,
           loading: false,
+          refreshing: false,
           error: '',
           hasMore,
         }))
@@ -56,6 +59,7 @@ export function usePagedList(loadPage, pageSize = 10, getId = entityId, compareI
           setState((s) => ({
             ...s,
             loading: false,
+            refreshing: false,
             error: refresh && s.items.length ? '' : 'Unable to load this list. Please try again.',
           }))
       } finally {

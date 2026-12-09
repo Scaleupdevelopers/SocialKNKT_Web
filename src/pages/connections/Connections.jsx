@@ -86,26 +86,32 @@ function ConnectionActions({ connection, name, request, onSend, onChanged }) {
 function ConnectionRowMenu({ userId, name, disabled, disableAdd, relationshipKey, onSend, onChanged }) {
   const [open, setOpen] = useState(false)
   const [loadedProfile, setProfile] = useState(null)
-  const [error, setError] = useState(false)
-  const [revision, setRevision] = useState(0)
   const [pending, setPending] = useState(false)
   const profile = pending || loadedProfile?.relationshipKey === relationshipKey ? loadedProfile?.data : null
+  const showMenu = open && Boolean(profile)
   const wrap = useRef(null)
   const trigger = useRef(null)
-  function close() {
+  const close = useCallback(() => {
     setOpen(false)
     trigger.current?.focus()
+  }, [])
+  function toggle() {
+    setProfile(null)
+    setOpen(current => !current)
   }
   useEffect(() => {
     if (!open || pending) return
-    let active = true
+    const request = new AbortController()
     setProfile(null)
-    setError(false)
-    getOtherUserProfile(userId).then((response) => {
-      if (active) setProfile({ relationshipKey, data: response.data })
-    }).catch(() => { if (active) setError(true) })
-    return () => { active = false }
-  }, [open, pending, userId, revision, relationshipKey])
+    getOtherUserProfile(userId, request.signal).then((response) => {
+      if (!request.signal.aborted) setProfile({ relationshipKey, data: response.data })
+    }).catch(() => {
+      if (request.signal.aborted) return
+      close()
+      toast.error('Unable to open connection options.')
+    })
+    return () => request.abort()
+  }, [open, pending, userId, relationshipKey, close])
   useEffect(() => {
     if (!open || pending) return
     function outside(event) {
@@ -122,25 +128,19 @@ function ConnectionRowMenu({ userId, name, disabled, disableAdd, relationshipKey
       document.removeEventListener('focusin', outside)
       document.removeEventListener('keydown', escape)
     }
-  }, [open, pending])
+  }, [open, pending, close])
   return (
     <div className="connection-row-menu" ref={wrap}>
       <button ref={trigger} className="connection-remove" type="button"
         disabled={disabled || pending} aria-label={'Manage connection with ' + name}
-        aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        aria-haspopup="menu" aria-expanded={showMenu} aria-busy={open && !showMenu} onClick={toggle}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
       </button>
-      {open && (profile ? (
+      {showMenu && (
         <ConnectionDropdown profile={profile} userId={userId} onClose={close}
           onPendingChange={setPending} onChanged={onChanged} disableAdd={disableAdd}
           onAdd={(type) => { onSend(userId, type); close() }} />
-      ) : (
-        <div className="connection-type-menu profile-connection-menu">
-          {error ? <div role="alert">Unable to load this connection.
-            <button type="button" onClick={() => setRevision(value => value + 1)}>Try again</button>
-          </div> : <p role="status">Loading connection…</p>}
-        </div>
-      ))}
+      )}
     </div>
   )
 }
@@ -222,6 +222,7 @@ function ConnectionList({ userId, ownList, query, filter, requests, onSend, onCh
   const list = usePagedList(loadPage, 10, connectionUserId)
   const { patchItem, refresh } = list
   const hasPendingRequests = ownList && list.items.some((item) => item.isRequested === true)
+  const showLoading = list.loading && (!list.refreshing || list.items.length === 0)
 
   useEffect(() => {
     const refreshVisibleList = () => {
@@ -259,7 +260,7 @@ function ConnectionList({ userId, ownList, query, filter, requests, onSend, onCh
             }}
           />
         ))}
-        {list.loading && <LoadingSkeleton label="Loading connections…" />}
+        {showLoading && <LoadingSkeleton label="Loading connections…" />}
         {list.error && <p className="visually-hidden" role="status">Unable to load connections.</p>}
         {!list.loading && !list.error && !list.items.length && (
           <div className="connections-empty">

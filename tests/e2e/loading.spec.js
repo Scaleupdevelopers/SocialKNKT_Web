@@ -1,6 +1,69 @@
 import { test, expect } from '@playwright/test'
 import { mockApi, me, other, postId } from './fixtures'
 
+test('Connections opens the cross menu without flashing a loading card', async ({ page }, info) => {
+  await mockApi(page)
+  const profileRequests = []
+  await page.route('**/api/v1/user/profile/get-other-user-profile', route => {
+    profileRequests.push(route)
+  })
+  await page.goto('/connections')
+  const manage = page.getByRole('button', { name: /Manage connection with Sample Member/ })
+  await manage.click()
+  await expect.poll(() => profileRequests.length).toBe(1)
+  await page.screenshot({ path: info.outputPath('connection-menu-request-pending.png'), fullPage: true })
+  await expect(page.getByText('Loading connection…')).toHaveCount(0)
+  await expect(manage).toHaveAttribute('aria-expanded', 'false')
+  await expect(manage).toHaveAttribute('aria-busy', 'true')
+  await expect(page.getByRole('menu', { name: 'Manage Connection' })).toHaveCount(0)
+  await profileRequests.shift().fallback()
+  await expect(page.getByRole('menuitem', { name: 'Remove Personal' })).toBeVisible()
+  await expect(manage).toHaveAttribute('aria-expanded', 'true')
+  await expect(manage).toHaveAttribute('aria-busy', 'false')
+  await page.screenshot({ path: info.outputPath('connection-menu-open.png'), fullPage: true })
+})
+
+test('Connections keeps rows steady on refresh and closes a failed menu', async ({ page }, info) => {
+  await mockApi(page)
+  let refresh
+  let holdRefresh = false
+  let failMenu = true
+  await page.route('**/api/v1/user/profile/connections?*', route => {
+    if (!holdRefresh) return route.fallback()
+    refresh = route
+  })
+  await page.route('**/api/v1/user/profile/get-other-user-profile', route => failMenu
+    ? route.fulfill({ status: 503, json: { status: false, message: 'Synthetic outage' } })
+    : route.fallback())
+
+  await page.goto('/connections')
+  const row = page.locator('.connection-row').filter({ hasText: 'Sample Member' })
+  await expect(row).toBeVisible()
+  holdRefresh = true
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect.poll(() => Boolean(refresh)).toBe(true)
+  await page.screenshot({ path: info.outputPath('connections-refresh.png'), fullPage: true })
+  await expect(page.getByRole('status', { name: 'Loading connections…' })).toHaveCount(0)
+  await expect(row).toBeVisible()
+  holdRefresh = false
+  await refresh.fallback()
+
+  const manage = row.getByRole('button', { name: /Manage connection with Sample Member/ })
+  const failedProfile = page.waitForResponse(response => response.url().endsWith('/profile/get-other-user-profile') && response.status() === 503)
+  await manage.click()
+  await failedProfile
+  await expect(page.getByText('Unable to open connection options.', { exact: true })).toBeVisible()
+  await expect(manage).toHaveAttribute('aria-expanded', 'false')
+  await page.screenshot({ path: info.outputPath('connections-menu-failure.png'), fullPage: true })
+  await expect(row.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0)
+  await expect(row).toBeVisible()
+
+  failMenu = false
+  await manage.click()
+  await expect(row.getByRole('menu', { name: 'Manage Connection' })).toBeVisible()
+  await expect(row.getByRole('menuitem', { name: 'Remove Personal' })).toBeVisible()
+})
+
 test('Connections and Home omit inline retry cards when feeds fail', async ({ page }, info) => {
   await mockApi(page)
   const failedPaths = ['/api/v1/user/profile/connections', '/api/v1/user/post', '/api/v1/user/flick']

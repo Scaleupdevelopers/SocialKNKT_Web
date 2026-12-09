@@ -928,3 +928,11 @@ Run `npm test -- src/pages/connections/Connections.test.jsx src/pages/home/Compo
 Home feed and Flicks preview reads retry once after a failure. Home and Connections omit the inline retry cards, retain any loaded rows, and expose list failures to assistive technology. Returning to the tab refreshes Connections and lets a failed Home feed recover, including after a pagination failure. Shared post links and the connection management menu retain their own retry controls.
 
 The mocked outage and recovery check passed in desktop Chrome and emulated iPhone 13. Before captures use `96212ae`. After captures are in the ignored `test-results/home-connections-retry-after` directory, with the baseline in `test-results/home-connections-retry-before-96212ae`.
+
+### Connections background refresh and menu recovery (2026-12-09)
+
+Connections keeps loaded rows in place during focus and request-status refreshes. Shimmer still appears on the initial load and when scrolling loads a new page. If connection options fail to load, the menu closes, restores trigger focus, and shows a toast. Reopening fetches the relationship again.
+
+Run `npm run test:e2e -- tests/e2e/loading.spec.js --grep 'keeps rows steady on refresh|shimmer replaces initial and pagination'`. The mocked desktop Chrome and emulated iPhone 13 screenshots are under ignored `test-results/connections-refresh-menu-before-8507880` and `test-results/connections-refresh-menu-after`.
+
+The cross opens the connection menu only when its options are ready. A pending request leaves the row in place without displaying a loading card. The trigger remains keyboard accessible and exposes the busy state. The `opens the cross menu` browser check holds the profile response to verify the pending and open states. Before and after captures are under ignored `test-results/connections-menu-loading-before-8507880` and `test-results/connections-menu-loading-after`.

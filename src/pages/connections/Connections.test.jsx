@@ -394,12 +394,52 @@ it('closes the dropdown on Escape and restores trigger focus', async () => {
   expect(screen.queryByRole('menu')).toBeNull()
   expect(trigger).toHaveFocus()
 })
-it('allows retry after loading the relationship fails', async () => {
+it('closes a failed connection menu and lets the trigger retry with focus intact', async () => {
   getOtherUserProfile.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ data: { personalConnection: 'personal-id' } })
   mount()
-  fireEvent.click(await screen.findByRole('button', { name: 'Manage connection with Sample Member' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+  const trigger = await screen.findByRole('button', { name: 'Manage connection with Sample Member' })
+  fireEvent.click(trigger)
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Unable to open connection options.'))
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  expect(trigger).toHaveFocus()
+  fireEvent.click(trigger)
   expect(await screen.findByRole('menuitem', { name: 'Remove Personal' })).toBeVisible()
+})
+
+it('ignores a failed profile request after the menu closes', async () => {
+  let rejectProfile
+  getOtherUserProfile.mockImplementationOnce(() => new Promise((_, reject) => { rejectProfile = reject }))
+  mount()
+  const trigger = await screen.findByRole('button', { name: 'Manage connection with Sample Member' })
+  fireEvent.click(trigger)
+  await waitFor(() => expect(getOtherUserProfile).toHaveBeenCalledTimes(1))
+  fireEvent.keyDown(trigger, { key: 'Escape' })
+  expect(getOtherUserProfile.mock.calls[0][1].aborted).toBe(true)
+  await act(async () => rejectProfile(new Error('offline')))
+  expect(toast.error).not.toHaveBeenCalled()
+  expect(trigger).toHaveAttribute('aria-expanded', 'false')
+})
+
+it('does not flash the previous menu or a placeholder when reopening', async () => {
+  let finishProfile
+  getOtherUserProfile
+    .mockResolvedValueOnce({ data: { personalConnection: 'personal-id' } })
+    .mockImplementationOnce(() => new Promise(resolve => { finishProfile = resolve }))
+  mount()
+  const trigger = await screen.findByRole('button', { name: 'Manage connection with Sample Member' })
+  fireEvent.click(trigger)
+  await screen.findByRole('menuitem', { name: 'Remove Personal' })
+  fireEvent.click(trigger)
+  fireEvent.click(trigger)
+  expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  expect(trigger).toHaveAttribute('aria-busy', 'true')
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(screen.queryByText('Loading connection…')).toBeNull()
+  await act(async () => finishProfile({ data: { professionalConnection: 'professional-id' } }))
+  expect(await screen.findByRole('menuitem', { name: 'Remove Professional' })).toBeVisible()
+  expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  expect(trigger).toHaveAttribute('aria-busy', 'false')
 })
 
 it('shares pending and sent request state between dropdown and row actions', async () => {
