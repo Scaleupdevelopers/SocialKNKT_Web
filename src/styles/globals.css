@@ -73,6 +73,7 @@ input {
   padding: 12px 0;
   pointer-events: none;
 }
+.visually-hidden,
 .loading-skeleton-label {
   position: absolute;
   width: 1px;

@@ -5,6 +5,16 @@ function responseItems(response) {
   return Array.isArray(response.data) ? response.data : []
 }
 
+async function readPages(loadPage, page, refresh, pageSize) {
+  const numbers = refresh ? Array.from({ length: page + 1 }, (_, index) => index) : [page]
+  const responses = await Promise.all(numbers.map((number) => loadPage(number)))
+  const last = responses.at(-1)
+  return {
+    items: responses.flatMap(responseItems),
+    hasMore: typeof last.hasMore === 'boolean' ? last.hasMore : responseItems(last).length >= pageSize,
+  }
+}
+
 // Keep loadPage, getId and compareItems callbacks stable; changing them reloads the list.
 export function usePagedList(loadPage, pageSize = 10, getId = entityId, compareItems) {
   const [state, setState] = useState({
@@ -17,9 +27,10 @@ export function usePagedList(loadPage, pageSize = 10, getId = entityId, compareI
   const version = useRef(0)
   const pendingPatches = useRef(null)
   const load = useCallback(
-    async (page, reset = false) => {
-      if (pendingPatches.current && !reset) return
-      if (reset) version.current++
+    async (page, { reset, refresh, supersede }) => {
+      if (pendingPatches.current && !supersede) return
+      const replace = reset || refresh
+      if (replace) version.current++
       const current = version.current
       const patches = new Map()
       pendingPatches.current = patches
@@ -30,23 +41,22 @@ export function usePagedList(loadPage, pageSize = 10, getId = entityId, compareI
         error: '',
       }))
       try {
-        const response = await loadPage(page)
+        const { items, hasMore } = await readPages(loadPage, page, refresh, pageSize)
         if (current !== version.current) return
-        const next = responseItems(response).map((item) => withPatch(item, patches.get(getId(item))))
+        const next = items.map((item) => withPatch(item, patches.get(getId(item))))
         setState((s) => ({
-          items: mergePagedItems(reset ? [] : s.items, next, getId, compareItems),
+          items: mergePagedItems(replace ? [] : s.items, next, getId, compareItems),
           page,
           loading: false,
           error: '',
-          hasMore:
-            typeof response.hasMore === 'boolean' ? response.hasMore : next.length >= pageSize,
+          hasMore,
         }))
       } catch {
         if (current === version.current)
           setState((s) => ({
             ...s,
             loading: false,
-            error: 'Unable to load this list. Please try again.',
+            error: refresh && s.items.length ? '' : 'Unable to load this list. Please try again.',
           }))
       } finally {
         if (current === version.current) pendingPatches.current = null
@@ -54,7 +64,11 @@ export function usePagedList(loadPage, pageSize = 10, getId = entityId, compareI
     },
     [loadPage, pageSize, getId, compareItems],
   )
-  const reload = useCallback(() => load(0, true), [load])
+  const reload = useCallback(() => load(0, { reset: true, supersede: true }), [load])
+  const refresh = useCallback(
+    ({ supersede = false } = {}) => load(Math.max(state.page, 0), { refresh: true, supersede }),
+    [load, state.page],
+  )
   useEffect(() => {
     let cancelled = false
     // StrictMode replays mount effects; only the surviving setup starts the read.
@@ -67,19 +81,21 @@ export function usePagedList(loadPage, pageSize = 10, getId = entityId, compareI
       pendingPatches.current = null
     }
   }, [reload])
+  const patchItem = useCallback((id, fields) => {
+    // A page read started before the write may return an older copy of this row.
+    const patches = pendingPatches.current
+    if (patches) patches.set(id, { ...patches.get(id), ...fields })
+    setState((current) => ({
+      ...current,
+      items: current.items.map((item) => withPatch(item, getId(item) === id ? fields : null)),
+    }))
+  }, [getId])
   return {
     ...state,
     reload,
-    loadMore: () => load(state.page + 1),
-    patchItem: (id, fields) => {
-      // A page read started before the write may return an older copy of this row.
-      const patches = pendingPatches.current
-      if (patches) patches.set(id, { ...patches.get(id), ...fields })
-      setState((current) => ({
-        ...current,
-        items: current.items.map((item) => withPatch(item, getId(item) === id ? fields : null)),
-      }))
-    },
+    refresh,
+    loadMore: () => load(state.page + 1, {}),
+    patchItem,
   }
 }
 

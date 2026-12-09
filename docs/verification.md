@@ -916,3 +916,15 @@ On Node 22.22.2, 503 unit tests and eight focused browser checks passed. The pro
 ### Back to Feed control
 
 Home post detail uses the same gradient-outline style as KNKT’s **Back to Threads** button. **Back to Feed** links to `/home` and uses an inset keyboard focus ring so the Home scroll panel does not clip it. The focused notification and KNKT browser checks cover navigation and appearance on Chrome desktop and emulated iPhone 13. Synthetic captures are under ignored `test-results/back-to-feed-before` and `test-results/back-to-feed-after`.
+
+### Outgoing requests in Connections (2026-12-09)
+
+The signed-in user's Connections list displays a disabled **Requested** action for rows with `isRequested: true` from `GET /api/v1/user/profile/connections`. The list checks again on window focus and every 15 seconds while a reported request is pending and the page is visible. A declined request restores the relevant Add action. An accepted request leaves an Add action only when a connection type is still available. Older responses without `isRequested` retain the current-session send feedback.
+
+Run `npm test -- src/pages/connections/Connections.test.jsx src/pages/home/Composer.test.jsx` and `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'connections persist requests|connection requests accept'`. Desktop Chrome and emulated iPhone 13 use synthetic accounts and mocked request transitions. The baseline at `96212ae` and the updated working tree captures are in `test-results/connections-is-requested-before-96212ae` and `test-results/connections-is-requested-after`.
+
+### Home and Connections load failures (2026-12-09)
+
+Home feed and Flicks preview reads retry once after a failure. Home and Connections omit the inline retry cards, retain any loaded rows, and expose list failures to assistive technology. Returning to the tab refreshes Connections and lets a failed Home feed recover, including after a pagination failure. Shared post links and the connection management menu retain their own retry controls.
+
+The mocked outage and recovery check passed in desktop Chrome and emulated iPhone 13. Before captures use `96212ae`. After captures are in the ignored `test-results/home-connections-retry-after` directory, with the baseline in `test-results/home-connections-retry-before-96212ae`.

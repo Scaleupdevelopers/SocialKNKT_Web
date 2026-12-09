@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { LoadingSkeleton } from '../../../components/common/RequestState'
 
-export function FlicksSection({ flicks, isLoading, onRetry }) {
+export function FlicksSection({ flicks, isLoading }) {
   const navigate = useNavigate()
   const [selectedFlick, setSelectedFlick] = useState(null)
 
@@ -16,15 +16,10 @@ export function FlicksSection({ flicks, isLoading, onRetry }) {
           </button>
         </div>
 
-        {onRetry && (
-          <p className="feed-status" role="alert">
-            Unable to load Flicks. <button type="button" onClick={onRetry}>Retry</button>
-          </p>
-        )}
         <div className="flicks-grid">
           {isLoading && <LoadingSkeleton label="Loading flicks…" variant="media" count={3} />}
 
-          {!isLoading && !onRetry && flicks.length === 0 && (
+          {!isLoading && flicks.length === 0 && (
             <p className="feed-status">No flicks available yet.</p>
           )}
 

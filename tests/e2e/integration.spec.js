@@ -47,7 +47,7 @@ for (const provider of ['Google', 'Apple']) {
 test('connections persist requests, filter correctly and stay responsive', async ({
   page,
 }, info) => {
-  const { calls } = await mockApi(page)
+  const { calls, updateConnection } = await mockApi(page)
   await page.goto('/connections')
   await expect(page.getByText('Sample Member', { exact: true })).toBeVisible()
   await expect(page.getByText('Product Designer • 24 Connections', { exact: true })).toBeVisible()
@@ -63,14 +63,14 @@ test('connections persist requests, filter correctly and stay responsive', async
     )
     .toBeTruthy()
   await page.getByRole('button', { name: 'Add Professional' }).click()
-  await expect(page.getByRole('button', { name: 'Request sent' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Requested' })).toBeDisabled()
   await page.getByLabel('Filter connections').click()
   await page.getByRole('button', { name: 'Personal', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Request sent' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Requested' })).toBeDisabled()
   await page.getByLabel('Search connections').fill('Sample')
   await expect(page.getByLabel('Filter connections')).toHaveCount(0)
   await expect.poll(() => calls.some(c => c.path === 'user/profile/connections' && c.query.q === 'Sample' && !c.query.filter)).toBe(true)
-  await expect(page.getByRole('button', { name: 'Request sent' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Requested' })).toBeDisabled()
   expect(
     calls.find((c) => c.path === 'user/connection-request' && c.method === 'POST').body,
   ).toEqual({ connectUserId: other, connectionType: 'professional' })
@@ -78,7 +78,20 @@ test('connections persist requests, filter correctly and stay responsive', async
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBeTruthy()
-  await page.screenshot({ path: info.outputPath('connections-after.png'), fullPage: true })
+  await page.screenshot({ path: info.outputPath('connections-requested.png'), fullPage: true })
+
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Requested' })).toBeDisabled()
+  updateConnection({ isRequested: false })
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(page.getByRole('button', { name: 'Add Professional' })).toBeEnabled()
+  await page.screenshot({ path: info.outputPath('connections-declined.png'), fullPage: true })
+
+  updateConnection({ isRequested: false, professionalConnection: true })
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(page.getByRole('button', { name: /^Add / })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Requested' })).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('connections-accepted.png'), fullPage: true })
 })
 test('connection requests accept and reset the panel', async ({ page }, info) => {
   const { calls } = await mockApi(page)

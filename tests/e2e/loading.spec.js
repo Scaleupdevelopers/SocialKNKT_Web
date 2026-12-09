@@ -1,6 +1,34 @@
 import { test, expect } from '@playwright/test'
 import { mockApi, me, other, postId } from './fixtures'
 
+test('Connections and Home omit inline retry cards when feeds fail', async ({ page }, info) => {
+  await mockApi(page)
+  const failedPaths = ['/api/v1/user/profile/connections', '/api/v1/user/post', '/api/v1/user/flick']
+  let unavailable = true
+  await page.route(url => failedPaths.includes(url.pathname), route => unavailable
+    ? route.fulfill({ status: 503, json: { status: false, message: 'Synthetic outage' } })
+    : route.fallback())
+
+  await page.goto('/connections')
+  await expect(page.getByRole('heading', { name: 'Connections' })).toBeVisible()
+  await expect(page.getByText('Unable to load connections.', { exact: true })).toBeAttached()
+  await page.screenshot({ path: info.outputPath('connections-outage.png'), fullPage: true })
+  await expect.soft(page.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0, { timeout: 1000 })
+
+  await page.goto('/home')
+  const home = page.getByRole('region', { name: 'Home feed' })
+  await expect(home).toBeVisible()
+  await expect(home.getByText('Unable to load the Home feed.', { exact: true })).toBeAttached()
+  await page.screenshot({ path: info.outputPath('home-outage.png'), fullPage: true })
+  await expect.soft(home.getByRole('button', { name: /^(?:try again|retry)$/i })).toHaveCount(0, { timeout: 1000 })
+
+  unavailable = false
+  await page.reload()
+  await expect(home.getByRole('heading', { name: 'Explore and Connect' })).toBeVisible()
+  await page.goto('/connections')
+  await expect(page.getByText('Sample Member', { exact: true })).toBeVisible()
+})
+
 async function deferredPage(page, endpoint, rows) {
   const pending = []
   await page.route(`**/${endpoint}?*`, async (route) => {

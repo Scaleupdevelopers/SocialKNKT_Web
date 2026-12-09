@@ -73,6 +73,46 @@ test('Home loads past 10 and 20 posts, including after a cached return', async (
   expect(pages).toEqual([0, 1, 2])
 })
 
+test('Home keeps loaded posts and resumes pagination after returning to the tab', async ({ page }) => {
+  await mockApi(page)
+  const posts = Array.from({ length: 28 }, (_, index) => ({
+    ...feedRow(`Home post ${index + 1}`), id: `home-post-${index + 1}`,
+  }))
+  let unavailable = true
+  let thirdPageAttempts = 0
+  await page.route(homeUrl, route => {
+    const params = new URL(route.request().url()).searchParams
+    const pageNumber = Number(params.get('page'))
+    if (pageNumber === 2) {
+      thirdPageAttempts++
+      if (unavailable) return route.fulfill({ status: 503, json: { status: false } })
+    }
+    const limit = Number(params.get('limit'))
+    return route.fulfill({ json: { status: true, data: posts.slice(pageNumber * limit, (pageNumber + 1) * limit) } })
+  })
+
+  await page.goto('/home')
+  const home = page.getByRole('region', { name: 'Home feed' })
+  const cards = home.locator('.feed-post:not(.feed-post-skeleton)')
+  const scrollNearEnd = () => home.evaluate(element => {
+    element.scrollTop = element.scrollHeight - element.clientHeight - 100
+  })
+  await expect(cards).toHaveCount(10)
+  await scrollNearEnd()
+  await expect(cards).toHaveCount(20)
+  await scrollNearEnd()
+  await expect(home.getByText('Unable to load the Home feed.', { exact: true })).toBeAttached()
+  expect(thirdPageAttempts).toBe(2)
+  await expect(cards).toHaveCount(20)
+  await expect(home.getByRole('button', { name: /^(?:try again|retry)$/i })).toHaveCount(0)
+
+  unavailable = false
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await expect(home.getByText('Unable to load the Home feed.', { exact: true })).toHaveCount(0)
+  await scrollNearEnd()
+  await expect(cards).toHaveCount(28)
+})
+
 test('feed cache shares pending and fresh requests and revalidates stale results in the background', async ({ page }, info) => {
   await mockApi(page)
   const initialFlicks = gate()

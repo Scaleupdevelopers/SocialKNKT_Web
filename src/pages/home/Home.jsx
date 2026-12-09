@@ -77,19 +77,13 @@ export function Home() {
   const postId = searchParams.get('postId')
   const client = useQueryClient()
   const isDetail = postId !== null
-  const feed = useFeed(homeFeedKey, { enabled: !isDetail })
+  const feed = useFeed(homeFeedKey, { enabled: !isDetail, retry: 1 })
   const detail = usePostDetail(postId)
-  const preview = useFeed(flickFeedKey, { enabled: !isDetail })
+  const preview = useFeed(flickFeedKey, { enabled: !isDetail, retry: 1 })
   const items = useFeedItems(feed.data)
   const posts = isDetail ? [detail.data].filter(Boolean) : items
   const postsQuery = isDetail ? detail : feed
   const { fetchNextPage } = feed
-
-  const retry = () => {
-    if (isDetail) void detail.refetch()
-    else if (feed.isFetchNextPageError) void fetchNextPage({ cancelRefetch: false })
-    else void feed.refetch()
-  }
 
   return (
     <main className="home-page">
@@ -113,7 +107,7 @@ export function Home() {
               error={postsQuery.isError}
               posts={posts}
               flicksSection={isDetail ? null : renderFlicksPreview(preview)}
-              onRetry={retry}
+              onRetry={isDetail ? () => void detail.refetch() : undefined}
               onDeleted={id => removeFeedPost(client, id, isDetail ? null : homeFeedKey)}
               onPostChanged={(id, fields) => patchFeedPost(client, id, fields)}
             />
@@ -134,13 +128,12 @@ export function Home() {
 
 function renderFlicksPreview(preview) {
   const flicks = preview.data?.pages[0] || []
-  if (!flicks.length && !preview.isError) return null
+  if (!flicks.length) return null
   return (
     <FlicksSection
       key="home-flicks"
       flicks={flicks}
       isLoading={preview.isPending}
-      onRetry={preview.isError ? () => void preview.refetch() : undefined}
     />
   )
 }
@@ -154,15 +147,20 @@ function FeedPosts({ loading, error, posts, flicksSection, onRetry, onDeleted, o
   return (
     <>
       {loading && <PostSkeleton />}
-      {error && (
-        <div role="alert">
-          Unable to load this post or feed. It may no longer be available.{' '}
-          <button onClick={onRetry}>Retry</button>
-        </div>
-      )}
+      {error && <FeedLoadError onRetry={onRetry} />}
       {!loading && !error && posts.length === 0 && !flicksSection && <EmptyFeedState />}
       {cards}
     </>
+  )
+}
+
+function FeedLoadError({ onRetry }) {
+  if (!onRetry) return <p className="visually-hidden" role="status">Unable to load the Home feed.</p>
+  return (
+    <div role="alert">
+      Unable to load this post. It may no longer be available.{' '}
+      <button type="button" onClick={onRetry}>Retry</button>
+    </div>
   )
 }
 

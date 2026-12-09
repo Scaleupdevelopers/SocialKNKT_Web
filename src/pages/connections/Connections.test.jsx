@@ -57,15 +57,17 @@ beforeEach(() => {
 })
 describe('Connections integration', () => {
   it('automatically appends pages, pauses on errors and resets the filter to page zero', async () => {
+    const firstPage = {
+      data: Array.from({ length: 10 }, (_, index) => ({
+        ...connection,
+        userId: String(index),
+        fname: `Member ${index}`,
+      })),
+    }
     getProfileConnections
-      .mockResolvedValueOnce({
-        data: Array.from({ length: 10 }, (_, index) => ({
-          ...connection,
-          userId: String(index),
-          fname: `Member ${index}`,
-        })),
-      })
+      .mockResolvedValueOnce(firstPage)
       .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(firstPage)
       .mockResolvedValueOnce({ data: [{ ...connection, fname: 'Final' }] })
     mount()
     await screen.findByText('Member 0 Member')
@@ -75,13 +77,17 @@ describe('Connections integration', () => {
       intersect([{ isIntersecting: true }])
       intersect([{ isIntersecting: true }])
     })
-    await screen.findByRole('alert')
-    act(() => intersect([{ isIntersecting: true }]))
+    await screen.findByText('Unable to load connections.')
+    const failedObserver = intersect
+    act(() => failedObserver([{ isIntersecting: true }]))
     expect(getProfileConnections).toHaveBeenCalledTimes(2)
-    fireEvent.click(screen.getByText('Try again'))
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    fireEvent.focus(window)
+    await waitFor(() => expect(intersect).not.toBe(failedObserver))
+    act(() => intersect([{ isIntersecting: true }]))
     await screen.findByText('Final Member')
     expect(screen.getByText('Member 0 Member')).toBeVisible()
-    expect(getProfileConnections.mock.calls.map((call) => call[0])).toEqual([0, 1, 1])
+    expect(getProfileConnections.mock.calls.map((call) => call[0])).toEqual([0, 1, 0, 1])
     fireEvent.click(screen.getByLabelText('Filter connections'))
     fireEvent.click(screen.getByText('Personal'))
     await waitFor(() =>
@@ -116,7 +122,7 @@ describe('Connections integration', () => {
     fireEvent.click(button)
     expect(sendConnection).toHaveBeenCalledExactlyOnceWith('other', 'professional')
     resolve({ status: true })
-    expect(await screen.findByRole('button', { name: 'Request sent' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Requested' })).toBeDisabled()
   })
   it.each(['Request already exists', 'Requests already exists', ''])('shows backend error toast and allows retry: %s', async (message) => {
     sendConnection.mockRejectedValueOnce(new Error(message))
@@ -128,7 +134,7 @@ describe('Connections integration', () => {
     expect(document.querySelector('.connection-row [role="alert"]')).toBeNull()
     expect(screen.getByText('Sample Member')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Add Professional' }))
-    await screen.findByRole('button', { name: 'Request sent' })
+    await screen.findByRole('button', { name: 'Requested' })
   })
   it('does not expose relationship mutations on another user connection list', async () => {
     mount('/connections?userId=someone')
@@ -138,6 +144,86 @@ describe('Connections integration', () => {
       screen.queryByLabelText('Manage connection with Sample Member'),
     ).not.toBeInTheDocument()
   })
+})
+
+it('shows a request from the API on first load and restores Add after a decline', async () => {
+  getProfileConnections.mockResolvedValueOnce({ data: [{ ...connection, isRequested: true }] })
+  getProfileConnections.mockResolvedValue({ data: [{ ...connection, isRequested: false }] })
+  mount()
+  expect(await screen.findByRole('button', { name: 'Requested' })).toBeDisabled()
+  getOtherUserProfile.mockResolvedValue({ data: { personalConnection: 'personal-id' } })
+  fireEvent.click(screen.getByLabelText('Manage connection with Sample Member'))
+  expect(await screen.findByRole('menuitem', { name: 'Add Professional' })).toBeDisabled()
+  fireEvent.focus(window)
+  expect(await screen.findByRole('button', { name: 'Add Professional' })).toBeEnabled()
+  expect(screen.getByRole('menuitem', { name: 'Add Professional' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: 'Requested' })).toBeNull()
+})
+
+it('lets the API clear a request sent in this session and permits a retry', async () => {
+  const response = isRequested => ({ data: [{ ...connection, isRequested }] })
+  getProfileConnections.mockResolvedValue(response(false))
+  sendConnection.mockImplementation(async () => {
+    getProfileConnections.mockResolvedValue(response(true))
+    return { status: true }
+  })
+  mount()
+  fireEvent.click(await screen.findByRole('button', { name: 'Add Professional' }))
+  expect(await screen.findByRole('button', { name: 'Requested' })).toBeDisabled()
+  await waitFor(() => expect(getProfileConnections).toHaveBeenCalledTimes(2))
+  getProfileConnections.mockResolvedValue(response(false))
+  fireEvent.focus(window)
+  fireEvent.click(await screen.findByRole('button', { name: 'Add Professional' }))
+  expect(sendConnection).toHaveBeenCalledTimes(2)
+})
+
+it('hides Requested after acceptance when both connection types are active', async () => {
+  getProfileConnections.mockResolvedValueOnce({ data: [{ ...connection, isRequested: true }] })
+  getProfileConnections.mockResolvedValue({
+    data: [{ ...connection, isRequested: false, professionalConnection: true }],
+  })
+  getOtherUserProfile.mockResolvedValueOnce({ data: { personalConnection: 'personal-id' } })
+  getOtherUserProfile.mockResolvedValue({
+    data: { personalConnection: 'personal-id', professionalConnection: 'professional-id' },
+  })
+  mount()
+  await screen.findByRole('button', { name: 'Requested' })
+  fireEvent.click(screen.getByLabelText('Manage connection with Sample Member'))
+  expect(await screen.findByRole('menuitem', { name: 'Add Professional' })).toBeDisabled()
+  fireEvent.focus(window)
+  expect(await screen.findByRole('menuitem', { name: 'Remove Professional' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: 'Requested' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Add / })).toBeNull()
+  expect(screen.queryByRole('menuitem', { name: 'Add Professional' })).toBeNull()
+  expect(screen.getByLabelText('Manage connection with Sample Member')).toBeEnabled()
+})
+
+it('refreshes loaded pages while a visible request is pending', async () => {
+  const intervals = vi.spyOn(window, 'setInterval')
+  try {
+    const firstPage = Array.from({ length: 10 }, (_, index) => ({
+      ...connection, userId: String(index), fname: `Member ${index}`, isRequested: false,
+    }))
+    getProfileConnections.mockImplementation(async (page) => ({
+      data: page === 0 ? firstPage : [{ ...connection, isRequested: true }],
+    }))
+    mount()
+    await screen.findByText('Member 0 Member')
+    await waitFor(() => expect(intersect).toBeTypeOf('function'))
+    act(() => intersect([{ isIntersecting: true }]))
+    await screen.findByRole('button', { name: 'Requested' })
+    const [refreshPending] = intervals.mock.calls.find(([, delay]) => delay === 15_000)
+    getProfileConnections.mockImplementation(async (page) => ({
+      data: page === 0 ? firstPage : [{ ...connection, isRequested: false }],
+    }))
+    await act(async () => refreshPending())
+    expect(screen.getByText('Member 0 Member')).toBeVisible()
+    expect(screen.getByText('Sample Member')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Requested' })).toBeNull()
+    expect(getProfileConnections.mock.calls.map(([page]) => page)).toEqual([0, 1, 0, 1])
+  } finally {
+    intervals.mockRestore()
+  }
 })
 
 it('renders actual designation, count and full location from the API', async () => {
@@ -194,26 +280,28 @@ it('sends the personal upgrade using the peer ID, not the relationship ID', asyn
   }] })
   mount()
   fireEvent.click(await screen.findByRole('button', { name: 'Add Personal' }))
-  await screen.findByRole('button', { name: 'Request sent' })
+  await screen.findByRole('button', { name: 'Requested' })
   expect(sendConnection).toHaveBeenCalledExactlyOnceWith('other', 'personal')
 })
 
 it('retains successful request state across filters and resets filtering for search', async () => {
   mount()
   fireEvent.click(await screen.findByRole('button', { name: 'Add Professional' }))
-  await screen.findByRole('button', { name: 'Request sent' })
+  await screen.findByRole('button', { name: 'Requested' })
   fireEvent.click(screen.getByLabelText('Filter connections'))
   fireEvent.click(screen.getByText('Professional'))
-  expect(await screen.findByRole('button', { name: 'Request sent' })).toBeDisabled()
+  expect(await screen.findByRole('button', { name: 'Requested' })).toBeDisabled()
   fireEvent.change(screen.getByLabelText('Search connections'), { target: { value: 'Sample' } })
   expect(screen.queryByLabelText('Filter connections')).toBeNull()
   await waitFor(() => expect(getProfileConnections).toHaveBeenLastCalledWith(0, null, 'Sample', 10, 'me'))
-  expect(await screen.findByRole('button', { name: 'Request sent' })).toBeDisabled()
+  expect(await screen.findByRole('button', { name: 'Requested' })).toBeDisabled()
   expect(sendConnection).toHaveBeenCalledTimes(1)
 })
 
 it('keeps an in-flight upgrade locked when filters remount its row', async () => {
   let finish
+  let finishRefresh
+  getProfileConnections.mockResolvedValue({ data: [{ ...connection, isRequested: false }] })
   sendConnection.mockImplementation(() => new Promise(resolve => { finish = resolve }))
   mount()
   fireEvent.click(await screen.findByRole('button', { name: 'Add Professional' }))
@@ -223,8 +311,12 @@ it('keeps an in-flight upgrade locked when filters remount its row', async () =>
   expect(pending).toBeDisabled()
   fireEvent.click(pending)
   expect(sendConnection).toHaveBeenCalledTimes(1)
+  getProfileConnections.mockImplementationOnce(() => new Promise(resolve => { finishRefresh = resolve }))
   await act(async () => finish({ status: true }))
-  expect(await screen.findByRole('button', { name: 'Request sent' })).toBeDisabled()
+  expect(await screen.findByRole('button', { name: 'Requested' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Requested' }))
+  expect(sendConnection).toHaveBeenCalledTimes(1)
+  await act(async () => finishRefresh({ data: [{ ...connection, isRequested: true }] }))
 })
 
 it('isolates pending request state when the signed-in account changes', async () => {
@@ -237,7 +329,7 @@ it('isolates pending request state when the signed-in account changes', async ()
   const newButton = await screen.findByRole('button', { name: 'Add Professional' })
   expect(newButton).toBeEnabled()
   await act(async () => finishOld({ status: true }))
-  expect(screen.queryByRole('button', { name: 'Request sent' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Requested' })).toBeNull()
   expect(newButton).toBeEnabled()
 })
 
@@ -268,6 +360,30 @@ it('opens the shared dropdown and removes using the profile relationship ID', as
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
   expect(getProfileConnections).toHaveBeenCalledTimes(2)
 })
+
+it('keeps the manage menu usable when relationship flags refresh during removal', async () => {
+  let finishProfile
+  useProfile.mockReturnValue({
+    profile: { id: 'me' },
+    authToken: 'session-a',
+    refreshProfile: () => new Promise(resolve => { finishProfile = resolve }),
+  })
+  getProfileConnections.mockResolvedValueOnce({ data: [{ ...connection, professionalConnection: true }] })
+  getProfileConnections.mockResolvedValue({ data: [{ ...connection, personalConnection: false, professionalConnection: true }] })
+  getOtherUserProfile.mockResolvedValue({ data: { personalConnection: 'personal-id', professionalConnection: 'professional-id' } })
+  removeConnection.mockResolvedValue({ status: true })
+  mount()
+  const trigger = await screen.findByRole('button', { name: 'Manage connection with Sample Member' })
+  fireEvent.click(trigger)
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove Personal' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove', exact: true }))
+  expect(await screen.findByRole('button', { name: 'Add Personal' })).toBeVisible()
+  expect(trigger).toBeDisabled()
+  await act(async () => finishProfile())
+  expect(trigger).toBeEnabled()
+  expect(screen.queryByRole('menu')).toBeNull()
+})
+
 it('closes the dropdown on Escape and restores trigger focus', async () => {
   getOtherUserProfile.mockResolvedValue({ data: { personalConnection: 'personal-id' } })
   mount()

@@ -111,7 +111,7 @@ export const deleteRequest = async (path, data) => request(path, data, 'DELETE')
 export const getRequest = async (path, data, signal) => request(path, data, 'GET', false, signal)
 export const getRequestAllowFailure = async (path, data) => request(path, data, 'GET', true)
 
-export const connectionsChanged = () => window.dispatchEvent(new Event('connections-change'))
+export const connectionsChanged = (detail) => window.dispatchEvent(new CustomEvent('connections-change', { detail }))
 
 export function pendingConnection(profile, incoming) {
   if (incoming) return { id: incoming._id || incoming.id, outgoing: false }

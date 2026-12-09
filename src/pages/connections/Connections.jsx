@@ -16,15 +16,14 @@ const filters = [
   { value: 2, label: 'Personal' },
   { value: 1, label: 'Professional' },
 ]
+const connectionUserId = (connection) => connection.userId
+const REQUEST_STATUS_REFRESH_MS = 15_000
 
 function ConnectionRow({ connection, ownList, onChanged, request = {}, onSend }) {
   const navigate = useNavigate()
-  const { userId, personalConnection, professionalConnection } = connection
+  const { userId } = connection
   const name =
     [connection.fname, connection.lname].filter(Boolean).join(' ') || connection.username
-  const addType = missingConnectionType(personalConnection, professionalConnection)
-  const pending = request.status === 'pending'
-  const sent = request.status === 'sent'
 
   return (
     <article className="connection-row">
@@ -47,30 +46,50 @@ function ConnectionRow({ connection, ownList, onChanged, request = {}, onSend })
         </div>
       </button>
       {ownList && (
-        <div className="connection-row-actions">
-          {addType && (
-            <button
-              className="connection-add"
-              type="button"
-              disabled={pending || sent}
-              onClick={() => onSend(userId, addType)}
-            >
-              {connectionActionLabel(request.status, addType)}
-            </button>
-          )}
-          <ConnectionRowMenu userId={userId} name={name} disabled={pending} disableAdd={pending || sent} onSend={onSend} onChanged={onChanged} />
-        </div>
+        <ConnectionActions connection={connection} name={name} request={request} onSend={onSend} onChanged={onChanged} />
       )}
     </article>
   )
 }
 
-function ConnectionRowMenu({ userId, name, disabled, disableAdd, onSend, onChanged }) {
+function ConnectionActions({ connection, name, request, onSend, onChanged }) {
+  const { userId, personalConnection, professionalConnection } = connection
+  const addType = missingConnectionType(personalConnection, professionalConnection)
+  const pending = request.status === 'pending'
+  const requested = connection.isRequested ?? (request.status === 'sent')
+  const disableAdd = pending || requested
+  return (
+    <div className="connection-row-actions">
+      {(requested || addType) && (
+        <button
+          className="connection-add"
+          type="button"
+          disabled={disableAdd}
+          onClick={() => onSend(userId, addType)}
+        >
+          {connectionActionLabel(pending, requested, addType)}
+        </button>
+      )}
+      <ConnectionRowMenu
+        userId={userId}
+        name={name}
+        disabled={pending}
+        disableAdd={disableAdd || !addType}
+        relationshipKey={`${personalConnection}:${professionalConnection}`}
+        onSend={onSend}
+        onChanged={onChanged}
+      />
+    </div>
+  )
+}
+
+function ConnectionRowMenu({ userId, name, disabled, disableAdd, relationshipKey, onSend, onChanged }) {
   const [open, setOpen] = useState(false)
-  const [profile, setProfile] = useState(null)
+  const [loadedProfile, setProfile] = useState(null)
   const [error, setError] = useState(false)
   const [revision, setRevision] = useState(0)
   const [pending, setPending] = useState(false)
+  const profile = pending || loadedProfile?.relationshipKey === relationshipKey ? loadedProfile?.data : null
   const wrap = useRef(null)
   const trigger = useRef(null)
   function close() {
@@ -78,15 +97,15 @@ function ConnectionRowMenu({ userId, name, disabled, disableAdd, onSend, onChang
     trigger.current?.focus()
   }
   useEffect(() => {
-    if (!open) return
+    if (!open || pending) return
     let active = true
     setProfile(null)
     setError(false)
     getOtherUserProfile(userId).then((response) => {
-      if (active) setProfile(response.data)
+      if (active) setProfile({ relationshipKey, data: response.data })
     }).catch(() => { if (active) setError(true) })
     return () => { active = false }
-  }, [open, userId, revision])
+  }, [open, pending, userId, revision, relationshipKey])
   useEffect(() => {
     if (!open || pending) return
     function outside(event) {
@@ -126,9 +145,9 @@ function ConnectionRowMenu({ userId, name, disabled, disableAdd, onSend, onChang
   )
 }
 
-function connectionActionLabel(status, type) {
-  if (status === 'sent') return 'Request sent'
-  if (status === 'pending') return 'Sending…'
+function connectionActionLabel(pending, requested, type) {
+  if (pending) return 'Sending…'
+  if (requested) return 'Requested'
   return 'Add ' + type[0].toUpperCase() + type.slice(1)
 }
 
@@ -148,17 +167,18 @@ function useConnectionRequests() {
       await sendConnection(userId, type)
       if (!active.current) return
       setItems((current) => ({ ...current, [userId]: { status: 'sent' } }))
-      connectionsChanged()
+      connectionsChanged({ requestedUserId: userId })
     } catch (error) {
       if (!active.current) return
       toast.error(error?.message || 'Unable to send request. Please try again.')
-      locked.current.delete(userId)
       setItems((current) => ({
         ...current,
         [userId]: {
           status: 'error',
         },
       }))
+    } finally {
+      locked.current.delete(userId)
     }
   }
   function clear(userId) {
@@ -199,7 +219,31 @@ function ConnectionList({ userId, ownList, query, filter, requests, onSend, onCh
     (page) => getProfileConnections(page, filter, query, 10, userId),
     [userId, filter, query],
   )
-  const list = usePagedList(loadPage)
+  const list = usePagedList(loadPage, 10, connectionUserId)
+  const { patchItem, refresh } = list
+  const hasPendingRequests = ownList && list.items.some((item) => item.isRequested === true)
+
+  useEffect(() => {
+    const refreshVisibleList = () => {
+      if (!document.hidden) void refresh()
+    }
+    const refreshAfterChange = (event) => {
+      const id = event.detail?.requestedUserId
+      if (id) patchItem(id, { isRequested: true })
+      void refresh({ supersede: true })
+    }
+    window.addEventListener('focus', refreshVisibleList)
+    if (ownList) window.addEventListener('connections-change', refreshAfterChange)
+    const timer = hasPendingRequests
+      ? window.setInterval(refreshVisibleList, REQUEST_STATUS_REFRESH_MS)
+      : undefined
+    return () => {
+      window.removeEventListener('focus', refreshVisibleList)
+      window.removeEventListener('connections-change', refreshAfterChange)
+      window.clearInterval(timer)
+    }
+  }, [hasPendingRequests, ownList, patchItem, refresh])
+
   return (
     <>
       <section className="connections-list">
@@ -212,19 +256,11 @@ function ConnectionList({ userId, ownList, query, filter, requests, onSend, onCh
             onSend={onSend}
             onChanged={() => {
               onChanged(connection.userId)
-              list.reload()
             }}
           />
         ))}
         {list.loading && <LoadingSkeleton label="Loading connections…" />}
-        {list.error && (
-          <div role="alert">
-            <p>{list.error}</p>
-            <button type="button" onClick={list.loadMore}>
-              Try again
-            </button>
-          </div>
-        )}
+        {list.error && <p className="visually-hidden" role="status">Unable to load connections.</p>}
         {!list.loading && !list.error && !list.items.length && (
           <div className="connections-empty">
             <strong>No Connection</strong>

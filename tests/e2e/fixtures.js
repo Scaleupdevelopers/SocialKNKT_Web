@@ -36,6 +36,7 @@ export async function mockApi(page, profileOverrides = {}) {
     countryName: 'India',
     personalConnection: true,
     professionalConnection: false,
+    isRequested: false,
   }
   await page.addInitScript(
     ({ me }) =>
@@ -75,6 +76,7 @@ export async function mockApi(page, profileOverrides = {}) {
       data = [{ id: '555555555555555555555555', topic: 'Technology' }]
     else if (path === 'user/profile/connections') data = [connection]
     else if (path === 'user/connection-request' && method === 'GET') data = requests
+    else if (path === 'user/connection-request' && method === 'POST') connection.isRequested = true
     else if (path === 'user/connection-request' && method === 'PUT') {
       requests = []
       data = {}
@@ -130,5 +132,5 @@ export async function mockApi(page, profileOverrides = {}) {
       }
     await route.fulfill({ json: { status: true, data } })
   })
-  return { calls }
+  return { calls, updateConnection: (changes) => Object.assign(connection, changes) }
 }

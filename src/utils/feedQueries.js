@@ -15,15 +15,17 @@ export const postDetailKey = id => ['post-detail', id == null ? null : String(id
 const feedKeys = [homeFeedKey, flickFeedKey, savedFlicksKey]
 const loaders = { home: getPosts, flicks: getFlicks, 'saved-flicks': getSavedPosts }
 const singlePage = query => (query.state.data?.pages.length ?? 0) <= 1
+const revalidateHome = query => singlePage(query) || query.state.status === 'error'
 
 function assertSession(token) {
   if (token !== readAuth()?.token) throw new Error('User session changed')
 }
 
-export function useFeed(key, { enabled = true } = {}) {
+export function useFeed(key, { enabled = true, retry = false } = {}) {
   const { authToken } = useProfile()
   // Use the session signal so a route change can keep a shared request in flight.
   const signal = useContext(SessionQuerySignal)
+  const revalidate = key === homeFeedKey ? revalidateHome : singlePage
   return useInfiniteQuery({
     enabled,
     queryKey: key,
@@ -38,10 +40,10 @@ export function useFeed(key, { enabled = true } = {}) {
       return hasMore ? page + 1 : undefined
     },
     staleTime: FRESH_MS,
-    retry: false,
-    // Deep feeds revalidate on navigation to avoid long refreshes when focus flickers.
-    refetchOnWindowFocus: singlePage,
-    refetchOnReconnect: singlePage,
+    retry,
+    // Healthy deep feeds revalidate on navigation to avoid long refreshes on focus.
+    refetchOnWindowFocus: revalidate,
+    refetchOnReconnect: revalidate,
   })
 }
 
