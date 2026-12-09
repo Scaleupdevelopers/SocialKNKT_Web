@@ -2617,6 +2617,35 @@ test('connection removal uses the existing delete confirmation design', async ({
   await expect(page.getByRole('menu', { name: 'Manage Connection' })).toBeVisible()
 })
 
+test('confirming removal from Connections removes the row after the API succeeds', async ({ page }) => {
+  await mockApi(page)
+  let connected = true
+  const removals = []
+  await page.route('**/user/profile/connections?*', route => connected
+    ? route.fallback()
+    : route.fulfill({ json: { status: true, data: [] } }))
+  await page.route('**/user/connection-request', route => {
+    if (route.request().method() !== 'DELETE') return route.fallback()
+    removals.push(route.request().postDataJSON())
+    connected = false
+    return route.fulfill({ json: { status: true } })
+  })
+
+  await page.goto('/connections')
+  const trigger = page.getByRole('button', { name: /Manage connection with Sample Member/ })
+  await trigger.click()
+  await page.getByRole('menuitem', { name: 'Remove Personal' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Remove Connection' })
+  await expect(dialog).toBeVisible()
+  expect(removals).toHaveLength(0)
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
+
+  await expect(page.getByText('No Connection', { exact: true })).toBeVisible()
+  await expect(trigger).toHaveCount(0)
+  await expect(dialog).toHaveCount(0)
+  expect(removals).toEqual([{ connectionId: relationId, connectionType: 'personal' }])
+})
+
 for (const [name, path] of [['own', '/profile'], ['other', `/profile?userId=${other}`]]) {
   test(`${name} profile omits See All in Posts and Flicks`, async ({ page }, info) => {
     await mockApi(page)
