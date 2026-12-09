@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { mockApi, me, other, postId } from './fixtures'
 
-test('Connections opens the cross menu without flashing a loading card', async ({ page }, info) => {
+test('Connections opens the cross menu after a slow response even after repeat taps', async ({ page }, info) => {
   await mockApi(page)
   const profileRequests = []
   await page.route('**/api/v1/user/profile/get-other-user-profile', route => {
@@ -9,18 +9,27 @@ test('Connections opens the cross menu without flashing a loading card', async (
   })
   await page.goto('/connections')
   const manage = page.getByRole('button', { name: /Manage connection with Sample Member/ })
-  await manage.click()
+  const pressManage = () => info.project.name === 'mobile' ? manage.tap() : manage.click()
+  await pressManage()
   await expect.poll(() => profileRequests.length).toBe(1)
   await page.screenshot({ path: info.outputPath('connection-menu-request-pending.png'), fullPage: true })
   await expect(page.getByText('Loading connection…')).toHaveCount(0)
   await expect(manage).toHaveAttribute('aria-expanded', 'false')
   await expect(manage).toHaveAttribute('aria-busy', 'true')
+  await expect(manage.locator('.connection-menu-spinner')).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Loading connection options…' })).toHaveCount(1)
   await expect(page.getByRole('menu', { name: 'Manage Connection' })).toHaveCount(0)
+  await pressManage()
+  await expect(manage).toHaveAttribute('aria-busy', 'true')
+  expect(profileRequests).toHaveLength(1)
   await profileRequests.shift().fallback()
   await expect(page.getByRole('menuitem', { name: 'Remove Personal' })).toBeVisible()
   await expect(manage).toHaveAttribute('aria-expanded', 'true')
   await expect(manage).toHaveAttribute('aria-busy', 'false')
+  await expect(manage.locator('.connection-menu-spinner')).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('connection-menu-open.png'), fullPage: true })
+  await pressManage()
+  await expect(manage).toHaveAttribute('aria-expanded', 'false')
 })
 
 test('Connections keeps rows steady on refresh and closes a failed menu', async ({ page }, info) => {

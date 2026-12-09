@@ -407,6 +407,19 @@ it('closes a failed connection menu and lets the trigger retry with focus intact
   expect(await screen.findByRole('menuitem', { name: 'Remove Personal' })).toBeVisible()
 })
 
+it('lets the user reopen after a response without profile data', async () => {
+  getOtherUserProfile
+    .mockResolvedValueOnce({ status: true, data: null })
+    .mockResolvedValueOnce({ data: { personalConnection: 'personal-id' } })
+  mount()
+  const trigger = await screen.findByRole('button', { name: 'Manage connection with Sample Member' })
+  fireEvent.click(trigger)
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Unable to open connection options.'))
+  expect(trigger).toHaveAttribute('aria-busy', 'false')
+  fireEvent.click(trigger)
+  expect(await screen.findByRole('menuitem', { name: 'Remove Personal' })).toBeVisible()
+})
+
 it('ignores a failed profile request after the menu closes', async () => {
   let rejectProfile
   getOtherUserProfile.mockImplementationOnce(() => new Promise((_, reject) => { rejectProfile = reject }))

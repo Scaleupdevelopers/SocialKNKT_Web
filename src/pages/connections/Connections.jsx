@@ -18,6 +18,7 @@ const filters = [
 ]
 const connectionUserId = (connection) => connection.userId
 const REQUEST_STATUS_REFRESH_MS = 15_000
+const EMPTY_CONNECTION_PROFILE = { data: null, relationshipKey: null }
 
 function ConnectionRow({ connection, ownList, onChanged, request = {}, onSend }) {
   const navigate = useNavigate()
@@ -85,10 +86,11 @@ function ConnectionActions({ connection, name, request, onSend, onChanged }) {
 
 function ConnectionRowMenu({ userId, name, disabled, disableAdd, relationshipKey, onSend, onChanged }) {
   const [open, setOpen] = useState(false)
-  const [loadedProfile, setProfile] = useState(null)
+  const [loadedProfile, setProfile] = useState(EMPTY_CONNECTION_PROFILE)
   const [pending, setPending] = useState(false)
-  const profile = pending || loadedProfile?.relationshipKey === relationshipKey ? loadedProfile?.data : null
+  const profile = pending || loadedProfile.relationshipKey === relationshipKey ? loadedProfile.data : null
   const showMenu = open && Boolean(profile)
+  const loadingOptions = open && !showMenu
   const wrap = useRef(null)
   const trigger = useRef(null)
   const close = useCallback(() => {
@@ -96,15 +98,24 @@ function ConnectionRowMenu({ userId, name, disabled, disableAdd, relationshipKey
     trigger.current?.focus()
   }, [])
   function toggle() {
-    setProfile(null)
-    setOpen(current => !current)
+    if (loadingOptions) return
+    if (showMenu) {
+      close()
+      return
+    }
+    setProfile(EMPTY_CONNECTION_PROFILE)
+    setOpen(true)
   }
   useEffect(() => {
     if (!open || pending) return
     const request = new AbortController()
-    setProfile(null)
-    getOtherUserProfile(userId, request.signal).then((response) => {
-      if (!request.signal.aborted) setProfile({ relationshipKey, data: response.data })
+    setProfile(EMPTY_CONNECTION_PROFILE)
+    getOtherUserProfile(userId, request.signal).then(({ data }) => {
+      if (request.signal.aborted) return
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        throw new Error('Invalid connection profile')
+      }
+      setProfile({ relationshipKey, data })
     }).catch(() => {
       if (request.signal.aborted) return
       close()
@@ -133,9 +144,18 @@ function ConnectionRowMenu({ userId, name, disabled, disableAdd, relationshipKey
     <div className="connection-row-menu" ref={wrap}>
       <button ref={trigger} className="connection-remove" type="button"
         disabled={disabled || pending} aria-label={'Manage connection with ' + name}
-        aria-haspopup="menu" aria-expanded={showMenu} aria-busy={open && !showMenu} onClick={toggle}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+        aria-haspopup="menu" aria-expanded={showMenu} aria-busy={loadingOptions} onClick={toggle}>
+        {loadingOptions ? (
+          <svg className="connection-menu-spinner" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 4a8 8 0 1 1-8 8" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+        )}
       </button>
+      <span className="visually-hidden" role="status">
+        {loadingOptions ? 'Loading connection options…' : ''}
+      </span>
       {showMenu && (
         <ConnectionDropdown profile={profile} userId={userId} onClose={close}
           onPendingChange={setPending} onChanged={onChanged} disableAdd={disableAdd}

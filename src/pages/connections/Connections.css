@@ -320,5 +320,14 @@
 .connection-row-menu .profile-connection-menu > p,
 .connection-row-menu .profile-connection-menu > [role='alert'] { padding: 14px 18px; margin: 0; }
 .connection-remove svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.connection-menu-spinner {
+  animation: connection-menu-spin 0.75s linear infinite;
+}
+@keyframes connection-menu-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .connection-menu-spinner { animation: none; }
+}
 .connection-remove:hover:not(:disabled) { background: #ccc; }
 .connection-remove:disabled { opacity: 0.6; cursor: default; }
