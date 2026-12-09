@@ -434,7 +434,7 @@ it('ignores a failed profile request after the menu closes', async () => {
   expect(trigger).toHaveAttribute('aria-expanded', 'false')
 })
 
-it('does not flash the previous menu or a placeholder when reopening', async () => {
+it('shows loading while reopening and replaces it with the latest options', async () => {
   let finishProfile
   getOtherUserProfile
     .mockResolvedValueOnce({ data: { personalConnection: 'personal-id' } })
@@ -445,12 +445,15 @@ it('does not flash the previous menu or a placeholder when reopening', async () 
   await screen.findByRole('menuitem', { name: 'Remove Personal' })
   fireEvent.click(trigger)
   fireEvent.click(trigger)
-  expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  expect(trigger).toHaveAttribute('aria-expanded', 'true')
   expect(trigger).toHaveAttribute('aria-busy', 'true')
   expect(screen.queryByRole('menu')).toBeNull()
+  expect(screen.getByText('Loading connection…')).toBeVisible()
+  await act(async () => finishProfile({ data: { personalConnection: 'relation-id', professionalConnection: 'relation-id' } }))
+  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual([
+    'Remove Personal', 'Remove Professional', 'Remove Both',
+  ])
   expect(screen.queryByText('Loading connection…')).toBeNull()
-  await act(async () => finishProfile({ data: { professionalConnection: 'professional-id' } }))
-  expect(await screen.findByRole('menuitem', { name: 'Remove Professional' })).toBeVisible()
   expect(trigger).toHaveAttribute('aria-expanded', 'true')
   expect(trigger).toHaveAttribute('aria-busy', 'false')
 })

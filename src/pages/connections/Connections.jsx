@@ -144,18 +144,17 @@ function ConnectionRowMenu({ userId, name, disabled, disableAdd, relationshipKey
     <div className="connection-row-menu" ref={wrap}>
       <button ref={trigger} className="connection-remove" type="button"
         disabled={disabled || pending} aria-label={'Manage connection with ' + name}
-        aria-haspopup="menu" aria-expanded={showMenu} aria-busy={loadingOptions} onClick={toggle}>
-        {loadingOptions ? (
+        aria-haspopup="menu" aria-expanded={open} aria-busy={loadingOptions} onClick={toggle}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+      </button>
+      {loadingOptions && (
+        <div className="connection-type-menu profile-connection-menu connection-menu-loading" role="status">
           <svg className="connection-menu-spinner" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 4a8 8 0 1 1-8 8" />
           </svg>
-        ) : (
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
-        )}
-      </button>
-      <span className="visually-hidden" role="status">
-        {loadingOptions ? 'Loading connection options…' : ''}
-      </span>
+          <span>Loading connection…</span>
+        </div>
+      )}
       {showMenu && (
         <ConnectionDropdown profile={profile} userId={userId} onClose={close}
           onPendingChange={setPending} onChanged={onChanged} disableAdd={disableAdd}
