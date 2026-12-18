@@ -34,13 +34,15 @@ export function ContactUs() {
   function submit(event) {
     event.preventDefault()
     if (!contact?.email) return
-    const data = new FormData(event.currentTarget)
+    const form = event.currentTarget
+    const data = new FormData(form)
     window.location.href = contactMailto(
       contact.email,
       data.get('name'),
       data.get('email'),
       data.get('message'),
     )
+    form.reset()
   }
 
   return (

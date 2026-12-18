@@ -909,6 +909,9 @@ test('signed-out password recovery can compose support email when contact detail
   await submit.click()
   await expect(email).toBeFocused()
   expect(draftUrls).toHaveLength(0)
+  await expect(name).toHaveValue('QA Example')
+  await expect(email).toHaveValue('invalid')
+  await expect(message).toHaveValue('Help with signing in')
 
   await email.fill('qa@example.invalid')
   await page.screenshot({ path: info.outputPath('1329-contact-with-fallback.png'), fullPage: true })
@@ -921,6 +924,10 @@ test('signed-out password recovery can compose support email when contact detail
     'Name: QA Example\nEmail: qa@example.invalid\n\nHelp with signing in',
   )
   expect(directSubmissions).toHaveLength(0)
+  await expect(name).toHaveValue('')
+  await expect(email).toHaveValue('')
+  await expect(message).toHaveValue('')
+  await page.screenshot({ path: info.outputPath('1329-contact-reset-after-draft.png'), fullPage: true })
 })
 
 test('profile report keeps a failed draft and retries through the user-report endpoint', async ({
