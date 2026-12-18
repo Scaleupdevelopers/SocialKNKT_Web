@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPayload, createDraft, validateDraft } from './profileDraft'
+import { buildPayload, collectionFieldErrors, createDraft, validateDraft } from './profileDraft'
 
 const profile = {
   bio: 'Keep bio',
@@ -71,6 +71,14 @@ describe('profile replacement payloads', () => {
       validateDraft('basic', { ...createDraft(profile, 'basic'), fname: '' }, profile),
     ).toContain('cannot be cleared')
   })
+})
+
+it('requires First Name when the saved profile lacks a name', () => {
+  const legacyProfile = { ...profile, fname: '' }
+  const draft = { ...createDraft(legacyProfile, 'basic'), fname: '   ' }
+  expect(collectionFieldErrors('basic', draft, legacyProfile)).toEqual({ fname: true })
+  expect(validateDraft('basic', draft, legacyProfile)).not.toBe('')
+  expect(validateDraft('basic', { ...draft, fname: 'Sam' }, legacyProfile)).toBe('')
 })
 
 it('normalizes changed email without mutating the draft or other basic fields', () => {

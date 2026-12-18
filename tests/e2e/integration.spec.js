@@ -1839,16 +1839,26 @@ test('profile missing work fields show red without validation text', async ({ pa
 })
 
 
-test('profile basic invalid fields turn red and Cancel clears validation', async ({ page }) => {
+test('profile basic First Name shows an inline error for empty and whitespace-only values', async ({ page }, info) => {
   const { calls } = await mockApi(page)
   await page.goto('/edit-profile')
   const name = page.getByLabel('First Name', { exact: true })
-  await name.clear()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(name).toHaveAttribute('aria-invalid', 'true')
-  await expect(name).toHaveCSS('border-color', 'rgb(255, 91, 77)')
-  await expect(page.locator('.edit-profile-details [role="alert"]')).toHaveCount(0)
-  expect(calls.filter(call => call.path === 'user/profile' && call.method === 'PUT')).toHaveLength(0)
+  const error = page.getByText('First name is required.', { exact: true })
+  for (const [caseName, value] of [['empty', ''], ['spaces', '   ']]) {
+    await name.fill(value)
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(name).toHaveAttribute('aria-invalid', 'true')
+    await expect(name).toHaveCSS('border-color', 'rgb(255, 91, 77)')
+    await expect(name).toHaveAccessibleDescription('First name is required.')
+    await expect(error).toBeVisible()
+    const fieldBox = await name.boundingBox()
+    expect((await error.boundingBox()).y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height)
+    expect(calls.filter(call => call.path === 'user/profile' && call.method === 'PUT')).toHaveLength(0)
+    await page.screenshot({ path: info.outputPath(`1330-first-name-${caseName}.png`), fullPage: true })
+    await name.fill('Valid')
+    await expect(error).toBeHidden()
+    await expect(name).not.toHaveAttribute('aria-invalid', 'true')
+  }
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(name).toHaveValue('Test')
   await expect(name).not.toHaveAttribute('aria-invalid', 'true')

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import PhoneInput, { parsePhoneNumber } from 'react-phone-number-input'
 import 'react-phone-number-input/style.css'
 import { collections } from './profileDraft'
@@ -23,17 +23,21 @@ const labels = {
   phonetic_spelling: 'Phonetic spelling',
 }
 const inputTypes = { dob: 'date', email: 'email', website: 'url', phone: 'tel' }
-export function Field({ name, value, onChange, type = 'text', required = false, ...rest }) {
+export function Field({ name, value, onChange, type = 'text', required = false, error, ...rest }) {
+  const labelId = useId()
+  const errorId = labelId + '-error'
   return (
     <label>
-      {labels[name] || name}
+      <span id={labelId}>{labels[name] || name}</span>
       <input
         {...rest}
+        {...(error && { 'aria-labelledby': labelId, 'aria-describedby': errorId })}
         required={required}
         type={type}
         value={value || ''}
         onChange={(event) => onChange(event.target.value)}
       />
+      {error && <small id={errorId} role="alert">{error}</small>}
     </label>
   )
 }
@@ -48,6 +52,8 @@ function BasicFields({ draft, onChange, errors }) {
             key={key}
             name={key}
             aria-invalid={errors[key] || undefined}
+            aria-required={key === 'fname' || undefined}
+            error={key === 'fname' && errors.fname ? 'First name is required.' : undefined}
             type={inputTypes[key]}
             value={key === 'dob' ? draft[key].slice(0, 10) : draft[key]}
             onChange={(value) => change(key, value)}

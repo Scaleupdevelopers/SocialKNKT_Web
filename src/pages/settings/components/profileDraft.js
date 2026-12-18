@@ -101,10 +101,18 @@ export function buildPayload(section, draft, profile) {
   }
 }
 
+function basicFieldErrors(draft, profile) {
+  const requiredFields = ['fname', 'lname', 'username', 'dob', 'email', 'phone', 'gender']
+  return Object.fromEntries(
+    requiredFields
+      .filter((key) => (key === 'fname' || profile[key]) && !draft[key]?.trim())
+      .map((key) => [key, true]),
+  )
+}
+
 export function validateDraft(section, draft, profile) {
   if (section === 'basic') {
-    const cannotClear = ['fname', 'lname', 'username', 'dob', 'email', 'phone', 'gender']
-    if (cannotClear.some((key) => profile[key] && !draft[key]?.trim()))
+    if (Object.keys(basicFieldErrors(draft, profile)).length)
       return 'Existing name, contact, birth date and gender fields cannot be cleared.'
     return ''
   }
@@ -148,10 +156,7 @@ function changedEntries(draft, savedEntries) {
 
 
 export function collectionFieldErrors(section, draft, profile) {
-  if (section === 'basic') {
-    const keys = ['fname', 'lname', 'username', 'dob', 'email', 'phone', 'gender']
-    return Object.fromEntries(keys.filter((key) => profile[key] && !draft[key]?.trim()).map((key) => [key, true]))
-  }
+  if (section === 'basic') return basicFieldErrors(draft, profile)
   const config = collections[section]
   if (!config) return []
   const edited = new Set(changedEntries(draft, profile[config.source] || []))

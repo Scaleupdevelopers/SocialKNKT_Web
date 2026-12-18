@@ -411,6 +411,8 @@ Validation feedback now highlights invalid fields in signup red (#ff5b4d) with a
 
 47 editor/draft tests, six desktop/mobile date validation checks, and two desktop/mobile required-field checks passed. Browser tests verify red computed borders, no validation alerts, blocked PUT, correction clearing red, and current-entry save. Build passed with existing bundle warning. Independent review cleared hidden-draft and CSS-specificity findings. Evidence: private task workspace `profile-red-validation`.
 
+In #1330, Basic Details adds the inline message “First name is required.” for empty and whitespace-only First Name values. The desktop and mobile Chrome regression checks the message below the field, its accessible association, blocked saves, and clearing the error after correction.
+
 
 ## All Edit Profile sections: final action checks (2026-11-30)
 
