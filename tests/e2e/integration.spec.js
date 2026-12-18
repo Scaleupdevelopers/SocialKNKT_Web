@@ -811,6 +811,46 @@ test('contact form offers email composition with existing contact details', asyn
   await expect(page.getByRole('button', { name: 'Open email app' })).toBeEnabled()
 })
 
+test('signed-out password recovery can compose support email when contact details are empty', async ({
+  page,
+}, info) => {
+  await page.route('**/api/v1/user/profile/admin', (route) =>
+    route.fulfill({ json: { status: true } }),
+  )
+  const session = await page.context().newCDPSession(page)
+  await session.send('Page.enable')
+  const draftUrls = []
+  session.on('Page.frameRequestedNavigation', ({ url }) => {
+    if (url.startsWith('mailto:')) draftUrls.push(url)
+  })
+  await page.goto('/forgot-password')
+  await page.getByRole('link', { name: 'Contact Us' }).click()
+  await expect(page.getByText('support@example.invalid')).toBeVisible()
+
+  const name = page.getByLabel('Name or Username')
+  const email = page.getByLabel('Email', { exact: true })
+  const message = page.getByLabel('Message', { exact: true })
+  await name.fill('QA Example')
+  await email.fill('invalid')
+  await message.fill('Help with signing in')
+  const submit = page.getByRole('button', { name: 'Open email app' })
+  await expect(submit).toBeEnabled()
+  await submit.click()
+  await expect(email).toBeFocused()
+  expect(draftUrls).toHaveLength(0)
+
+  await email.fill('qa@example.invalid')
+  await page.screenshot({ path: info.outputPath('1329-contact-with-fallback.png'), fullPage: true })
+  await submit.click()
+  await expect.poll(() => draftUrls.length).toBe(1)
+  const draft = new URL(draftUrls[0])
+  expect(draft.pathname).toBe('support@example.invalid')
+  expect(draft.searchParams.get('subject')).toBe('SocialKNKT support request')
+  expect(draft.searchParams.get('body')).toBe(
+    'Name: QA Example\nEmail: qa@example.invalid\n\nHelp with signing in',
+  )
+})
+
 test('profile report keeps a failed draft and retries through the user-report endpoint', async ({
   page,
 }, info) => {

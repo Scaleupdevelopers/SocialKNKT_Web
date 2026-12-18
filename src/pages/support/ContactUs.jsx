@@ -12,13 +12,20 @@ export function ContactUs() {
   const [revision, setRevision] = useState(0)
   useEffect(() => {
     let active = true
+    const configuredEmail = import.meta.env.VITE_SUPPORT_EMAIL
     setError('')
     getContactDetails()
       .then((response) => {
-        if (active) setContact(contactDetails(response.data?.contactHTML))
+        if (active) setContact(contactDetails(response.data?.contactHTML, configuredEmail))
       })
       .catch(() => {
-        if (active) setError('Unable to load contact details. Please try again.')
+        if (!active) return
+        const fallback = contactDetails(undefined, configuredEmail)
+        if (fallback.email) {
+          setContact(fallback)
+        } else {
+          setError('Unable to load contact details. Please try again.')
+        }
       })
     return () => {
       active = false
