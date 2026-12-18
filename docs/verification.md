@@ -21,7 +21,7 @@ Use npm and the committed package-lock.json (`npm ci`). CI uses Node 22.22.2. Co
 
 To test local backend changes from the web app, set `VITE_API_URL=/api` and `DEV_API_PROXY_TARGET=http://127.0.0.1:8080` in `.env.development.local`. Start the backend on that port and restart Vite. Verify the proxy by opening `/api/v1/check` on the Vite origin, then use a session for the same API environment. With the proxy target unset, relative API requests use the default hosted API.
 
-For Forgot Password → Contact Us, set `VITE_SUPPORT_EMAIL` to the approved public support mailbox in the local environment or the GitHub Actions repository variables for the deployed build. The web app prefers the address returned by `GET /api/v1/user/profile/admin` and uses this setting if the API has no address or the request fails. To verify, follow **Contact Us** from **Forgot Password** in a signed-out browser, fill the form, and confirm **Open email app** prepares a draft with the support address and form details.
+Forgot Password → Contact Us submits directly to `POST /api/v1/contact-us`. Configure the approved recipient as `SUPPORT_EMAIL` in the backend environment and make the backend endpoint available before deploying the web build. In a signed-out browser, verify that **Submit** shows confirmation after SMTP accepts the message and that a failed send keeps the form values. The desk replies to the address supplied in the form. The Chrome test uses an intercepted API response.
 
 Verify sign-in with a cold browser cache. The email form should render without
 requesting the Firebase chunk. Each social button should request it on click.

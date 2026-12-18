@@ -1,46 +1,44 @@
-import { LoadingSkeleton } from '../../components/common/RequestState'
 import { useNavigate } from 'react-router-dom'
-import { useEffect, useState } from 'react'
-import { getContactDetails } from '../../action/action'
-import { contactDetails, contactMailto } from './contact'
+import { useRef, useState } from 'react'
+import { sendSupportMessage } from '../../action/action'
 import './ContactUs.css'
 
 export function ContactUs() {
   const navigate = useNavigate()
-  const [contact, setContact] = useState(null)
-  const [error, setError] = useState('')
-  const [revision, setRevision] = useState(0)
-  useEffect(() => {
-    let active = true
-    const configuredEmail = import.meta.env.VITE_SUPPORT_EMAIL
-    setError('')
-    getContactDetails()
-      .then((response) => {
-        if (active) setContact(contactDetails(response.data?.contactHTML, configuredEmail))
-      })
-      .catch(() => {
-        if (!active) return
-        const fallback = contactDetails(undefined, configuredEmail)
-        if (fallback.email) {
-          setContact(fallback)
-        } else {
-          setError('Unable to load contact details. Please try again.')
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [revision])
-  function submit(event) {
+  const pending = useRef(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [feedback, setFeedback] = useState(null)
+
+  async function submit(event) {
     event.preventDefault()
-    if (!contact?.email) return
-    const data = new FormData(event.currentTarget)
-    window.location.href = contactMailto(
-      contact.email,
-      data.get('name'),
-      data.get('email'),
-      data.get('message'),
-    )
+    if (pending.current) return
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const name = fields.get('name').trim()
+    const email = fields.get('email').trim()
+    const message = fields.get('message').trim()
+    if (!name || !message) {
+      setFeedback({ error: true, text: 'Enter a name or username and a message.' })
+      return
+    }
+
+    pending.current = true
+    setIsSubmitting(true)
+    setFeedback(null)
+    try {
+      const response = await sendSupportMessage({ name, email, message })
+      if (response.status !== true) throw new Error('Unexpected support submission response')
+      form.reset()
+      setFeedback({ text: 'Your message was sent. Support can reply to the email you entered.' })
+    } catch (error) {
+      const text = error.code === 'CONTACT_RATE_LIMIT'
+        ? 'Too many messages. Please try again later.'
+        : 'Unable to send your message. Please try again.'
+      setFeedback({ error: true, text })
+    } finally {
+      pending.current = false
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -64,26 +62,6 @@ export function ContactUs() {
         />
         <h1 id="contact-title">Contact Us</h1>
         <p>We’re here to help. Send us your query.</p>
-        {error && (
-          <p role="alert">
-            {error}{' '}
-            <button type="button" onClick={() => setRevision((value) => value + 1)}>
-              Try again
-            </button>
-          </p>
-        )}
-        {!contact && !error && (
-          <LoadingSkeleton label="Loading contact details…" variant="rows" count={3} />
-        )}
-        {contact && (
-          <p className="contact-details">
-            {contact.text || 'Support contact details are currently unavailable.'}
-          </p>
-        )}
-        {contact?.email && (
-          <p>Opens your email app. Send the message there to contact support.</p>
-        )}
-
         <form className="contact-form" onSubmit={submit}>
           <label htmlFor="contact-name">Name or Username</label>
           <input
@@ -93,6 +71,7 @@ export function ContactUs() {
             placeholder="Name/Username"
             autoComplete="name"
             required
+            readOnly={isSubmitting}
             maxLength={120}
           />
 
@@ -104,6 +83,8 @@ export function ContactUs() {
             placeholder="Email"
             autoComplete="email"
             required
+            readOnly={isSubmitting}
+            maxLength={254}
           />
 
           <label htmlFor="contact-message">Message</label>
@@ -112,12 +93,18 @@ export function ContactUs() {
             name="message"
             placeholder="Message"
             required
+            readOnly={isSubmitting}
             maxLength={2000}
           />
 
-          <button className="contact-submit" type="submit" disabled={!contact?.email}>
-            Open email app
+          <button className="contact-submit" type="submit" disabled={isSubmitting}>
+            {isSubmitting ? 'Sending…' : 'Submit'}
           </button>
+          {feedback && (
+            <p className="contact-feedback" role={feedback.error ? 'alert' : 'status'}>
+              {feedback.text}
+            </p>
+          )}
         </form>
       </section>
     </main>

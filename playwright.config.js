@@ -20,7 +20,6 @@ export default defineConfig({
       VITE_FIREBASE_AUTH_DOMAIN: 'test.invalid',
       VITE_FIREBASE_PROJECT_ID: 'test-project',
       VITE_SOCKET_URL: '',
-      VITE_SUPPORT_EMAIL: 'support@example.invalid',
     },
   },
 })
