@@ -1,15 +1,16 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
   server: {
     proxy: {
       '/api': {
-        target: 'https://api.socialknkt.com',
+        target: loadEnv(mode, process.cwd(), 'DEV_API_PROXY_TARGET').DEV_API_PROXY_TARGET
+          || 'https://api.socialknkt.com',
         changeOrigin: true,
       },
     },
   },
-})
+}))

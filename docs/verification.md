@@ -19,6 +19,8 @@ The action contract tests also guard the single API module and prevent direct HT
 
 Use npm and the committed package-lock.json (`npm ci`). CI uses Node 22.22.2. Copy `.env.example` into an ignored local environment file and supply the approved environment's public client configuration. Email sign-in and public routes can initialize without Firebase configuration. Google and Apple sign-in require the configured Firebase project. Never put private service credentials in VITE variables.
 
+To test local backend changes from the web app, set `VITE_API_URL=/api` and `DEV_API_PROXY_TARGET=http://127.0.0.1:8080` in `.env.development.local`. Start the backend on that port and restart Vite. Verify the proxy by opening `/api/v1/check` on the Vite origin, then use a session for the same API environment. With the proxy target unset, relative API requests use the default hosted API.
+
 Verify sign-in with a cold browser cache. The email form should render without
 requesting the Firebase chunk. Each social button should request it on click.
 With the chunk request blocked, the social attempt should show an error and leave
