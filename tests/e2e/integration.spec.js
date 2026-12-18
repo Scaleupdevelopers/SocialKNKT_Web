@@ -2334,10 +2334,15 @@ test('Flicks and Profile remove saved bookmarks and retain the result after refr
   await expect(unsave).toHaveCSS('width', '44px')
   await expect(unsave).toHaveCSS('height', '44px')
   const backing = await unsave.evaluate(button => {
-    const { width, height, backgroundColor } = getComputedStyle(button, '::before')
-    return { width, height, backgroundColor }
+    const { width, height, backgroundColor, backgroundImage } = getComputedStyle(button, '::before')
+    return { width, height, backgroundColor, backgroundImage }
   })
-  expect(backing).toEqual({ width: '30px', height: '28px', backgroundColor: 'rgba(88, 88, 88, 0.84)' })
+  expect(backing).toEqual({
+    width: '30px',
+    height: '28px',
+    backgroundColor: 'rgba(88, 88, 88, 0.84)',
+    backgroundImage: expect.stringContaining('radial-gradient'),
+  })
   await savedList.screenshot({ path: info.outputPath('profile-unsave-control.png') })
   failUnsave = true
   await unsave.click()
