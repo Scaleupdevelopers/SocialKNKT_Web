@@ -1080,6 +1080,45 @@ test('search post and media audience tabs preserve all preview results', async (
   await page.screenshot({ path: info.outputPath('search-media-after.png'), fullPage: true })
 })
 
+test('Search All and Posts find text-only captions without showing them in Media', async ({ page }, info) => {
+  await mockApi(page)
+  const text = [
+    { _id: postId, postType: 1, fname: 'Aman', mediaType: '', description: 'QA Dec 16 — text-only regression' },
+    { _id: other, postType: 3, fname: 'Sample', mediaType: '', description: 'QA Dec 16 — shared post, both audiences' },
+  ]
+  await page.route('**/user/search?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const query = params.get('q')
+    const data = params.get('type') === 'feeds' && params.get('includeTextPosts') === 'true'
+      ? text.filter(post => post.description.includes(query))
+      : []
+    return route.fulfill({ json: { status: true, data } })
+  })
+
+  await page.goto('/search?q=QA+Dec+16&type=all')
+  const results = page.getByRole('region', { name: 'Posts', exact: true })
+  const categories = page.getByRole('navigation', { name: 'Result categories' })
+  const regression = results.getByText(text[0].description, { exact: true })
+  const shared = results.getByText(text[1].description, { exact: true })
+  await expect(regression).toBeVisible()
+  await expect(shared).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Media', exact: true })).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('text-posts-search-all.png') })
+  await categories.getByRole('button', { name: 'Posts', exact: true }).click()
+  await expect(regression).toBeVisible()
+  await expect(shared).toBeVisible()
+
+  const input = page.getByLabel('Search people, posts and media')
+  await input.fill('text-only regression')
+  await input.press('Enter')
+  await expect(page).toHaveURL(/type=posts$/)
+  await expect(regression).toBeVisible()
+  await expect(shared).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('text-posts-partial.png') })
+  await categories.getByRole('button', { name: 'Media', exact: true }).click()
+  await expect(page.getByText('No media found.')).toBeVisible()
+})
+
 test('Media search finds a Flick by caption and opens its video', async ({ page }, info) => {
   await mockApi(page)
   const caption = 'flicks test 5'
@@ -1144,14 +1183,12 @@ for (const kind of ['posts', 'media']) {
     }))
     const batches = [rows.slice(0, 10), rows.slice(9, 19), rows.slice(19)]
     const requests = []
-    // Media mounts its own result list; All's feed preview and Media each load page 0.
-    const initialPages = kind === 'media' ? ['0', '0'] : ['0']
     let releaseSecondPage
     const secondPage = new Promise(resolve => { releaseSecondPage = resolve })
     await page.route('**/user/search?**', async route => {
       const query = Object.fromEntries(new URL(route.request().url()).searchParams)
       if (query.type === 'people') return route.fulfill({ json: { status: true, data: [] } })
-      requests.push(query)
+      if (kind === 'media' ? query.includeFlicks === 'true' : query.includeTextPosts === 'true') requests.push(query)
       if (query.page === '1') await secondPage
       return route.fulfill({ json: { status: true, data: batches[Number(query.page)] || [] } })
     })
@@ -1163,13 +1200,13 @@ for (const kind of ['posts', 'media']) {
     const items = page.locator(kind === 'posts' ? '.search-items > .feed-post' : '.search-media > a')
     await expect(items).toHaveCount(10)
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
-    await expect.poll(() => requests.map(query => query.page)).toEqual([...initialPages, '1'])
+    await expect.poll(() => requests.map(query => query.page)).toEqual(['0', '1'])
     for (let i = 0; i < 3; i++) {
       await page.evaluate(() => window.scrollTo(0, 0))
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
       await page.waitForTimeout(100)
     }
-    expect(requests.map(query => query.page)).toEqual([...initialPages, '1'])
+    expect(requests.map(query => query.page)).toEqual(['0', '1'])
     await expect(items).toHaveCount(10)
     releaseSecondPage()
     await expect.poll(() => items.count()).toBeGreaterThanOrEqual(19)
@@ -1186,7 +1223,7 @@ for (const kind of ['posts', 'media']) {
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
       await page.waitForTimeout(100)
     }
-    expect(requests.map(query => query.page)).toEqual([...initialPages, '1', '2'])
+    expect(requests.map(query => query.page)).toEqual(['0', '1', '2'])
     expect(requests.every(query => query.q === 'Pagination' && query.limit === '10' && query.media === 'true' && query.type === 'feeds')).toBe(true)
   })
 }

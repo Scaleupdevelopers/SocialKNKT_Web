@@ -528,6 +528,7 @@ export function searchContent(kind, query, page = 0, signal) {
     type: 'feeds',
     media: true,
     ...(kind === 'media' && { includeFlicks: true }),
+    ...(kind === 'posts' && { includeTextPosts: true }),
     page,
     limit: SEARCH_PAGE_SIZE,
   })

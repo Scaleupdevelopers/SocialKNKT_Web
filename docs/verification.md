@@ -947,6 +947,12 @@ Search → Media opts into Flick caption results via `includeFlicks=true`. The r
 
 The local Sails API regression reproduces the legacy result and checks eligible Flicks, blocked and unrelated viewers, deleted posts and authors, and pagination. Desktop Chrome and an emulated iPhone both found `flicks test 5` and opened the video against a disposable local dataset. Before and after screenshots are in ignored `test-results/1325-before-real` and `test-results/1325-after-real`.
 
+### Text-only posts in Search (#1328)
+
+Search → All and Search → Posts opt into text-only caption matches through `includeTextPosts=true`. The All tab uses a separate cached Media result set so text-only Posts cannot displace matching media from the preview. Release backend support for the flag before the web change.
+
+The local Sails tests cover full and partial captions, audience permissions, blocked viewers, deleted posts, and pagination. Desktop Chrome and emulated iPhone tested `QA Dec 16` and `text-only regression` on both tabs against a disposable local dataset. Before and after screenshots are under ignored `test-results/1328-before-real` and `test-results/1328-after-real`.
+
 ### Outgoing requests in Connections (2026-12-09)
 
 The signed-in user's Connections list displays a disabled **Requested** action for rows with `isRequested: true` from `GET /api/v1/user/profile/connections`. The list checks again on window focus and every 15 seconds while a reported request is pending and the page is visible. A declined request restores the relevant Add action. An accepted request leaves an Add action only when a connection type is still available. Older responses without `isRequested` retain the current-session send feedback.

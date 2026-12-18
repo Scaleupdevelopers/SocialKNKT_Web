@@ -116,10 +116,23 @@ it('has only the four design categories and no page search form or thread reques
       <Search />
     </MemoryRouter>,
   )
-  await waitFor(() => expect(searchContent).toHaveBeenCalledTimes(2))
-  expect(searchContent.mock.calls.map((call) => call[0])).toEqual(['people', 'posts'])
+  await waitFor(() => expect(searchContent).toHaveBeenCalledTimes(3))
+  expect(searchContent.mock.calls.map((call) => call[0])).toEqual(['people', 'posts', 'media'])
   expect(screen.queryByRole('search')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Threads' })).toBeNull()
+})
+
+it('keeps the All Media preview when the first page of Posts contains only text', async () => {
+  const text = Array.from({ length: 10 }, (_, index) => ({
+    id: `text-${index}`, description: `Text result ${index}`, mediaType: '',
+  }))
+  const photo = { id: 'image', mediaType: 'image', media: '/photo.jpg', fname: 'Photographer' }
+  searchContent.mockImplementation(kind => Promise.resolve({
+    data: kind === 'posts' ? text : kind === 'media' ? [photo] : [],
+  }))
+  render(<MemoryRouter initialEntries={['/search?q=QA+Dec+16&type=all']}><Search /></MemoryRouter>)
+  expect(await screen.findByText('Text result 0')).toBeVisible()
+  expect(await screen.findByRole('link', { name: 'View post by Photographer' })).toBeVisible()
 })
 
 it('filters loaded posts by audience without changing raw pagination', async () => {

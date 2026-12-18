@@ -25,6 +25,7 @@ const categories = {
   posts: 'Posts',
   media: 'Media',
 }
+const previewLimits = { people: 3, posts: 2, media: SEARCH_PAGE_SIZE }
 
 export function Search() {
   const connections = useSearchConnections()
@@ -68,14 +69,13 @@ export function Search() {
                 Use the search bar in the header to find people, posts and media.
               </p>
             ) : (
-              (category === 'all' ? ['people', 'posts'] : [category]).map((kind) => (
+              (category === 'all' ? ['people', 'posts', 'media'] : [category]).map((kind) => (
                 <SearchResults
                   key={`${query}:${kind}`}
                   kind={kind}
                   query={query}
                   preview={category === 'all'}
                   onSeeAll={() => select(kind)}
-                  onMedia={() => select('media')}
                 />
               ))
             )}
@@ -125,7 +125,7 @@ function useSearchConnections() {
   return { states: states.current, sendRequest }
 }
 
-function SearchResults({ kind, query, preview, onSeeAll, onMedia }) {
+function SearchResults({ kind, query, preview, onSeeAll }) {
   const [audience, setAudience] = useState(0)
   const list = useCachedList(['search', kind, query], (page, signal) =>
     searchContent(kind, query, page, signal), { pageSize: SEARCH_PAGE_SIZE })
@@ -137,7 +137,8 @@ function SearchResults({ kind, query, preview, onSeeAll, onMedia }) {
       Number(item.postType) === audience ||
       Number(item.postType) === 3,
   )
-  const visible = preview ? filtered.slice(0, kind === 'posts' ? 2 : 3) : filtered
+  const visible = preview ? filtered.slice(0, previewLimits[kind]) : filtered
+  if (preview && kind === 'media' && !visible.length) return null
   return (
     <section className="search-results" aria-label={categories[kind]}>
       <div className="search-heading">
@@ -166,7 +167,6 @@ function SearchResults({ kind, query, preview, onSeeAll, onMedia }) {
           />
         ))}
       </div>
-      <SearchMediaPreview preview={preview} kind={kind} items={items} onMedia={onMedia} />
       <SearchFeedback
         loading={loading}
         error={error}
@@ -182,26 +182,6 @@ function SearchResults({ kind, query, preview, onSeeAll, onMedia }) {
         label={`${kind} results pagination`}
       />
     </section>
-  )
-}
-
-function SearchMediaPreview({ preview, kind, items, onMedia }) {
-  return (
-    <>
-      {preview && kind === 'posts' && items.length > 0 && (
-        <section className="search-results">
-          <div className="search-heading">
-            <h2>Media</h2>
-            <button onClick={onMedia}>See All</button>
-          </div>
-          <div className="search-media">
-            {items.map((item) => (
-              <SearchResult key={entityId(item)} kind="media" item={item} />
-            ))}
-          </div>
-        </section>
-      )}
-    </>
   )
 }
 

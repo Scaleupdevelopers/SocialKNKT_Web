@@ -76,6 +76,7 @@ describe('discovery API contracts', () => {
       q: 'C\\+\\+',
       type: 'feeds',
       media: true,
+      includeTextPosts: true,
       page: 0,
       limit: 10,
     })
