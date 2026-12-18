@@ -811,6 +811,31 @@ test('contact form offers email composition with existing contact details', asyn
   await expect(page.getByRole('button', { name: 'Open email app' })).toBeEnabled()
 })
 
+test('contact form labels are visible and aligned with the left edge of their fields', async ({
+  page,
+}, info) => {
+  await page.route('**/api/v1/user/profile/admin', (route) =>
+    route.fulfill({ json: { status: true } }),
+  )
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Forgot Password?' }).click()
+  await page.getByRole('link', { name: 'Contact Us' }).click()
+
+  for (const labelText of ['Name or Username', 'Email', 'Message']) {
+    const label = page.locator('label').getByText(labelText, { exact: true })
+    const field = page.getByLabel(labelText, { exact: true })
+    await expect(label).toBeInViewport()
+    await expect(label).toHaveCSS('text-align', 'start')
+    const labelBox = await label.boundingBox()
+    const fieldBox = await field.boundingBox()
+    expect(labelBox.width).toBeGreaterThan(1)
+    expect(labelBox.x).toBeCloseTo(fieldBox.x, 0)
+    expect(labelBox.y + labelBox.height).toBeLessThan(fieldBox.y)
+  }
+
+  await page.screenshot({ path: info.outputPath('1329-contact-left-aligned-labels.png'), fullPage: true })
+})
+
 test('contact form keeps its dark fields when Chrome autofills name and email', async ({ page }, info) => {
   await page.route('**/api/v1/user/profile/admin', (route) =>
     route.fulfill({ json: { status: true } }),

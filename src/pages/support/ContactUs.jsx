@@ -85,9 +85,7 @@ export function ContactUs() {
         )}
 
         <form className="contact-form" onSubmit={submit}>
-          <label className="sr-only" htmlFor="contact-name">
-            Name or Username
-          </label>
+          <label htmlFor="contact-name">Name or Username</label>
           <input
             id="contact-name"
             name="name"
@@ -98,9 +96,7 @@ export function ContactUs() {
             maxLength={120}
           />
 
-          <label className="sr-only" htmlFor="contact-email">
-            Email
-          </label>
+          <label htmlFor="contact-email">Email</label>
           <input
             id="contact-email"
             name="email"
@@ -110,9 +106,7 @@ export function ContactUs() {
             required
           />
 
-          <label className="sr-only" htmlFor="contact-message">
-            Message
-          </label>
+          <label htmlFor="contact-message">Message</label>
           <textarea
             id="contact-message"
             name="message"
