@@ -919,6 +919,10 @@ On Node 22.22.2, 503 unit tests and eight focused browser checks passed. The pro
 
 Home post detail uses the same gradient-outline style as KNKT’s **Back to Threads** button. **Back to Feed** links to `/home` and uses an inset keyboard focus ring so the Home scroll panel does not clip it. The focused notification and KNKT browser checks cover navigation and appearance on Chrome desktop and emulated iPhone 13. Synthetic captures are under ignored `test-results/back-to-feed-before` and `test-results/back-to-feed-after`.
 
+### Home post reporting (#1312)
+
+On Home, **Report** appears in the top-right three-dot menu for another member’s post. The action row contains **Like**, **Comments**, and **Share**. The Playwright check named `Home reports another member’s post from the three-dot menu` covers dismissal by clicking outside, submission through the mocked report endpoint, and the owner's **Delete Post** menu. Chrome desktop and emulated iPhone 13 reproduced the extra action before the fix and passed after it. Synthetic screenshots are under ignored `test-results/1312-before` and `test-results/1312-after`.
+
 ### Outgoing requests in Connections (2026-12-09)
 
 The signed-in user's Connections list displays a disabled **Requested** action for rows with `isRequested: true` from `GET /api/v1/user/profile/connections`. The list checks again on window focus and every 15 seconds while a reported request is pending and the page is visible. A declined request restores the relevant Add action. An accepted request leaves an Add action only when a connection type is still available. Older responses without `isRequested` retain the current-session send feedback.

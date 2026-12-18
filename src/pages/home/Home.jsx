@@ -140,7 +140,14 @@ function renderFlicksPreview(preview) {
 
 function FeedPosts({ loading, error, posts, flicksSection, onRetry, onDeleted, onPostChanged }) {
   const cards = loading ? [] : posts.map((post, index) => (
-    <PostCard key={post._id || post.id} post={post} onDeleted={onDeleted} onPostChanged={onPostChanged} deferMedia={index > 0} />
+    <PostCard
+      key={post._id || post.id}
+      post={post}
+      onDeleted={onDeleted}
+      onPostChanged={onPostChanged}
+      deferMedia={index > 0}
+      reportInMenu
+    />
   ))
   if (flicksSection) cards.splice(POSTS_BEFORE_FLICKS, 0, flicksSection)
 

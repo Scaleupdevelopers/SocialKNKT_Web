@@ -1961,6 +1961,52 @@ test('account verification loads its OTP styles on a direct visit', async ({ pag
   await expect(fields.getByRole('textbox')).toHaveCount(6)
 })
 
+test('Home reports another member’s post from the three-dot menu', async ({ page }, info) => {
+  const { calls } = await mockApi(page)
+  await page.route('**/api/v1/user/post?*', route => route.fulfill({
+    json: {
+      status: true,
+      data: [
+        { _id: postId, userId: other, fname: 'Sample', description: 'Post from another member' },
+        { _id: relationId, userId: me, fname: 'Test', description: 'My own post' },
+      ],
+    },
+  }))
+  await page.goto('/home')
+  const feed = page.getByRole('region', { name: 'Home feed' })
+  const otherPost = feed.getByRole('article').filter({ hasText: 'Post from another member' })
+  await expect(otherPost).toBeVisible()
+  await otherPost.screenshot({ path: info.outputPath('home-report-actions.png') })
+  const actions = otherPost.locator('.post-actions')
+  await expect(actions.getByRole('button')).toHaveText(['0 Like', '0 Comments', 'Share'])
+
+  const moreOptions = otherPost.getByRole('button', { name: 'More options' })
+  await moreOptions.click()
+  const menu = otherPost.getByRole('menu')
+  await expect(menu.getByRole('menuitem', { name: 'Report' })).toBeVisible()
+  await otherPost.screenshot({ path: info.outputPath('home-report-menu.png') })
+  await otherPost.getByText('Post from another member').click()
+  await expect(menu).toBeHidden()
+  await expect(moreOptions).toHaveAttribute('aria-expanded', 'false')
+
+  await moreOptions.click()
+  await menu.getByRole('menuitem', { name: 'Report' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Report Post' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('radio', { name: 'Spam or misleading content' }).check()
+  await dialog.getByRole('button', { name: 'Post', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  expect(calls.find(call => call.path === 'user/post/report')?.body).toEqual({
+    postId,
+    description: 'Spam or misleading content',
+  })
+
+  const ownPost = feed.getByRole('article').filter({ hasText: 'My own post' })
+  await ownPost.getByRole('button', { name: 'More options' }).click()
+  await expect(ownPost.getByRole('menuitem', { name: 'Delete Post' })).toBeVisible()
+  await expect(ownPost.getByRole('menuitem', { name: 'Report' })).toHaveCount(0)
+})
+
 test('Home defers distant feed media until the reader approaches it', async ({ page }, info) => {
   await mockApi(page)
   const photos = Array.from({ length: 8 }, (_, i) => ({
