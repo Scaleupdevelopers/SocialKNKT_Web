@@ -500,16 +500,36 @@ function PostComposerModal({ onClose, onQuestionCreated }) {
   )
 }
 
-function HeaderSearch({ search }) {
+function HeaderSearch({ search, focusAfterClear }) {
   const navigate = useNavigate()
   const params = new URLSearchParams(search)
   const [value, setValue] = useState(params.get('q') || '')
   const inputRef = useRef(null)
+  useEffect(() => {
+    if (!focusAfterClear.current) return
+    focusAfterClear.current = false
+    inputRef.current?.focus()
+  }, [focusAfterClear])
+
   function submit(event) {
     event.preventDefault()
     const type = params.get('type') || 'all'
     navigate('/search?' + new URLSearchParams({ q: value.trim(), type }))
   }
+
+  function clear() {
+    setValue('')
+    if (!params.has('q')) {
+      inputRef.current?.focus()
+      return
+    }
+
+    params.delete('q')
+    // Updating the URL remounts the input, so restore focus on the new field.
+    focusAfterClear.current = true
+    navigate({ search: params.toString() }, { replace: true })
+  }
+
   return (
     <form className="header-search-form" role="search" onSubmit={submit}>
       <button type="submit" aria-label="Submit search">
@@ -529,10 +549,7 @@ function HeaderSearch({ search }) {
           type="button"
           className="header-search-clear"
           aria-label="Clear search"
-          onClick={() => {
-            setValue('')
-            inputRef.current?.focus()
-          }}
+          onClick={clear}
         >
           <span aria-hidden="true" />
         </button>
@@ -550,8 +567,9 @@ function headerClass(pathname) {
 function HeaderSearchControl() {
   const location = useLocation()
   const navigate = useNavigate()
+  const focusAfterClear = useRef(false)
   if (location.pathname.replace(/\/+$/, '') === '/search')
-    return <HeaderSearch key={location.search} search={location.search} />
+    return <HeaderSearch key={location.search} search={location.search} focusAfterClear={focusAfterClear} />
   return (
     <button
       className="header-search"

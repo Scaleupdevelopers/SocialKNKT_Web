@@ -1228,30 +1228,58 @@ for (const kind of ['posts', 'media']) {
   })
 }
 
-test('search clear control stays grey and returns focus without submitting', async ({ page }, info) => {
-  const { calls } = await mockApi(page)
-  await page.goto('/search?q=Sample&type=people')
-  const input = page.getByLabel('Search people, posts and media')
-  const clear = page.getByRole('button', { name: 'Clear search', exact: true })
-  await expect(page.getByRole('link', { name: 'Search Result', exact: true })).toBeVisible()
-  await input.focus()
-  await expect(page.getByRole('search')).toHaveCSS('background-image', /linear-gradient.*255, 103, 54/)
-  await expect(clear.locator('span')).toHaveCSS('background-color', 'rgb(119, 119, 119)')
-  await page.screenshot({ path: info.outputPath('search-gradient-focus.png'), fullPage: true })
-  const before = calls.filter(call => call.path === 'user/search').length
-  await clear.click()
-  await expect(input).toHaveValue('')
-  await expect(input).toBeFocused()
-  await expect(clear).toHaveCount(0)
-  await expect(page).toHaveURL(/q=Sample/)
-  expect(calls.filter(call => call.path === 'user/search')).toHaveLength(before)
-  await input.fill('New query')
-  await input.press('Tab')
-  await expect(clear).toBeFocused()
-  await clear.press('Enter')
-  await expect(input).toHaveValue('')
-  await expect(input).toBeFocused()
-})
+for (const [type, label, query, resultName, result] of [
+  ['people', 'People', 'Aman', 'Aman QA', { _id: other, fname: 'Aman', lname: 'QA' }],
+  ['media', 'Media', 'flicks test 5', 'View Flick: flicks test 5', {
+    _id: postId, fname: 'Sample', description: 'flicks test 5', mediaType: 'flicks',
+    thumbnail: '/assets/logo_icons/profile_alt.avif',
+  }],
+]) {
+  test(`clearing ${label} search removes the URL query and keeps it cleared on refresh`, async ({ page }, info) => {
+    await mockApi(page)
+    const requests = []
+    await page.route('**/user/search?*', route => {
+      const q = new URL(route.request().url()).searchParams.get('q')
+      requests.push(q)
+      return route.fulfill({ json: { status: true, data: q === query ? [result] : [] } })
+    })
+    await page.goto('/home')
+    await page.goto('/search?' + new URLSearchParams({ q: query, type }))
+    const input = page.getByLabel('Search people, posts and media')
+    const clear = page.getByRole('button', { name: 'Clear search', exact: true })
+    const match = page.getByRole('link', { name: resultName, exact: true })
+    const category = page.getByRole('navigation', { name: 'Result categories' }).getByRole('button', { name: label, exact: true })
+    await expect(match).toBeVisible()
+    await expect(input).toHaveValue(query)
+    await input.focus()
+    await expect(page.getByRole('search')).toHaveCSS('background-image', /linear-gradient.*255, 103, 54/)
+    await expect(clear.locator('span')).toHaveCSS('background-color', 'rgb(119, 119, 119)')
+    await page.screenshot({ path: info.outputPath('before-clear.png') })
+
+    await clear.click()
+    await expect(input).toHaveValue('')
+    await expect(input).toBeFocused()
+    await expect(clear).toHaveCount(0)
+    await expect(page).toHaveURL(`/search?type=${type}`)
+    await expect(category).toHaveAttribute('aria-pressed', 'true')
+    await expect(match).toHaveCount(0)
+
+    await page.reload()
+    await expect(page).toHaveURL(`/search?type=${type}`)
+    await expect(input).toHaveValue('')
+    await expect(category).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('status').filter({ hasText: 'Use the search bar' })).toBeVisible()
+    expect(requests).toEqual([query])
+    await page.screenshot({ path: info.outputPath('after-refresh.png') })
+
+    await input.fill('Unsubmitted draft')
+    await clear.press('Enter')
+    await expect(input).toHaveValue('')
+    await expect(input).toBeFocused()
+    await page.goBack()
+    await expect(page).toHaveURL('/home')
+  })
+}
 
 test('search Connect directly sends initial request with top error feedback', async ({ page }, info) => {
   await mockApi(page)

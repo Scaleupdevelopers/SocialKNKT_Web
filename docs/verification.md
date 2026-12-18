@@ -953,6 +953,10 @@ Search → All and Search → Posts opt into text-only caption matches through `
 
 The local Sails tests cover full and partial captions, audience permissions, blocked viewers, deleted posts, and pagination. Desktop Chrome and emulated iPhone tested `QA Dec 16` and `text-only regression` on both tabs against a disposable local dataset. Before and after screenshots are under ignored `test-results/1328-before-real` and `test-results/1328-after-real`.
 
+### Clear search and refresh (#1326)
+
+Clear Search removes `q` from the current URL and keeps the selected category. The browser checks cover `Aman` in People and `flicks test 5` in Media on desktop Chrome and an emulated iPhone. They verify that focus returns to the empty field, the cleared search makes no replacement request, reload keeps the field empty, and Back skips the removed search URL. Captures are under ignored `test-results/1326-before` and `test-results/1326-after`.
+
 ### Outgoing requests in Connections (2026-12-09)
 
 The signed-in user's Connections list displays a disabled **Requested** action for rows with `isRequested: true` from `GET /api/v1/user/profile/connections`. The list checks again on window focus and every 15 seconds while a reported request is pending and the page is visible. A declined request restores the relevant Add action. An accepted request leaves an Add action only when a connection type is still available. Older responses without `isRequested` retain the current-session send feedback.
