@@ -346,9 +346,20 @@ function ChatBlockDialog({ user, onClose, onBlocked }) {
   }} />
 }
 
+function ConversationEmptyState({ chat, searching, hasMatches, uploading }) {
+  if (chat.loading || chat.error || hasMatches) return null
+  if (searching) return <p className="chat-empty" role="status">No matching messages.</p>
+  if (uploading || chat.pending) return null
+  return <p className="chat-empty">Start your conversation.</p>
+}
+
 function ConversationHistory({ uploading, chat, userId, peerRead, end, query }) {
   const history = useRef(null)
   const scrollAnchor = useRef(null)
+  const searchTerm = query.toLowerCase()
+  const matchingMessages = searchTerm
+    ? chat.messages.filter((message) => String(message.message).toLowerCase().includes(searchTerm))
+    : chat.messages
   function loadOlder() {
     if (chat.loading || scrollAnchor.current !== null) return
     const element = history.current
@@ -375,29 +386,24 @@ function ConversationHistory({ uploading, chat, userId, peerRead, end, query }) 
           Unable to load messages. <button onClick={loadOlder}>Retry</button>
         </p>
       )}
-      {!chat.loading && !chat.error && !chat.messages.length && !uploading && !chat.pending && (
-        <p className="chat-empty">Start your conversation.</p>
-      )}
-      {chat.messages
-        .filter((message) =>
-          String(message.message).toLowerCase().includes(query.toLowerCase()),
-        )
-        .map((message) => (
-          <article
-            className={`chat-message ${message.userId === userId ? 'chat-mine' : ''}`}
-            key={itemId(message)}
-          >
-            <ChatMessageBody text={message.message} />
-            <time>
-              {formatTime(message.createdAt)}
-              {userId && message.userId === userId && (
-                <span className="chat-message-receipt">
-                  {peerRead && compareMessages(message, peerRead) <= 0 ? 'Read' : 'Sent'}
-                </span>
-              )}
-            </time>
-          </article>
-        ))}
+      <ConversationEmptyState chat={chat} searching={Boolean(searchTerm)}
+        hasMatches={matchingMessages.length > 0} uploading={uploading} />
+      {matchingMessages.map((message) => (
+        <article
+          className={`chat-message ${message.userId === userId ? 'chat-mine' : ''}`}
+          key={itemId(message)}
+        >
+          <ChatMessageBody text={message.message} />
+          <time>
+            {formatTime(message.createdAt)}
+            {userId && message.userId === userId && (
+              <span className="chat-message-receipt">
+                {peerRead && compareMessages(message, peerRead) <= 0 ? 'Read' : 'Sent'}
+              </span>
+            )}
+          </time>
+        </article>
+      ))}
       {uploading && (
         <article className="chat-message chat-mine">
           <img className="chat-photo" src={uploading.preview} alt="Outgoing photo" />

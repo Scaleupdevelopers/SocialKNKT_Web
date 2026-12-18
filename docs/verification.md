@@ -234,6 +234,8 @@ The final private gallery contains 10 captures. Measured desktop shell x132/y116
 
 ## Chat contract audit and delivery recovery (2026-11-27)
 
+For #1331, verify in desktop and mobile Chrome that a search within a conversation shows matching loaded messages, displays **No matching messages.** for an unmatched query, and restores the loaded history when the search is cleared or closed.
+
 Baseline `58a41c3`; backend source `f6cd6addc23a8dac4138c1706e0f4ddc9ebafdc4`; mobile main `bd262ab5e4cecb8bf1057f255e16d1abeb37e6e9` and development `51eb274a68a1125d5f19869344db171e4c4dbc56`. The inspected mobile chat implementations match. They use websocket transport with query `{token}`, `join_room`/`leave_room` `{roomId}`, `read_room` `{roomId,userId}`, and `message` `{roomId,message,access_token}`. History/search use zero-based pages of 20; rooms are unpaginated. Delete is a per-user history cutoff, not physical message deletion. Mobile does not call a notification API when sending.
 
 Neither mobile branch implements chat attachment selection, upload, encoding or media rendering. Backend `api/models/Messages.js` has a required string message and no media fields. Generic signed upload exists but does not establish a chat-media contract. Attachments remain disabled pending the user's choice between sending uploaded URLs as ordinary text (plain text on mobile), or a coordinated backend/mobile media contract. Do not introduce an unverified attachment payload. Custom socket handlers were not found in the inspected backend startup/configuration/assets/tasks; deployment may use another service. REST message creation is not a safe automatic socket fallback: the inspected controller neither broadcasts nor resets read flags nor invokes push.
