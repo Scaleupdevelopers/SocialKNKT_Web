@@ -920,8 +920,8 @@ button.profile-document-link { width: 100%; border: 0; font: inherit; cursor: po
 
 .profile-flick-unsave {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 0;
+  right: 0;
   display: grid;
   width: 44px;
   height: 44px;
@@ -929,8 +929,18 @@ button.profile-document-link { width: 100%; border: 0; font: inherit; cursor: po
   padding: 0;
   border: 0;
   border-radius: 8px;
-  background: rgb(88 88 88 / 84%);
+  background: transparent;
   cursor: pointer;
+}
+
+.profile-flick-unsave::before {
+  grid-area: 1 / 1;
+  width: 30px;
+  height: 28px;
+  border-radius: 6px;
+  background: rgb(88 88 88 / 84%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%), 0 1px 3px rgb(0 0 0 / 30%);
+  content: '';
 }
 
 .profile-flick-unsave:disabled {
@@ -939,6 +949,7 @@ button.profile-document-link { width: 100%; border: 0; font: inherit; cursor: po
 }
 
 .profile-flicks-grid .profile-flick-unsave img {
+  grid-area: 1 / 1;
   width: 20px;
   height: 20px;
   aspect-ratio: auto;
