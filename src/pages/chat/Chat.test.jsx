@@ -18,6 +18,8 @@ import * as api from '../../action/action'
 import { useProfile } from '../../context/ProfileContext'
 import { createChatSocket as io } from './chatTransport'
 import { SessionQueryProvider } from '../../context/SessionQueryProvider'
+import { useChatUnreadCount, useRefreshChatUnreadCount } from './useChatUnreadCount'
+import { useInboxUpdates } from './useInboxUpdates'
 
 function render(children) {
   const wrap = element => <SessionQueryProvider>{element}</SessionQueryProvider>
@@ -677,6 +679,27 @@ it('updates the inbox for a new message without opening a conversation', async (
   expect(await screen.findByText('A new message')).toBeVisible()
   expect(screen.getByText('Unread')).toBeVisible()
   expect(sockets).toHaveLength(0)
+})
+
+it('updates the header unread count on an inbox event without fetching rooms', async () => {
+  useProfile.mockReturnValue({ authToken: 'test-only' })
+  const { result } = renderHook(() => {
+    const count = useChatUnreadCount()
+    const refresh = useRefreshChatUnreadCount()
+    useInboxUpdates('test-only', { refresh, refreshOnConnect: true })
+    return count
+  }, { wrapper: SessionQueryProvider })
+
+  await waitFor(() => expect(api.getChatCount).toHaveBeenCalledTimes(2))
+  expect(result.current).toBe(0)
+  api.getChatCount.mockResolvedValue({ data: 1 })
+  act(() => inboxSockets[0].handlers.inbox())
+  await waitFor(() => expect(result.current).toBe(1))
+  expect(api.getChatRooms).not.toHaveBeenCalled()
+
+  api.getChatCount.mockResolvedValue({ data: 0 })
+  act(() => inboxSockets[0].handlers.inbox())
+  await waitFor(() => expect(result.current).toBe(0))
 })
 
 it('restores a warm inbox and supersedes an old snapshot after reconnect and a live message', async () => {

@@ -1,7 +1,7 @@
 import { PostAttachmentPreview } from '../components/modals/PostAttachmentPreview'
 import { PostComposerDialog, PostComposerUser, PostComposerEditor } from '../components/modals/PostComposerContent'
 import { hasComposerContent, publishComposerPost } from '../components/modals/publishComposerPost'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AskShareModal } from '../components/modals/AskShareModal/AskShareModal'
 import { AUTH_STORAGE_KEY } from '../utils/helper'
@@ -13,6 +13,11 @@ import { toast } from 'react-toastify'
 import { ConnectionRequestsPanel } from './ConnectionRequestsPanel'
 import { NotificationsPanel } from './NotificationsPanel'
 import { useHeaderCounts } from './useHeaderCounts'
+import { useChatUnreadCount, useRefreshChatUnreadCount } from '../pages/chat/useChatUnreadCount'
+
+const HeaderChatUpdates = lazy(() =>
+  import('../pages/chat/useInboxUpdates').then(({ HeaderChatUpdates }) => ({ default: HeaderChatUpdates })),
+)
 
 const navigationItems = [
   {
@@ -42,7 +47,7 @@ const navigationItems = [
   },
 ]
 
-export function Header({ onQuestionCreated, chatUnreadCount }) {
+export function Header({ onQuestionCreated }) {
   const { profile, isLoading, authToken } = useProfile()
   const navigate = useNavigate()
   const location = useLocation()
@@ -50,6 +55,10 @@ export function Header({ onQuestionCreated, chatUnreadCount }) {
   const [isPostModalOpen, setIsPostModalOpen] = useState(false)
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
   const counts = useHeaderCounts()
+  const chatUnreadCount = useChatUnreadCount()
+  const refreshUnreadCount = useRefreshChatUnreadCount()
+  // Chat already subscribes for inbox previews and read receipts.
+  const listenForChatUpdates = authToken && import.meta.env.VITE_SOCKET_URL && !/^\/chat\/?$/.test(location.pathname)
   const headerRef = useRef(null)
   useEffect(() => {
     const close = (event) => {
@@ -123,6 +132,11 @@ export function Header({ onQuestionCreated, chatUnreadCount }) {
 
   return (
     <header className={headerClass(location.pathname)} ref={headerRef}>
+      {listenForChatUpdates && (
+        <Suspense fallback={null}>
+          <HeaderChatUpdates session={authToken} refresh={refreshUnreadCount} />
+        </Suspense>
+      )}
       <button
         className="site-header-logo"
         type="button"
@@ -163,6 +177,7 @@ export function Header({ onQuestionCreated, chatUnreadCount }) {
 
         <HeaderAction
           label="Messages"
+          description={chatUnreadCount ? `${chatUnreadCount} unread ${chatUnreadCount === 1 ? 'conversation' : 'conversations'}` : undefined}
           current={isActive('/chat')}
           count={chatUnreadCount || undefined}
           icon="/assets/logo_icons/Chat.svg"
@@ -222,9 +237,9 @@ export function Header({ onQuestionCreated, chatUnreadCount }) {
   )
 }
 
-function HeaderAction({ label, icon, count, current, expanded, onClick }) {
+function HeaderAction({ label, description, icon, count, current, expanded, onClick }) {
   return (
-    <button className="header-action" type="button" aria-label={label}
+    <button className="header-action" type="button" aria-label={label} aria-description={description}
       aria-current={current ? 'page' : undefined} aria-expanded={expanded} onClick={onClick}>
       <span className="header-action-icon">
         <img src={icon} alt="" />

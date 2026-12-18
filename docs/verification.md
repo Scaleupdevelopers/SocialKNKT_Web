@@ -927,6 +927,12 @@ On Home, **Report** appears in the top-right three-dot menu for another member�
 
 KNKTFund scrolls below the shared header and adapts to the available width. The Playwright check named `KNKTFund fits the viewport and scrolls to the last paragraph` uses the local route with mocked authentication. It verifies mouse-wheel scrolling at 1440 × 600, touch scrolling at 390 × 700, keyboard Home and End, and horizontal fit down to 320 px. The last paragraph was clipped before the fix and fully visible after scrolling on both profiles. Synthetic screenshots are under ignored `test-results/1313-before` and `test-results/1313-after`.
 
+### Home unread Messages badge (#1320)
+
+The shared header reads the signed-in account’s unread conversation count from `GET /api/v1/user/chat/count`. Inbox events refresh the badge without loading the room list on Home. Chat refreshes the same count after a confirmed read. For local two-account verification, point `VITE_SOCKET_URL` at the same backend as `DEV_API_PROXY_TARGET`, for example `http://localhost:8080` with the local API.
+
+Aman and Abhay sent test messages in both directions on localhost. Abhay’s Home badge was absent before the fix, showed one after refresh with the fix, and cleared after opening Aman’s unread message. The unit test simulates inbox events, and the desktop and emulated iPhone Playwright tests cover refresh and a cleared inbox with mocked APIs. Synthetic captures are under ignored `test-results/1320-after`.
+
 ### Outgoing requests in Connections (2026-12-09)
 
 The signed-in user's Connections list displays a disabled **Requested** action for rows with `isRequested: true` from `GET /api/v1/user/profile/connections`. The list checks again on window focus and every 15 seconds while a reported request is pending and the page is visible. A declined request restores the relevant Add action. An accepted request leaves an Add action only when a connection type is still available. Older responses without `isRequested` retain the current-session send feedback.

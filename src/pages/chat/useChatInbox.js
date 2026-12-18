@@ -1,8 +1,9 @@
 import { useCallback, useContext, useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getChatCount, getChatRooms } from '../../action/action'
+import { getChatRooms } from '../../action/action'
 import { SessionQuerySignal } from '../../context/sessionQuerySignal'
 import { readAuth } from '../../utils/helper'
+import { useRefreshChatUnreadCount } from './useChatUnreadCount'
 
 const inboxKey = ['chat-inbox']
 const inboxFreshness = 15_000
@@ -11,19 +12,13 @@ export function useChatInbox() {
   const client = useQueryClient()
   const signal = useContext(SessionQuerySignal)
   const token = readAuth()?.token
+  const refreshUnreadCount = useRefreshChatUnreadCount()
   const query = useQuery({
     queryKey: inboxKey,
     queryFn: async () => {
       if (token !== readAuth()?.token) throw new Error('Session changed')
-      const [rooms, count] = await Promise.allSettled([getChatRooms(signal), getChatCount(signal)])
-      if (rooms.status === 'rejected') throw rooms.reason
-      const unreadCount = count.status === 'fulfilled' ? count.value.data : undefined
-      return {
-        items: Array.isArray(rooms.value.data) ? rooms.value.data : [],
-        unreadCount: Number.isInteger(unreadCount)
-          ? unreadCount
-          : client.getQueryData(inboxKey)?.unreadCount,
-      }
+      const { data } = await getChatRooms(signal)
+      return { items: Array.isArray(data) ? data : [] }
     },
     staleTime: inboxFreshness,
     refetchOnWindowFocus: 'always',
@@ -36,7 +31,8 @@ export function useChatInbox() {
     await client.cancelQueries(filters)
     if (signal?.aborted || token !== readAuth()?.token) return
     void client.invalidateQueries(filters, { cancelRefetch: false })
-  }, [client, signal, token])
+    void refreshUnreadCount()
+  }, [client, refreshUnreadCount, signal, token])
 
   useEffect(() => {
     const updatedAt = client.getQueryState(inboxKey)?.dataUpdatedAt
@@ -62,7 +58,6 @@ export function useChatInbox() {
 
   return {
     items: query.data?.items || [],
-    unreadCount: query.data?.unreadCount,
     loading: query.isPending,
     error: query.isError,
     refresh,

@@ -542,7 +542,7 @@ export function Chat() {
 function ChatInbox({ session, userId }) {
   const rooms = useChatInbox()
   const [liveReceipt, setLiveReceipt] = useState(null)
-  useInboxUpdates(session, rooms.refresh, setLiveReceipt)
+  useInboxUpdates(session, { refresh: rooms.refresh, onRead: setLiveReceipt })
   const [selected, setSelected] = useState(null)
   const [query, setQuery] = useState('')
   const room = rooms.items.find((r) => r.id === selected?.id) || selected
@@ -556,7 +556,7 @@ function ChatInbox({ session, userId }) {
 
   return (
     <div className="chat-page">
-      <Header chatUnreadCount={rooms.unreadCount || 0} />
+      <Header />
       <main className={`chat-shell ${room ? 'chat-selected' : ''}`}>
         <aside className="chat-sidebar">
           <div className="chat-title">

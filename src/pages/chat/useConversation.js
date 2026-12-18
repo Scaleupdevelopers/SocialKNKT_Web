@@ -97,8 +97,7 @@ export function useConversation(roomId, userId, blocked, onRoomsChanged) {
       document.visibilityState !== 'visible' || !channel.current?.connected) return
     readPending.current = messageId
     channel.current.emit('read_room', { roomId, userId, messageId })
-    notifyRooms()
-  }, [roomId, userId, notifyRooms])
+  }, [roomId, userId])
 
   useEffect(() => {
     latestVisible.current = messages.at(-1) || null
@@ -211,7 +210,10 @@ export function useConversation(roomId, userId, blocked, onRoomsChanged) {
     socket.on('read_result', (messageId, success) => {
       if (readPending.current !== messageId) return
       readPending.current = ''
-      if (success) lastReadConfirmed.current = messageId
+      if (success) {
+        lastReadConfirmed.current = messageId
+        notifyRooms()
+      }
     })
     socket.on('disconnect', () => {
       connectionEpoch.current++

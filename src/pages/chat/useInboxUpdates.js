@@ -2,7 +2,12 @@ import { useEffect, useRef } from 'react'
 import { readAuth } from '../../utils/helper'
 import { createChatSocket } from './chatTransport'
 
-export function useInboxUpdates(session, refresh, onRead) {
+export function HeaderChatUpdates({ session, refresh }) {
+  useInboxUpdates(session, { refresh, refreshOnConnect: true })
+  return null
+}
+
+export function useInboxUpdates(session, { refresh, onRead, refreshOnConnect = false }) {
   const callbacks = useRef({ refresh, onRead })
   useEffect(() => { callbacks.current = { refresh, onRead } }, [refresh, onRead])
 
@@ -24,12 +29,12 @@ export function useInboxUpdates(session, refresh, onRead) {
       }, 100)
     }
     socket.on('connect', () => {
-      if (subscribed) refreshSoon()
+      if (subscribed || refreshOnConnect) refreshSoon()
       subscribed = true
     })
     socket.on('inbox', refreshSoon)
     socket.on('read', (receipt) => {
-      callbacks.current.onRead(receipt)
+      callbacks.current.onRead?.(receipt)
       refreshSoon()
     })
     socket.connect()
@@ -38,5 +43,5 @@ export function useInboxUpdates(session, refresh, onRead) {
       socket.removeAllListeners()
       socket.disconnect()
     }
-  }, [session])
+  }, [refreshOnConnect, session])
 }

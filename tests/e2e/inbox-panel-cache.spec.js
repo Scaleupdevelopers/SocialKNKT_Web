@@ -7,6 +7,34 @@ function headerButton(page, name) {
   return page.locator('.site-header').getByRole('button', { name, exact: true })
 }
 
+test('Home restores the unread Messages badge after refresh and clears a read inbox', async ({ page }, info) => {
+  await mockApi(page)
+  let unread = 1
+  await page.route('**/user/chat/count', route =>
+    route.fulfill({ json: { status: true, data: unread } }))
+  const messages = headerButton(page, 'Messages')
+  const badge = messages.locator('.header-badge')
+  await page.goto('/home')
+  await expect(badge).toHaveText('1')
+  await page.reload()
+  await expect(badge).toHaveText('1')
+  await page.screenshot({ path: info.outputPath('home-unread-badge.png') })
+
+  await messages.click()
+  await expect(page.getByRole('heading', { name: 'All Messages' })).toBeVisible()
+  unread = 0
+  const count = page.waitForResponse('**/user/chat/count')
+  await page.getByRole('navigation', { name: 'Primary navigation' })
+    .getByRole('button', { name: 'Home', exact: true }).click()
+  await count
+  await expect(badge).toHaveCount(0)
+  const reloadedCount = page.waitForResponse('**/user/chat/count')
+  await page.reload()
+  await reloadedCount
+  await expect(badge).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('home-read-inbox.png') })
+})
+
 test('panel cache reuses rows while Notifications only marks read on an explicit open', async ({ page }, info) => {
   await mockApi(page)
   let unread = 5
