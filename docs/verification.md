@@ -923,6 +923,10 @@ Home post detail uses the same gradient-outline style as KNKT’s **Back to Thre
 
 On Home, **Report** appears in the top-right three-dot menu for another member’s post. The action row contains **Like**, **Comments**, and **Share**. The Playwright check named `Home reports another member’s post from the three-dot menu` covers dismissal by clicking outside, submission through the mocked report endpoint, and the owner's **Delete Post** menu. Chrome desktop and emulated iPhone 13 reproduced the extra action before the fix and passed after it. Synthetic screenshots are under ignored `test-results/1312-before` and `test-results/1312-after`.
 
+### KNKTFund layout and scrolling (#1313)
+
+KNKTFund scrolls below the shared header and adapts to the available width. The Playwright check named `KNKTFund fits the viewport and scrolls to the last paragraph` uses the local route with mocked authentication. It verifies mouse-wheel scrolling at 1440 × 600, touch scrolling at 390 × 700, keyboard Home and End, and horizontal fit down to 320 px. The last paragraph was clipped before the fix and fully visible after scrolling on both profiles. Synthetic screenshots are under ignored `test-results/1313-before` and `test-results/1313-after`.
+
 ### Outgoing requests in Connections (2026-12-09)
 
 The signed-in user's Connections list displays a disabled **Requested** action for rows with `isRequested: true` from `GET /api/v1/user/profile/connections`. The list checks again on window focus and every 15 seconds while a reported request is pending and the page is visible. A declined request restores the relevant Add action. An accepted request leaves an Add action only when a connection type is still available. Older responses without `isRequested` retain the current-session send feedback.

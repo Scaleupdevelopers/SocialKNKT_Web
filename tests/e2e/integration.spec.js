@@ -2007,6 +2007,47 @@ test('Home reports another member’s post from the three-dot menu', async ({ pa
   await expect(ownPost.getByRole('menuitem', { name: 'Report' })).toHaveCount(0)
 })
 
+test('KNKTFund fits the viewport and scrolls to the last paragraph', async ({ page }, info) => {
+  const mobile = info.project.name === 'mobile'
+  await page.setViewportSize(mobile ? { width: 390, height: 700 } : { width: 1440, height: 600 })
+  await mockApi(page)
+  await page.goto('/knktfund')
+  const fund = page.getByRole('region', { name: /Welcome to the Heart of SocialKnkt/ })
+  const lastParagraph = fund.getByText('Stay tuned for more updates on SocialKnkt and the launch of the Knkt Fund!')
+  await expect(fund.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: info.outputPath('knktfund-top.png') })
+  await expect(lastParagraph).not.toBeInViewport()
+  const box = await fund.boundingBox()
+  const x = Math.round(box.x + box.width / 2)
+  if (mobile) {
+    const touch = await page.context().newCDPSession(page)
+    const start = Math.round(box.y + box.height * 0.8)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: start }] })
+    for (let step = 1; step <= 10; step++) {
+      const y = start - Math.round(box.height * 0.65 * step / 10)
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] })
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  } else {
+    await page.mouse.move(x, Math.round(box.y + box.height / 2))
+    await page.mouse.wheel(0, box.height)
+  }
+  await expect(lastParagraph).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: info.outputPath('knktfund-bottom.png') })
+
+  if (mobile) await page.setViewportSize({ width: 320, height: 640 })
+  await expect.poll(() => fund.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0)
+  await expect.poll(() => page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )).toBe(0)
+  await fund.focus()
+  await page.keyboard.press('Home')
+  await expect(fund.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('End')
+  await expect(lastParagraph).toBeInViewport({ ratio: 1 })
+})
+
 test('Home defers distant feed media until the reader approaches it', async ({ page }, info) => {
   await mockApi(page)
   const photos = Array.from({ length: 8 }, (_, i) => ({
