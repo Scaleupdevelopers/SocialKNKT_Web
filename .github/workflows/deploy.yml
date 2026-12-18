@@ -34,6 +34,7 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
           VITE_CHAT_MEDIA_ORIGIN: ${{ vars.VITE_CHAT_MEDIA_ORIGIN }}
+          PREVIOUS_RELEASE: ${{ github.event.before }}
         run: |
           : "${VITE_API_URL:?Set the production API base or /api}"
           : "${VITE_FIREBASE_API_KEY:?Set the Firebase client API key}"
@@ -47,6 +48,21 @@ jobs:
           fi
 
           npm run build
+
+          # Recover the release whose lazy chunks the previous deployment removed.
+          if [[ "$PREVIOUS_RELEASE" == "a89cd473e5adb5a8132ffe2891114b7d1b0bdcb3" ]]; then
+            recovery_sha=71c5dbb872f0a8d2771e43afa9157e9677b6b723
+            recovery_dir="$RUNNER_TEMP/socialknkt-recovery"
+            git fetch --no-tags --depth=1 origin "$recovery_sha"
+            git diff --exit-code "$recovery_sha" HEAD -- package.json package-lock.json
+            mkdir "$recovery_dir"
+            git archive "$recovery_sha" | tar -x -C "$recovery_dir"
+            ln -s "$GITHUB_WORKSPACE/node_modules" "$recovery_dir/node_modules"
+            (cd "$recovery_dir" && env -u VITE_SUPPORT_EMAIL npm run build)
+            test -f "$recovery_dir/dist/assets/index-DHoUyWkG.js"
+            test -f "$recovery_dir/dist/assets/KnktFund-BLXAEpf_.js"
+            rsync -a --ignore-existing "$recovery_dir/dist/assets/" dist/assets/
+          fi
 
       - name: Install Chromium
         run: npx playwright install --with-deps --only-shell chromium
@@ -62,11 +78,17 @@ jobs:
           ssh-keyscan -H "${{ secrets.SERVER_HOST }}" >> "${HOME}/.ssh/known_hosts"
 
       - name: Upload build to server
+        env:
+          WEB_DEPLOY_USER: ${{ secrets.SERVER_USER }}
+          WEB_DEPLOY_HOST: ${{ secrets.SERVER_HOST }}
         run: |
-          rsync -avz --delete \
-            -e "ssh -i ${HOME}/.ssh/server_key" \
-            dist/ \
-            "${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:/var/www/html/"
+          target="$WEB_DEPLOY_USER@$WEB_DEPLOY_HOST:/var/www/html"
+          transport="ssh -i ${HOME}/.ssh/server_key"
+
+          # Existing browser tabs can still request chunks from older builds.
+          rsync -avz -e "$transport" dist/assets/ "$target/assets/"
+          rsync -avz --delete --exclude='/assets/' --exclude='/index.html' -e "$transport" dist/ "$target/"
+          rsync -avz -e "$transport" dist/index.html "$target/index.html"
 
       - name: Reload Nginx
         run: |

@@ -44,6 +44,8 @@ Browser coverage exercises connection filters and requests, profile persistence,
 
 ## Production build configuration
 
+The web deployment uploads versioned assets before publishing `index.html` and retains earlier assets so open browser tabs can load their existing lazy chunks. The release following `a89cd47` also recovers the previously removed assets from `71c5dbb`. Verify the rollout by leaving a Home tab open across deployment, then opening KNKTfund without refreshing that tab. A fresh tab should load the new build.
+
 Set GitHub Actions repository variables for `VITE_API_URL`,
 `VITE_CHAT_MEDIA_ORIGIN`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`,
 `VITE_FIREBASE_PROJECT_ID`, and `VITE_FIREBASE_APP_ID` using the approved
