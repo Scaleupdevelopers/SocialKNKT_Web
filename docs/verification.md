@@ -939,7 +939,7 @@ Flicks and Profile → Media → Saved Flicks send the desired bookmark state th
 
 Desktop Chrome and emulated iPhone 13 verified feed and Profile unsave, re-saving, and persistence across reloads against a local Sails API with disposable MongoDB data. The mocked regression also covers a failed Profile unsave. Before and after browser captures are under ignored `test-results/1324-before-real` and `test-results/1324-after-real`.
 
-In Profile → Saved Flicks, open the Flick to find **Unsave** at the top-left of the preview, above the video. A successful removal closes the preview and returns focus to the Saved Flicks tab. The desktop and mobile Playwright checks cover placement above a light poster, failure and retry, focus return, and persistence after reload. Preview captures are under ignored `test-results/1324-preview-toolbar`.
+Profile → Saved Flicks places the Unsave bookmark on each tile. The desktop and mobile Playwright checks cover its translucent grey background on a white poster and confirm the action removes the bookmark without opening the preview. Captures are under ignored `test-results/1324-grey-bookmark`.
 
 ### Outgoing requests in Connections (2026-12-09)
 

@@ -31,12 +31,10 @@ export function useFlickSave() {
     select: mutation => mutation.state.variables,
   })
 
-  function setSaved(id, isSaved, onUpdated) {
+  function setSaved(id, isSaved) {
     if (!id || !isCurrentSession()) return
     if (client.isMutating({ mutationKey, exact: true, predicate: mutation => mutation.state.variables?.id === id })) return
-    mutate({ id, isSaved }, {
-      onSuccess: () => { if (isCurrentSession()) onUpdated?.() },
-    })
+    mutate({ id, isSaved })
   }
 
   return { setSaved, pending: new Map(pending.map(({ id, isSaved }) => [id, isSaved])) }
