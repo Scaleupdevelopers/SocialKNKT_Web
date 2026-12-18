@@ -77,13 +77,10 @@ export function ContactUs() {
         {!contact && !error && (
           <LoadingSkeleton label="Loading contact details…" variant="rows" count={3} />
         )}
-        {contact && (
+        {contact && !contact.email && (
           <p className="contact-details">
             {contact.text || 'Support contact details are currently unavailable.'}
           </p>
-        )}
-        {contact?.email && (
-          <p>Opens your email app with a draft. Choose your email account there and select Send.</p>
         )}
 
         <form className="contact-form" onSubmit={submit}>

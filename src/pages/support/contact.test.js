@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ContactUs } from './ContactUs'
 import { getContactDetails } from '../../action/action'
@@ -43,8 +43,8 @@ it('keeps email composition available when the API request fails and a mailbox i
   try {
     getContactDetails.mockRejectedValueOnce(new Error('Unavailable'))
     render(createElement(MemoryRouter, null, createElement(ContactUs)))
-    expect(await screen.findByText('support@example.invalid')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Open email app' })).toBeEnabled()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Open email app' })).toBeEnabled())
+    expect(screen.queryByText('support@example.invalid')).not.toBeInTheDocument()
   } finally {
     vi.unstubAllEnvs()
   }

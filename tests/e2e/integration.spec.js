@@ -813,13 +813,19 @@ test('chat history and offline recovery render', async ({ page }, info) => {
 
   await page.screenshot({ path: info.outputPath('chat-after.png'), fullPage: true })
 })
-test('contact form offers email composition with existing contact details', async ({
+test('contact form offers email composition without displaying the mailbox or draft instructions', async ({
   page,
-}) => {
-  await mockApi(page)
+}, info) => {
+  await page.route('**/api/v1/user/profile/admin', (route) =>
+    route.fulfill({
+      json: { status: true, data: { contactHTML: '<p>Email primary@example.invalid</p>' } },
+    }),
+  )
   await page.goto('/contact-us')
-  await expect(page.getByText('Opens your email app with a draft.', { exact: false })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Open email app' })).toBeEnabled()
+  await page.screenshot({ path: info.outputPath('1329-contact-copy.png'), fullPage: true })
+  await expect(page.getByText('primary@example.invalid')).toHaveCount(0)
+  await expect(page.getByText('Opens your email app with a draft.', { exact: false })).toHaveCount(0)
 })
 
 test('contact form labels are visible and aligned with the left edge of their fields', async ({
@@ -907,7 +913,8 @@ test('signed-out password recovery can compose support email when contact detail
   })
   await page.goto('/forgot-password')
   await page.getByRole('link', { name: 'Contact Us' }).click()
-  await expect(page.getByText('support@example.invalid')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open email app' })).toBeEnabled()
+  await expect(page.getByText('support@example.invalid')).toHaveCount(0)
 
   const name = page.getByLabel('Name or Username')
   const email = page.getByLabel('Email', { exact: true })
