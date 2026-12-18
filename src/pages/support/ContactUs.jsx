@@ -93,6 +93,7 @@ export function ContactUs() {
             name="name"
             type="text"
             placeholder="Name/Username"
+            autoComplete="name"
             required
             maxLength={120}
           />
@@ -100,7 +101,14 @@ export function ContactUs() {
           <label className="sr-only" htmlFor="contact-email">
             Email
           </label>
-          <input id="contact-email" name="email" type="email" placeholder="Email" required />
+          <input
+            id="contact-email"
+            name="email"
+            type="email"
+            placeholder="Email"
+            autoComplete="email"
+            required
+          />
 
           <label className="sr-only" htmlFor="contact-message">
             Message

@@ -811,6 +811,47 @@ test('contact form offers email composition with existing contact details', asyn
   await expect(page.getByRole('button', { name: 'Open email app' })).toBeEnabled()
 })
 
+test('contact form keeps its dark fields when Chrome autofills name and email', async ({ page }, info) => {
+  await page.route('**/api/v1/user/profile/admin', (route) =>
+    route.fulfill({ json: { status: true } }),
+  )
+  await page.goto('/contact-us')
+  const name = page.getByLabel('Name or Username')
+  const email = page.getByLabel('Email', { exact: true })
+  await email.waitFor()
+
+  const session = await page.context().newCDPSession(page)
+  const { root } = await session.send('DOM.getDocument')
+  const { nodeId } = await session.send('DOM.querySelector', {
+    nodeId: root.nodeId,
+    selector: '#contact-email',
+  })
+  const { node } = await session.send('DOM.describeNode', { nodeId })
+  await session.send('Autofill.trigger', {
+    fieldId: node.backendNodeId,
+    address: {
+      fields: [
+        { name: 'NAME_FULL', value: 'QA Example' },
+        { name: 'EMAIL_ADDRESS', value: 'qa@example.invalid' },
+      ],
+    },
+  })
+
+  await expect(email).toHaveValue('qa@example.invalid')
+  await expect(email).toHaveCSS('-webkit-text-fill-color', 'rgb(255, 255, 255)')
+  await expect(email).toHaveCSS('box-shadow', 'rgb(27, 27, 27) 0px 0px 0px 1000px inset')
+  await expect(name).toHaveValue('QA Example')
+  await expect(name).toHaveCSS('-webkit-text-fill-color', 'rgb(255, 255, 255)')
+  await expect(name).toHaveCSS('box-shadow', 'rgb(27, 27, 27) 0px 0px 0px 1000px inset')
+  await name.focus()
+  await expect(name).toHaveCSS('border-top-color', 'rgb(255, 79, 104)')
+  await expect(name).toHaveCSS(
+    'box-shadow',
+    'rgb(27, 27, 27) 0px 0px 0px 1000px inset, rgba(255, 79, 104, 0.2) 0px 0px 0px 2px',
+  )
+  await page.screenshot({ path: info.outputPath('1329-contact-autofill-after.png'), fullPage: true })
+})
+
 test('signed-out password recovery can compose support email when contact details are empty', async ({
   page,
 }, info) => {
