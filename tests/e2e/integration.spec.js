@@ -2327,6 +2327,7 @@ test('Flicks and Profile remove saved bookmarks and retain the result after refr
   const savedList = page.getByRole('region', { name: 'Saved Flicks media' })
   const unsave = savedList.getByRole('button', { name: 'Unsave flick 1' })
   await expect(unsave).toBeEnabled()
+  await expect(unsave).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await savedList.screenshot({ path: info.outputPath('profile-unsave-control.png') })
   failUnsave = true
   await unsave.click()
