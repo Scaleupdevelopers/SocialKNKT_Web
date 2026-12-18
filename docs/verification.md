@@ -939,6 +939,8 @@ Flicks and Profile → Media → Saved Flicks send the desired bookmark state th
 
 Desktop Chrome and emulated iPhone 13 verified feed and Profile unsave, re-saving, and persistence across reloads against a local Sails API with disposable MongoDB data. The mocked regression also covers a failed Profile unsave. Before and after browser captures are under ignored `test-results/1324-before-real` and `test-results/1324-after-real`.
 
+In Profile → Saved Flicks, open the Flick to find **Unsave** at the top-left of the preview, above the video. A successful removal closes the preview and returns focus to the Saved Flicks tab. The desktop and mobile Playwright checks cover placement above a light poster, failure and retry, focus return, and persistence after reload. Preview captures are under ignored `test-results/1324-preview-toolbar`.
+
 ### Outgoing requests in Connections (2026-12-09)
 
 The signed-in user's Connections list displays a disabled **Requested** action for rows with `isRequested: true` from `GET /api/v1/user/profile/connections`. The list checks again on window focus and every 15 seconds while a reported request is pending and the page is visible. A declined request restores the relevant Add action. An accepted request leaves an Add action only when a connection type is still available. Older responses without `isRequested` retain the current-session send feedback.

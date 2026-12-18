@@ -2286,7 +2286,10 @@ test('Flick save fills the bookmark immediately and rolls back on failure', asyn
 
 test('Flicks and Profile remove saved bookmarks and retain the result after refresh', async ({ page }, info) => {
   await mockApi(page)
-  const flick = { id: postId, description: 'Bookmark test Flick', mediaType: 'flicks', media: '/qa-flick.webm' }
+  const poster = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"><rect width="100%" height="100%" fill="white"/></svg>',
+  )
+  const flick = { id: postId, description: 'Bookmark test Flick', mediaType: 'flicks', media: '/qa-flick.webm', thumbnail: poster }
   let isSaved = true
   let failUnsave = false
   const writes = []
@@ -2325,19 +2328,35 @@ test('Flicks and Profile remove saved bookmarks and retain the result after refr
   }
   await selectSaved()
   const savedList = page.getByRole('region', { name: 'Saved Flicks media' })
-  const unsave = savedList.getByRole('button', { name: 'Unsave flick 1' })
+  await expect(savedList.getByRole('button', { name: 'Unsave flick' })).toHaveCount(0)
+  await savedList.getByRole('button', { name: 'Open Flick 1' }).click()
+  const preview = page.getByRole('dialog', { name: 'Flick preview' })
+  const unsave = preview.getByRole('button', { name: 'Unsave flick' })
+  const toolbar = preview.locator('.profile-flick-preview-toolbar')
+  const video = preview.locator('video')
   await expect(unsave).toBeEnabled()
   await expect(unsave).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-  await savedList.screenshot({ path: info.outputPath('profile-unsave-control.png') })
+  await expect(toolbar).toHaveCSS('background-color', 'rgb(25, 25, 25)')
+  await expect(video).toHaveAttribute('poster', poster)
+  const actionBox = await unsave.boundingBox()
+  const toolbarBox = await toolbar.boundingBox()
+  const videoBox = await video.boundingBox()
+  expect(actionBox.x).toBeLessThan(toolbarBox.x + toolbarBox.width / 2)
+  expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(videoBox.y)
+  await preview.screenshot({ path: info.outputPath('profile-preview-unsave.png') })
   failUnsave = true
-  await unsave.click()
+  await unsave.focus()
+  await page.keyboard.press('Enter')
   await expect(page.getByText('Unable to unsave flick. Please try again.')).toBeVisible()
   await expect(unsave).toBeEnabled()
+  await expect(unsave).toBeFocused()
 
   failUnsave = false
   await unsave.click()
+  await expect(preview).toBeHidden()
   await expect(page.getByText('No saved flicks yet.')).toBeVisible()
   await expect(savedList.getByRole('button', { name: 'Open Flick 1' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Saved Flicks', exact: true })).toBeFocused()
   await page.reload()
   await selectSaved()
   await expect(page.getByText('No saved flicks yet.')).toBeVisible()
