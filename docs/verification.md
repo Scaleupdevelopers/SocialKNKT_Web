@@ -411,7 +411,7 @@ Validation feedback now highlights invalid fields in signup red (#ff5b4d) with a
 
 47 editor/draft tests, six desktop/mobile date validation checks, and two desktop/mobile required-field checks passed. Browser tests verify red computed borders, no validation alerts, blocked PUT, correction clearing red, and current-entry save. Build passed with existing bundle warning. Independent review cleared hidden-draft and CSS-specificity findings. Evidence: private task workspace `profile-red-validation`.
 
-In #1330 and its follow-up, Basic Details, Work Experience, Education, and Location show field-specific required messages below missing fields. The text and border use the same red, and the message is linked to its control. Saving reveals incomplete collection entries so their field errors are visible. The desktop and mobile Chrome regression covers empty and whitespace-only names, required text fields and location dropdowns, paired dates, blocked saves, and correction clearing an error.
+In #1330 and its follow-ups, Basic Details, Work Experience, Education, and Location show field-specific required messages below missing fields. The messages use regular-weight text in the same red as the invalid field borders. Field backgrounds retain their normal color. Saving reveals incomplete collection entries so their field errors are visible. The desktop and mobile Chrome regression covers empty and whitespace-only names, required text fields and location dropdowns, paired dates, blocked saves, and correction clearing an error.
 
 
 ## All Edit Profile sections: final action checks (2026-11-30)

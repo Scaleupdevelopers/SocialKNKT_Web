@@ -75,6 +75,7 @@
   margin-top: 8px;
   color: var(--profile-error-color);
   font-size: 16px;
+  font-weight: 400;
   line-height: 1.35;
 }
 .profile-editor label > .profile-field-error,
@@ -295,7 +296,7 @@
 
 .profile-editor {
   --profile-highlight: linear-gradient(110deg, #ff6736 0%, #ff19d7 50%, #735dd0 100%);
-  --profile-error-color: #ff5b4d;
+  --profile-error-color: #ff4147;
 }
 .profile-editor .edit-profile-menu button.active,
 .profile-editor .profile-section-heading .profile-add-entry {
@@ -360,13 +361,19 @@
 .profile-editor .profile-empty-entries strong { display: block; color: #eee; font-size: 15px; font-weight: 500; }
 .profile-editor .profile-empty-entries p { margin: 8px 0 0; }
 
-.onboarding-dropdown .profile-dropdown-trigger[aria-invalid='true'],
+.onboarding-dropdown .profile-dropdown-trigger[aria-invalid='true'] {
+  border-color: #ff5b4d;
+  outline-color: #ff5b4d;
+  box-shadow: 0 0 0 1px #ff5b4d;
+  background-color: rgba(255, 91, 77, 0.06);
+}
 .profile-editor .profile-validation-attempted input:invalid,
 .profile-editor .profile-validation-attempted .profile-editor-fields [aria-invalid='true']:not(.PhoneInputInput),
 .profile-editor .profile-validation-attempted .PhoneInput:has(.PhoneInputInput[aria-invalid='true']) {
-  border-color: var(--profile-error-color, #ff5b4d);
-  outline-color: var(--profile-error-color, #ff5b4d);
-  box-shadow: 0 0 0 1px var(--profile-error-color, #ff5b4d);
-  background-color: rgba(255, 91, 77, 0.06);
+  border-color: var(--profile-error-color);
+  outline-color: var(--profile-error-color);
+}
+.profile-editor .profile-validation-attempted .profile-gender[aria-invalid='true'] {
+  border: 1px solid var(--profile-error-color);
 }
 .profile-editor .profile-collection-item.has-error { border-color: var(--profile-error-color); }
