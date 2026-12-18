@@ -88,7 +88,7 @@ jobs:
           # Existing browser tabs can still request chunks from older builds.
           rsync -avz -e "$transport" dist/assets/ "$target/assets/"
           rsync -avz --delete --exclude='/assets/' --exclude='/index.html' -e "$transport" dist/ "$target/"
-          rsync -avz -e "$transport" dist/index.html "$target/index.html"
+          rsync -avz --checksum -e "$transport" dist/index.html "$target/index.html"
 
       - name: Reload Nginx
         run: |
