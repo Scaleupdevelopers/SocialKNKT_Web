@@ -101,12 +101,33 @@ export function buildPayload(section, draft, profile) {
   }
 }
 
+const requiredMessages = {
+  fname: 'First name is required.',
+  lname: 'Last name is required.',
+  username: 'Username is required.',
+  dob: 'Birth date is required.',
+  email: 'Email address is required.',
+  phone: 'Phone number is required.',
+  gender: 'Gender is required.',
+  jobTitle: 'Job title is required.',
+  companyName: 'Company name is required.',
+  school: 'School or college is required.',
+  degree: 'Degree is required.',
+  countryId: 'Country is required.',
+  stateId: 'State is required.',
+  cityId: 'City is required.',
+  startDate: 'Start date is required.',
+  endDate: 'End date is required.',
+  startYear: 'Start year is required.',
+  endYear: 'End year is required.',
+}
+
 function basicFieldErrors(draft, profile) {
   const requiredFields = ['fname', 'lname', 'username', 'dob', 'email', 'phone', 'gender']
   return Object.fromEntries(
     requiredFields
       .filter((key) => (key === 'fname' || profile[key]) && !draft[key]?.trim())
-      .map((key) => [key, true]),
+      .map((key) => [key, requiredMessages[key]]),
   )
 }
 
@@ -166,10 +187,13 @@ export function collectionFieldErrors(section, draft, profile) {
 function entryFieldErrors(section, config, item) {
   const required = config.fields.filter((key) => key !== 'employmentType')
   if (section === 'location') required.push('countryId', 'stateId', 'cityId')
-  const errors = Object.fromEntries(required.filter((key) => !String(item[key] ?? '').trim()).map((key) => [key, true]))
-  if (validateEntryDates(section, config, item)) {
+  const errors = Object.fromEntries(
+    required.filter((key) => !String(item[key] ?? '').trim()).map((key) => [key, requiredMessages[key]]),
+  )
+  const dateError = validateEntryDates(section, config, item)
+  if (dateError) {
     const key = item[config.start] ? config.end : config.start
-    errors[key] = true
+    errors[key] = item[key] ? dateError : requiredMessages[key]
   }
   return errors
 }

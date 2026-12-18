@@ -76,7 +76,7 @@ describe('profile replacement payloads', () => {
 it('requires First Name when the saved profile lacks a name', () => {
   const legacyProfile = { ...profile, fname: '' }
   const draft = { ...createDraft(legacyProfile, 'basic'), fname: '   ' }
-  expect(collectionFieldErrors('basic', draft, legacyProfile)).toEqual({ fname: true })
+  expect(collectionFieldErrors('basic', draft, legacyProfile)).toEqual({ fname: 'First name is required.' })
   expect(validateDraft('basic', draft, legacyProfile)).not.toBe('')
   expect(validateDraft('basic', { ...draft, fname: 'Sam' }, legacyProfile)).toBe('')
 })

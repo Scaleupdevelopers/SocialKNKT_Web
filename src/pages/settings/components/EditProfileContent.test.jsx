@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { toast } from 'react-toastify'
 import { EditProfileContent } from './EditProfileContent'
 import { LocationFields, ProfileDropdown } from './LocationFields'
@@ -240,7 +240,8 @@ it('expands Add, keeps siblings, and Cancel removes the new draft', () => {
   })
   fireEvent.click(screen.getByRole('button', { name: /Collapse entry/ }))
   fireEvent.click(screen.getByText('Save'))
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.getByRole('alert')).toHaveTextContent('Degree is required.')
+  expect(screen.getByLabelText('Degree')).toHaveAccessibleDescription('Degree is required.')
   expect(document.querySelectorAll('.profile-collection-item.has-error')).toHaveLength(1)
   expect(updateProfile).not.toHaveBeenCalled()
   fireEvent.click(screen.getByText('Cancel'))
@@ -414,11 +415,10 @@ it('reveals an invalid blank draft after switching to another entry', () => {
   fireEvent.click(screen.getByRole('button', { name: /Add work experience/i }))
   fireEvent.click(screen.getByRole('button', { name: 'Edit entry 1' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Edit entry 2' })).toBeVisible()
-  fireEvent.click(screen.getByRole('button', { name: 'Edit entry 2' }))
-  expect(screen.getByLabelText('Job Title')).toHaveAttribute('aria-invalid', 'true')
-  expect(screen.getByLabelText('Company Name')).toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getByRole('button', { name: 'Collapse entry 2' })).toHaveAttribute('aria-expanded', 'true')
+  const entry = screen.getByText('Job title is required.').closest('fieldset')
+  expect(within(entry).getByLabelText('Job Title')).toHaveAccessibleDescription('Job title is required.')
+  expect(within(entry).getByLabelText('Company Name')).toHaveAccessibleDescription('Company name is required.')
   expect(updateProfile).not.toHaveBeenCalled()
 })
 

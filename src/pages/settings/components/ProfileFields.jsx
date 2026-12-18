@@ -31,18 +31,19 @@ export function Field({ name, value, onChange, type = 'text', required = false, 
       <span id={labelId}>{labels[name] || name}</span>
       <input
         {...rest}
-        {...(error && { 'aria-labelledby': labelId, 'aria-describedby': errorId })}
+        {...(error && { 'aria-labelledby': labelId, 'aria-describedby': errorId, 'aria-invalid': true })}
         required={required}
         type={type}
         value={value || ''}
         onChange={(event) => onChange(event.target.value)}
       />
-      {error && <small id={errorId} role="alert">{error}</small>}
+      {error && <small id={errorId} className="profile-field-error" role="alert">{error}</small>}
     </label>
   )
 }
 
 function BasicFields({ draft, onChange, errors }) {
+  const id = useId()
   const change = (key, value) => onChange({ ...draft, [key]: value })
   return (
     <>
@@ -51,9 +52,8 @@ function BasicFields({ draft, onChange, errors }) {
           <Field
             key={key}
             name={key}
-            aria-invalid={errors[key] || undefined}
             aria-required={key === 'fname' || undefined}
-            error={key === 'fname' && errors.fname ? 'First name is required.' : undefined}
+            error={errors[key]}
             type={inputTypes[key]}
             value={key === 'dob' ? draft[key].slice(0, 10) : draft[key]}
             onChange={(value) => change(key, value)}
@@ -62,27 +62,31 @@ function BasicFields({ draft, onChange, errors }) {
       </div>
       <Field
         name="email"
-        aria-invalid={errors.email || undefined}
+        error={errors.email}
         type="email"
         value={draft.email}
         onChange={(value) => change('email', value)}
       />
-      <fieldset className="profile-gender" aria-invalid={errors.gender || undefined}>
-        <legend>Gender</legend>
-        {['Male', 'Female', 'Transgender', 'Gender Neutral', 'Non Binary', 'Other'].map(
-          (gender) => (
-            <label key={gender}>
-              <input
-                type="radio"
-                name="gender"
-                checked={draft.gender.toLowerCase() === gender.toLowerCase()}
-                onChange={() => change('gender', gender)}
-              />
-              {gender}
-            </label>
-          ),
-        )}
-      </fieldset>
+      <div>
+        <fieldset className="profile-gender" aria-invalid={Boolean(errors.gender) || undefined}
+          aria-describedby={errors.gender ? id + '-gender-error' : undefined}>
+          <legend>Gender</legend>
+          {['Male', 'Female', 'Transgender', 'Gender Neutral', 'Non Binary', 'Other'].map(
+            (gender) => (
+              <label key={gender}>
+                <input
+                  type="radio"
+                  name="gender"
+                  checked={draft.gender.toLowerCase() === gender.toLowerCase()}
+                  onChange={() => change('gender', gender)}
+                />
+                {gender}
+              </label>
+            ),
+          )}
+        </fieldset>
+        {errors.gender && <small id={id + '-gender-error'} className="profile-field-error" role="alert">{errors.gender}</small>}
+      </div>
       <label>
         Bio
         <textarea value={draft.bio} onChange={(event) => change('bio', event.target.value)} />
@@ -92,7 +96,8 @@ function BasicFields({ draft, onChange, errors }) {
           <label htmlFor="edit-profile-phone">Phone</label>
           <PhoneInput
             id="edit-profile-phone"
-            aria-invalid={errors.phone || undefined}
+            aria-invalid={Boolean(errors.phone) || undefined}
+            aria-describedby={errors.phone ? id + '-phone-error' : undefined}
             name="phone"
             international
             defaultCountry="US"
@@ -101,6 +106,7 @@ function BasicFields({ draft, onChange, errors }) {
             onChange={(value) => change('phone', value || '')}
             placeholder="Enter your number"
           />
+          {errors.phone && <small id={id + '-phone-error'} className="profile-field-error" role="alert">{errors.phone}</small>}
         </div>
         <Field
           name="website"
@@ -132,14 +138,18 @@ function CollectionFields({ section, draft, onChange, errors }) {
   const [editing, setEditing] = useState(null)
   const config = collections[section]
   const copy = collectionCopy[section]
-  const update = (index, next) =>
+  const update = (index, next) => {
+    setEditing(index)
     onChange(draft.map((item, position) => (position === index ? next : item)))
+  }
   const hasDetails = (item) => [
     ...config.fields, 'countryId', 'stateId', 'cityId',
     'countryName', 'stateName', 'cityName', config.start, config.end,
   ].some((key) => String(item[key] ?? '').trim() !== '')
-  const entries = draft.map((item, index) => ({ item, index }))
-    .filter(({ item, index }) => index === editing || hasDetails(item) || Object.keys(errors[index] || {}).length)
+  const entries = draft.map((item, index) => ({
+    item, index, invalid: Object.keys(errors[index] || {}).length > 0,
+  }))
+    .filter(({ item, index, invalid }) => index === editing || hasDetails(item) || invalid)
   const add = () => {
     const emptyIndex = draft.findIndex((item) => !hasDetails(item))
     if (emptyIndex >= 0) {
@@ -170,29 +180,33 @@ function CollectionFields({ section, draft, onChange, errors }) {
         <strong>No {copy.title.toLowerCase()} added yet</strong>
         <p>Select “{copy.add}” to add your details.</p>
       </div>}
-      {entries.map(({ item, index }) => (
-        <div className={`profile-collection-item${Object.keys(errors[index] || {}).length ? ' has-error' : ''}`} key={index}>
-          <div className="profile-summary-heading">
-            <h4>{collectionTitle(section, item)}</h4>
-            <div className="profile-summary-actions">
-              <button
-                type="button"
-                aria-label={`${editing === index ? 'Collapse' : 'Edit'} entry ${index + 1}`}
-                aria-expanded={editing === index}
-                onClick={() => toggle(index)}
-              >
-                {editing === index ? <span aria-hidden="true">⌃</span> : <img src={editIcon} alt="" />}
-              </button>
-              <button type="button" aria-label={`Remove entry ${index + 1}`} onClick={() => remove(index)}>
-                <img src={deleteIcon} alt="" />
-              </button>
+      {entries.map(({ item, index, invalid }) => {
+        const expanded = editing === index || invalid
+        return (
+          <div className={`profile-collection-item${invalid ? ' has-error' : ''}`} key={index}>
+            <div className="profile-summary-heading">
+              <h4>{collectionTitle(section, item)}</h4>
+              <div className="profile-summary-actions">
+                <button
+                  type="button"
+                  aria-label={`${expanded ? 'Collapse' : 'Edit'} entry ${index + 1}`}
+                  aria-expanded={expanded}
+                  disabled={invalid}
+                  onClick={() => toggle(index)}
+                >
+                  {expanded ? <span aria-hidden="true">⌃</span> : <img src={editIcon} alt="" />}
+                </button>
+                <button type="button" aria-label={`Remove entry ${index + 1}`} onClick={() => remove(index)}>
+                  <img src={deleteIcon} alt="" />
+                </button>
+              </div>
             </div>
+            {expanded ? (
+              <CollectionEntry section={section} item={item} errors={errors[index]} onChange={(next) => update(index, next)} />
+            ) : <CollectionSummary section={section} item={item} />}
           </div>
-          {editing === index ? (
-            <CollectionEntry section={section} item={item} errors={errors[index]} onChange={(next) => update(index, next)} />
-          ) : <CollectionSummary section={section} item={item} />}
-        </div>
-      ))}
+        )
+      })}
     </>
   )
 }
@@ -205,7 +219,7 @@ function CollectionEntry({ section, item, onChange, errors = {} }) {
       <legend className="profile-sr-only">{collectionCopy[section].title} details</legend>
       <div className="edit-profile-grid">
         {config.fields.filter((key) => key !== 'employmentType').map((key) => (
-          <Field key={key} name={key} value={item[key]} aria-invalid={errors[key] || undefined} onChange={(value) => change(key, value)} />
+          <Field key={key} name={key} value={item[key]} error={errors[key]} onChange={(value) => change(key, value)} />
         ))}
         {section === 'work' && (
           <ProfileSelect label="Employment Type" value={item.employmentType}
@@ -218,10 +232,10 @@ function CollectionEntry({ section, item, onChange, errors = {} }) {
       </div>
       <div className="edit-profile-grid">
         <EntryDate section={section} label={section === 'work' ? 'Start Date' : 'Start Year'}
-          invalid={errors[config.start]} value={item[config.start]} onChange={(value) => change(config.start, value)} />
+          error={errors[config.start]} value={item[config.start]} onChange={(value) => change(config.start, value)} />
         {!item[config.current] && (
           <EntryDate section={section} label={section === 'work' ? 'End Date' : 'End Year'}
-            invalid={errors[config.end]} value={item[config.end]} onChange={(value) => change(config.end, value)} />
+            error={errors[config.end]} value={item[config.end]} onChange={(value) => change(config.end, value)} />
         )}
       </div>
       <label className="profile-current">
@@ -233,17 +247,17 @@ function CollectionEntry({ section, item, onChange, errors = {} }) {
   )
 }
 
-function ProfileSelect({ label, value, options, onChange, invalid }) {
-  return <ProfileDropdown label={label} value={value} invalid={invalid}
+function ProfileSelect({ label, value, options, onChange, error }) {
+  return <ProfileDropdown label={label} value={value} error={error}
     options={options.map((option) => ({ value: option, label: option }))} onChange={onChange} />
 }
 
-function EntryDate({ section, label, value, onChange, invalid }) {
-  if (section === 'work') return <Field name={label} aria-invalid={invalid || undefined} type="date" value={value?.slice(0, 10)} onChange={onChange} />
+function EntryDate({ section, label, value, onChange, error }) {
+  if (section === 'work') return <Field name={label} error={error} type="date" value={value?.slice(0, 10)} onChange={onChange} />
   const year = String(value || '').slice(0, 4)
   const currentYear = new Date().getFullYear()
   const years = Array.from({ length: 76 }, (_, index) => String(currentYear - index))
-  return <ProfileSelect label={label} value={year} invalid={invalid} options={years} onChange={onChange} />
+  return <ProfileSelect label={label} value={year} error={error} options={years} onChange={onChange} />
 }
 
 function CollectionSummary({ section, item }) {

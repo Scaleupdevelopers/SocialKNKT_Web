@@ -1810,7 +1810,9 @@ for (const [section, source, currentLabel, entry] of [
     const invalidEnd = page.getByLabel(section === 'Work Experience' ? 'End Date' : 'End Year', { exact: true })
     await expect(invalidEnd).toHaveAttribute('aria-invalid', 'true')
     await expect(invalidEnd).toHaveCSS('border-color', 'rgb(255, 91, 77)')
-    await expect(page.getByRole('alert').filter({ hasText: 'Select an end' })).toHaveCount(0)
+    const message = section === 'Work Experience' ? 'End date is required.' : 'End year is required.'
+    await expect(invalidEnd).toHaveAccessibleDescription(message)
+    await expect(page.getByText(message, { exact: true })).toBeVisible()
     expect(calls.filter(call => call.path === 'user/profile' && call.method === 'PUT')).toHaveLength(0)
     await page.screenshot({ path: info.outputPath('date-required.png'), fullPage: true })
     await page.getByLabel(currentLabel, { exact: true }).check()
@@ -1820,23 +1822,43 @@ for (const [section, source, currentLabel, entry] of [
   })
 }
 
-test('profile missing work fields show red without validation text', async ({ page }, info) => {
-  const { calls } = await mockApi(page)
-  await page.goto('/edit-profile')
-  await page.getByRole('button', { name: 'Work Experience', exact: true }).click()
-  await page.getByRole('button', { name: /Add work experience/i }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  const title = page.getByLabel('Job Title', { exact: true })
-  await expect(title).toHaveAttribute('aria-invalid', 'true')
-  await expect(title).toHaveCSS('border-color', 'rgb(255, 91, 77)')
-  await expect(page.locator('.edit-profile-details form')).toHaveAttribute('novalidate', '')
-  await expect(page.locator('.edit-profile-details [role="alert"]')).toHaveCount(0)
-  expect(calls.filter(call => call.path === 'user/profile' && call.method === 'PUT')).toHaveLength(0)
-  await page.screenshot({ path: info.outputPath('required-red.png'), fullPage: true })
-  await title.fill('Engineer')
-  await expect(title).not.toHaveAttribute('aria-invalid', 'true')
-  await expect(title).not.toHaveCSS('border-color', 'rgb(255, 91, 77)')
-})
+for (const [section, add, fields, correction] of [
+  ['Work Experience', 'Add work experience',
+    [['Job Title', 'Job title'], ['Company Name', 'Company name']], 'Engineer'],
+  ['Education', 'Add education',
+    [['School / College', 'School or college'], ['Degree', 'Degree']], 'Example College'],
+  ['Location', 'Add location',
+    [['Country', 'Country'], ['State', 'State'], ['City', 'City']], null],
+]) {
+  test(`profile ${section} shows matching red borders and inline required messages`, async ({ page }, info) => {
+    const { calls } = await mockApi(page)
+    await page.goto('/edit-profile')
+    await page.getByRole('button', { name: section, exact: true }).click()
+    await page.getByRole('button', { name: add, exact: true }).click()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+
+    for (const [label, fieldName] of fields) {
+      const field = page.getByLabel(label, { exact: true })
+      const text = `${fieldName} is required.`
+      const message = page.getByText(text, { exact: true })
+      await expect(field).toHaveAttribute('aria-invalid', 'true')
+      await expect(field).toHaveAccessibleDescription(text)
+      await expect(field).toHaveCSS('border-color', 'rgb(255, 91, 77)')
+      await expect(message).toHaveCSS('color', 'rgb(255, 91, 77)')
+      await expect(message).toHaveCSS('font-size', '16px')
+      const fieldBounds = await field.boundingBox()
+      expect((await message.boundingBox()).y).toBeGreaterThanOrEqual(fieldBounds.y + fieldBounds.height)
+    }
+    expect(calls.filter(call => call.path === 'user/profile' && call.method === 'PUT')).toHaveLength(0)
+    await page.screenshot({ path: info.outputPath('required-inline.png'), fullPage: true })
+    if (correction) {
+      const field = page.getByLabel(fields[0][0], { exact: true })
+      await field.fill(correction)
+      await expect(field).not.toHaveAttribute('aria-invalid', 'true')
+      await expect(page.getByText(`${fields[0][1]} is required.`, { exact: true })).toHaveCount(0)
+    }
+  })
+}
 
 
 test('profile basic First Name shows an inline error for empty and whitespace-only values', async ({ page }, info) => {
@@ -1851,6 +1873,8 @@ test('profile basic First Name shows an inline error for empty and whitespace-on
     await expect(name).toHaveCSS('border-color', 'rgb(255, 91, 77)')
     await expect(name).toHaveAccessibleDescription('First name is required.')
     await expect(error).toBeVisible()
+    await expect(error).toHaveCSS('color', 'rgb(255, 91, 77)')
+    await expect(error).toHaveCSS('font-size', '16px')
     const fieldBox = await name.boundingBox()
     expect((await error.boundingBox()).y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height)
     expect(calls.filter(call => call.path === 'user/profile' && call.method === 'PUT')).toHaveLength(0)
@@ -1863,6 +1887,30 @@ test('profile basic First Name shows an inline error for empty and whitespace-on
   await expect(name).toHaveValue('Test')
   await expect(name).not.toHaveAttribute('aria-invalid', 'true')
   await expect(name).not.toHaveCSS('border-color', 'rgb(255, 91, 77)')
+})
+
+test('profile basic details shows required messages for cleared saved fields', async ({ page }, info) => {
+  const { calls } = await mockApi(page, { dob: '1990-01-01', phone: '+12025550123' })
+  await page.goto('/edit-profile')
+  const fields = [
+    ['Last Name', 'Last name'],
+    ['User Name', 'Username'],
+    ['Birth date', 'Birth date'],
+    ['Email address', 'Email address'],
+    ['Phone', 'Phone number'],
+  ]
+  for (const [label] of fields) await page.getByLabel(label, { exact: true }).clear()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  for (const [label, name] of fields) {
+    const field = page.getByLabel(label, { exact: true })
+    const text = `${name} is required.`
+    await expect(field).toHaveAccessibleDescription(text)
+    await expect(page.getByText(text, { exact: true })).toHaveCSS('color', 'rgb(255, 91, 77)')
+    const control = label === 'Phone' ? page.locator('.profile-phone-field .PhoneInput') : field
+    await expect(control).toHaveCSS('border-color', 'rgb(255, 91, 77)')
+  }
+  expect(calls.filter(call => call.path === 'user/profile' && call.method === 'PUT')).toHaveLength(0)
+  await page.screenshot({ path: info.outputPath('basic-required-inline.png'), fullPage: true })
 })
 
 

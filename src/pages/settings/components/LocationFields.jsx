@@ -23,12 +23,12 @@ function useOptions(load, dependencies) {
   return { ...state, retry: () => setRetry((value) => value + 1) }
 }
 
-function LocationSelect({ label, value, name, options, disabled, onChange, invalid }) {
+function LocationSelect({ label, value, name, options, disabled, onChange, error }) {
   const items = options.data.map((item) => ({ value: String(item.id), label: item.name }))
   return (
     <div className="profile-location-field">
       <ProfileDropdown label={label} value={value} savedLabel={name} options={items}
-        disabled={disabled} invalid={invalid} loading={options.loading} onChange={onChange} />
+        disabled={disabled} error={error} loading={options.loading} onChange={onChange} />
       {options.error && (
         <span role="alert">
           Unable to load {label.toLowerCase()}.{' '}
@@ -39,7 +39,7 @@ function LocationSelect({ label, value, name, options, disabled, onChange, inval
   )
 }
 
-export function ProfileDropdown({ label, value, savedLabel, options, disabled, loading = false, onChange, invalid }) {
+export function ProfileDropdown({ label, value, savedLabel, options, disabled, loading = false, onChange, invalid, error }) {
   const id = useId()
   const root = useRef(null)
   const trigger = useRef(null)
@@ -99,11 +99,13 @@ export function ProfileDropdown({ label, value, savedLabel, options, disabled, l
       <span id={`${id}-label`} className="profile-dropdown-label">{label}</span>
       <button ref={trigger} type="button" role="combobox" aria-labelledby={`${id}-label`}
         aria-expanded={open && !disabled} aria-controls={`${id}-list`} aria-haspopup="listbox"
-        aria-busy={loading} aria-invalid={invalid || undefined} aria-activedescendant={open && !loading ? `${id}-option-${Math.min(active, items.length - 1)}` : undefined}
+        aria-busy={loading} aria-invalid={Boolean(error || invalid) || undefined} aria-describedby={error ? `${id}-error` : undefined}
+        aria-activedescendant={open && !loading ? `${id}-option-${Math.min(active, items.length - 1)}` : undefined}
         disabled={disabled} className="profile-dropdown-trigger"
         onClick={() => open ? setOpen(false) : show()} onKeyDown={keyDown}>
         <span>{display}</span><img src="/assets/logo_icons/dropdownHeader.svg" alt="" />
       </button>
+      {error && <small id={`${id}-error`} className="profile-field-error" role="alert">{error}</small>}
       <DropdownMenu open={open} disabled={disabled} loading={loading} id={id} label={label}
         items={items} active={active} value={value} choose={choose} setActive={setActive} />
     </div>
@@ -162,7 +164,7 @@ export function LocationFields({ value, onChange, errors = {} }) {
     <>
       <LocationSelect
         label="Country"
-        invalid={errors.countryId}
+        error={errors.countryId}
         value={value.countryId}
         name={value.countryName}
         options={countries}
@@ -181,7 +183,7 @@ export function LocationFields({ value, onChange, errors = {} }) {
       />
       <LocationSelect
         label="State"
-        invalid={errors.stateId}
+        error={errors.stateId}
         value={value.stateId}
         name={value.stateName}
         options={states}
@@ -198,7 +200,7 @@ export function LocationFields({ value, onChange, errors = {} }) {
       />
       <LocationSelect
         label="City"
-        invalid={errors.cityId}
+        error={errors.cityId}
         value={value.cityId}
         name={value.cityName}
         options={cities}
