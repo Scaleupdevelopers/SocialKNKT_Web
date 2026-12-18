@@ -273,13 +273,15 @@ function SearchMediaItem({ item }) {
   const id = entityId(item)
   const name =
     [item.fname, item.lname].filter(Boolean).join(' ') || item.username || 'User'
+  const isFlick = item.mediaType === 'flicks'
+  const label = isFlick ? `View Flick: ${item.description || name}` : `View post by ${name}`
   return (
     <Link
       to={`/home?postId=${encodeURIComponent(id)}`}
-      aria-label={`View post by ${name}`}
+      aria-label={label}
     >
-      {item.mediaType === 'video' && !item.thumbnail ? (
-        <video src={item.media} muted preload="metadata" />
+      {(isFlick || item.mediaType === 'video') && !item.thumbnail ? (
+        <video src={item.media} muted playsInline preload="metadata" />
       ) : (
         <img
           src={item.thumbnail || item.media}

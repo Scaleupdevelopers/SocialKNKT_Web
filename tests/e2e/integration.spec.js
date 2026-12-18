@@ -1080,6 +1080,34 @@ test('search post and media audience tabs preserve all preview results', async (
   await page.screenshot({ path: info.outputPath('search-media-after.png'), fullPage: true })
 })
 
+test('Media search finds a Flick by caption and opens its video', async ({ page }, info) => {
+  await mockApi(page)
+  const caption = 'flicks test 5'
+  const flick = {
+    _id: postId, description: caption, fname: 'Sample', postType: 1,
+    mediaType: 'flicks', media: '/search-caption-flick.webm',
+  }
+  await page.route('**/search-caption-flick.webm', route =>
+    route.fulfill({ path: 'tests/e2e/media/flick-preview.webm', contentType: 'video/webm' }))
+  await page.route('**/user/search?*', route => {
+    const query = new URL(route.request().url()).searchParams
+    const matches = query.get('q') === caption && query.get('type') === 'feeds' &&
+      query.get('media') === 'true' && query.get('includeFlicks') === 'true'
+    return route.fulfill({ json: { status: true, data: matches ? [flick] : [] } })
+  })
+  await page.route(`**/user/post/${postId}`, route => route.fulfill({ json: { status: true, data: flick } }))
+
+  await page.goto('/search?q=flicks+test+5&type=media')
+  const result = page.getByRole('link', { name: 'View Flick: flicks test 5' })
+  await expect(result.locator('video')).toHaveAttribute('src', flick.media)
+  await page.screenshot({ path: info.outputPath('media-search-flick.png') })
+  await result.click()
+  await expect(page.getByText(caption, { exact: true })).toBeVisible()
+  const video = page.getByLabel("Sample's video")
+  await expect(video).toHaveAttribute('src', flick.media)
+  await expect(video).toHaveAttribute('controls', '')
+})
+
 test('search See All and selected categories use the design gradient', async ({ page }, info) => {
   await mockApi(page)
   await page.goto('/search?q=Sample&type=all')

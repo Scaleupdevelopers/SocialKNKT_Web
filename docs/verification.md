@@ -941,6 +941,12 @@ Desktop Chrome and emulated iPhone 13 verified feed and Profile unsave, re-savin
 
 Profile → Saved Flicks places the Unsave bookmark on each tile. The desktop and mobile Playwright checks cover the feathered light effect on a white poster, the 44 × 44 px tap target, and unsave from the tile. Captures are under ignored `test-results/1324-bookmark-light`.
 
+### Flick captions in Media search (#1325)
+
+Search → Media opts into Flick caption results via `includeFlicks=true`. The result uses a video preview when there is no thumbnail and opens the existing post detail player. Release backend support for the flag before the web change.
+
+The local Sails API regression reproduces the legacy result and checks eligible Flicks, blocked and unrelated viewers, deleted posts and authors, and pagination. Desktop Chrome and an emulated iPhone both found `flicks test 5` and opened the video against a disposable local dataset. Before and after screenshots are in ignored `test-results/1325-before-real` and `test-results/1325-after-real`.
+
 ### Outgoing requests in Connections (2026-12-09)
 
 The signed-in user's Connections list displays a disabled **Requested** action for rows with `isRequested: true` from `GET /api/v1/user/profile/connections`. The list checks again on window focus and every 15 seconds while a reported request is pending and the page is visible. A declined request restores the relevant Add action. An accepted request leaves an Add action only when a connection type is still available. Older responses without `isRequested` retain the current-session send feedback.

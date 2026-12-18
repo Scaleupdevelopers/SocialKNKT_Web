@@ -79,6 +79,15 @@ describe('discovery API contracts', () => {
       page: 0,
       limit: 10,
     })
+    await searchContent('media', 'flicks test 5')
+    expect(getRequest).toHaveBeenLastCalledWith('user/search', {
+      q: 'flicks test 5',
+      type: 'feeds',
+      media: true,
+      includeFlicks: true,
+      page: 0,
+      limit: 10,
+    })
     await searchContent('threads', 'hello', 1)
     expect(getRequest).toHaveBeenLastCalledWith('user/threads/search', {
       q: 'hello',
