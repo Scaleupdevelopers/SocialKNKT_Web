@@ -534,6 +534,8 @@ export function searchContent(kind, query, page = 0, signal) {
   })
 }
 
-export const sendSupportMessage = (message) => postRequest('contact-us', message)
+export const getContactDetails = async () => {
+  return getRequest('user/profile/admin')
+}
 
 export const sendChatMessage = (roomId, message) => postRequest('user/chat/messages', { roomId, message })

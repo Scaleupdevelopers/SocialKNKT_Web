@@ -128,12 +128,9 @@
     min-height: 150px;
   }
 }
-.contact-feedback {
-  margin: 0;
-  color: #ddd;
-}
-.contact-feedback[role='alert'] {
-  color: #ff7589;
+.contact-details {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .contact-submit:disabled {
   opacity: 0.5;

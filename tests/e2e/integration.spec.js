@@ -802,9 +802,21 @@ test('chat history and offline recovery render', async ({ page }, info) => {
 
   await page.screenshot({ path: info.outputPath('chat-after.png'), fullPage: true })
 })
+test('contact form offers email composition with existing contact details', async ({
+  page,
+}) => {
+  await mockApi(page)
+  await page.goto('/contact-us')
+  await expect(page.getByText('Opens your email app with a draft.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open email app' })).toBeEnabled()
+})
+
 test('contact form labels are visible and aligned with the left edge of their fields', async ({
   page,
 }, info) => {
+  await page.route('**/api/v1/user/profile/admin', (route) =>
+    route.fulfill({ json: { status: true } }),
+  )
   await page.goto('/')
   await page.getByRole('button', { name: 'Forgot Password?' }).click()
   await page.getByRole('link', { name: 'Contact Us' }).click()
@@ -825,6 +837,9 @@ test('contact form labels are visible and aligned with the left edge of their fi
 })
 
 test('contact form keeps its dark fields when Chrome autofills name and email', async ({ page }, info) => {
+  await page.route('**/api/v1/user/profile/admin', (route) =>
+    route.fulfill({ json: { status: true } }),
+  )
   await page.goto('/contact-us')
   const name = page.getByLabel('Name or Username')
   const email = page.getByLabel('Email', { exact: true })
@@ -862,20 +877,26 @@ test('contact form keeps its dark fields when Chrome autofills name and email', 
   await page.screenshot({ path: info.outputPath('1329-contact-autofill-after.png'), fullPage: true })
 })
 
-test('signed-out Contact Us submits to support and keeps entries on failure', async ({
+test('signed-out password recovery can compose support email when contact details are empty', async ({
   page,
 }, info) => {
-  const requests = []
-  await page.route('**/api/v1/contact-us', async (route) => {
-    requests.push(route.request().postDataJSON())
-    if (requests.length === 1) {
-      await route.fulfill({ status: 503, json: { status: false } })
-      return
-    }
-    await route.fulfill({ json: { status: true } })
+  await page.route('**/api/v1/user/profile/admin', (route) =>
+    route.fulfill({ json: { status: true } }),
+  )
+  const directSubmissions = []
+  await page.route('**/api/v1/contact-us', (route) => {
+    directSubmissions.push(route.request().method())
+    return route.abort()
+  })
+  const session = await page.context().newCDPSession(page)
+  await session.send('Page.enable')
+  const draftUrls = []
+  session.on('Page.frameRequestedNavigation', ({ url }) => {
+    if (url.startsWith('mailto:')) draftUrls.push(url)
   })
   await page.goto('/forgot-password')
   await page.getByRole('link', { name: 'Contact Us' }).click()
+  await expect(page.getByText('support@example.invalid')).toBeVisible()
 
   const name = page.getByLabel('Name or Username')
   const email = page.getByLabel('Email', { exact: true })
@@ -883,29 +904,23 @@ test('signed-out Contact Us submits to support and keeps entries on failure', as
   await name.fill('QA Example')
   await email.fill('invalid')
   await message.fill('Help with signing in')
-  const submit = page.getByRole('button', { name: 'Submit', exact: true })
+  const submit = page.getByRole('button', { name: 'Open email app' })
   await expect(submit).toBeEnabled()
   await submit.click()
   await expect(email).toBeFocused()
-  expect(requests).toHaveLength(0)
+  expect(draftUrls).toHaveLength(0)
 
   await email.fill('qa@example.invalid')
+  await page.screenshot({ path: info.outputPath('1329-contact-with-fallback.png'), fullPage: true })
   await submit.click()
-  await expect(page.getByRole('alert')).toHaveText('Unable to send your message. Please try again.')
-  await expect(name).toHaveValue('QA Example')
-  await expect(email).toHaveValue('qa@example.invalid')
-  await expect(message).toHaveValue('Help with signing in')
-  await submit.click()
-  await expect(page.getByRole('status')).toHaveText(
-    'Your message was sent. Support can reply to the email you entered.',
+  await expect.poll(() => draftUrls.length).toBe(1)
+  const draft = new URL(draftUrls[0])
+  expect(draft.pathname).toBe('support@example.invalid')
+  expect(draft.searchParams.get('subject')).toBe('SocialKNKT support request')
+  expect(draft.searchParams.get('body')).toBe(
+    'Name: QA Example\nEmail: qa@example.invalid\n\nHelp with signing in',
   )
-  const payload = { name: 'QA Example', email: 'qa@example.invalid', message: 'Help with signing in' }
-  expect(requests).toEqual([payload, payload])
-  await expect(name).toHaveValue('')
-  await expect(email).toHaveValue('')
-  await expect(message).toHaveValue('')
-  await expect(page).toHaveURL(/\/contact-us$/)
-  await page.screenshot({ path: info.outputPath('contact-submit-success.png'), fullPage: true })
+  expect(directSubmissions).toHaveLength(0)
 })
 
 test('profile report keeps a failed draft and retries through the user-report endpoint', async ({
