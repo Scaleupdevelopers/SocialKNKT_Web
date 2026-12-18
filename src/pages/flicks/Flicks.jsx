@@ -4,7 +4,6 @@ import {
   recordPostShare,
   recordPostViews,
   deletePost,
-  savePost,
   updatePostLike,
 } from '../../action/action'
 import { postLink, readAuth } from '../../utils/helper'
@@ -20,6 +19,7 @@ import { Header } from '../../layouts/Header'
 import { AutoLoadMore, LoadingSkeleton } from '../../components/common/RequestState'
 import './Flicks.css'
 import { CommentsModal } from '../../components/modals/CommentsModal/CommentsModal'
+import { useFlickSave } from './useFlickSave'
 
 const FLICK_VIEW_THRESHOLD = 0.7
 
@@ -34,7 +34,7 @@ function FlickFeed({ saved }) {
   const key = saved ? savedFlicksKey : flickFeedKey
   const feed = useFeed(key)
   const flicks = useFeedItems(feed.data, saved)
-  const [savingFlickIds, setSavingFlickIds] = useState(() => new Set())
+  const { setSaved, pending } = useFlickSave()
   const feedRef = useRef(null)
   const viewed = useRef(new Set())
 
@@ -42,29 +42,6 @@ function FlickFeed({ saved }) {
     if (feed.isFetching) return
     if (feed.isError && !feed.isFetchNextPageError) void feed.refetch()
     else if (feed.hasNextPage) void feed.fetchNextPage({ cancelRefetch: false })
-  }
-
-  async function toggleSavedFlick(flick, flickId) {
-    const postId = flick._id || flick.id
-    if (!postId || saved || flick.isSaved || savingFlickIds.has(flickId)) return
-    const token = readAuth()?.token
-    setSavingFlickIds(current => new Set(current).add(flickId))
-    try {
-      await savePost(postId)
-      if (token !== readAuth()?.token) return
-      patchFeedPost(client, postId, { isSaved: true })
-      void client.cancelQueries({ queryKey: savedFlicksKey, exact: true })
-      void client.invalidateQueries({ queryKey: savedFlicksKey, exact: true })
-      void client.invalidateQueries({ queryKey: ['profile-content', 'saved-flicks'] })
-    } catch {
-      toast.error('Unable to save flick. Please try again.')
-    } finally {
-      setSavingFlickIds(current => {
-        const ids = new Set(current)
-        ids.delete(flickId)
-        return ids
-      })
-    }
   }
 
   useEffect(() => {
@@ -122,15 +99,16 @@ function FlickFeed({ saved }) {
 
         {!feed.isPending &&
           flicks.map((flick, index) => {
-            const flickId = flick._id || flick.id || flick.media || index
-            const isSaved = saved || flick.isSaved || savingFlickIds.has(flickId)
+            const postId = flick._id || flick.id
+            const isSaved = pending.get(postId) ?? (saved || Boolean(flick.isSaved))
 
             return (
               <FlickCard
-                key={flickId}
+                key={postId || flick.media || index}
                 flick={flick}
                 isSaved={isSaved}
-                onToggleSaved={() => toggleSavedFlick(flick, flickId)}
+                isSaving={!postId || pending.has(postId)}
+                onToggleSaved={() => setSaved(postId, !isSaved)}
                 onDeleted={() => removeFeedPost(client, flick._id || flick.id, key)}
                 onPostChanged={(id, fields) => patchFeedPost(client, id, fields)}
               />
@@ -195,7 +173,7 @@ function FlickFeedStart({ isLoading, loadError, count, saved }) {
   )
 }
 
-function FlickCard({ flick, isSaved, onToggleSaved, onDeleted, onPostChanged }) {
+function FlickCard({ flick, isSaved, isSaving, onToggleSaved, onDeleted, onPostChanged }) {
   const { profile } = useProfile()
   const videoRef = useRef(null)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -302,6 +280,7 @@ function FlickCard({ flick, isSaved, onToggleSaved, onDeleted, onPostChanged }) 
     commentCount,
     handleLike,
     isSaved,
+    isSaving,
     onToggleSaved,
     isOptionsOpen,
     isOwnFlick,
@@ -466,6 +445,7 @@ function FlickActions(actions) {
       </button>
       <FlickSaveButton
         isSaved={actions.isSaved}
+        isSaving={actions.isSaving}
         onClick={actions.onToggleSaved}
       />
       <button
@@ -498,13 +478,13 @@ function FlickLikeButton({ isLiked, count, onClick }) {
   )
 }
 
-function FlickSaveButton({ isSaved, onClick }) {
+function FlickSaveButton({ isSaved, isSaving, onClick }) {
   return (
     <button
       type="button"
-      aria-label={isSaved ? 'Saved' : 'Save flick'}
+      aria-label={isSaved ? 'Unsave flick' : 'Save flick'}
       onClick={onClick}
-      disabled={isSaved}
+      disabled={isSaving}
     >
       <img
         src={isSaved ? '/assets/logo_icons/saveIcon.svg' : '/assets/logo_icons/unsaved.svg'}

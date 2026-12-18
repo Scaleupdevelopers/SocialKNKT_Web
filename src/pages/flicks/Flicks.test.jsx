@@ -237,7 +237,7 @@ it('restarts offset pagination after deletion and ignores an older in-flight pag
   await screen.findByText('Offset flick 10')
   expect(getFlicks.mock.calls.map(([page]) => page)).toEqual([0, 1, 0])
 })
-it('reads saved records without calling the ordinary feed or inventing an unsave', async () => {
+it('reads saved records without calling the ordinary feed', async () => {
   getSavedPosts.mockResolvedValue({ data: [] })
   renderWithSession(
     <MemoryRouter initialEntries={['/flicks?saved=true']}>

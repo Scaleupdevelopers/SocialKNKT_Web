@@ -909,3 +909,39 @@ button.profile-document-link { width: 100%; border: 0; font: inherit; cursor: po
   cursor: pointer;
 }
 .profile-flick-tile video { pointer-events: none; }
+
+.profile-saved-flick-tile {
+  position: relative;
+}
+
+.profile-saved-flick-tile > .profile-flick-tile {
+  width: 100%;
+}
+
+.profile-flick-unsave {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: #111d;
+  cursor: pointer;
+}
+
+.profile-flick-unsave:disabled {
+  cursor: default;
+  opacity: .55;
+}
+
+.profile-flicks-grid .profile-flick-unsave img {
+  width: 20px;
+  height: 20px;
+  aspect-ratio: auto;
+  border-radius: 0;
+  object-fit: contain;
+}

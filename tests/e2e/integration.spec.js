@@ -2258,7 +2258,7 @@ test('Flick save fills the bookmark immediately and rolls back on failure', asyn
   let requests = 0
   await page.route('**/user/post/saved', async route => {
     requests++
-    expect(route.request().postDataJSON()).toEqual({ postId })
+    expect(route.request().postDataJSON()).toEqual({ postId, isSaved: true })
     if (requests === 1) {
       await pending
       await route.fulfill({ json: { status: false } })
@@ -2268,7 +2268,7 @@ test('Flick save fills the bookmark immediately and rolls back on failure', asyn
   })
   await page.goto('/flicks')
   const save = page.getByRole('button', { name: 'Save flick', exact: true })
-  const saved = page.getByRole('button', { name: 'Saved', exact: true })
+  const saved = page.getByRole('button', { name: 'Unsave flick', exact: true })
   await save.click()
   await expect(saved).toBeDisabled()
   await expect(saved.locator('img')).toHaveAttribute('src', '/assets/logo_icons/saveIcon.svg')
@@ -2280,8 +2280,69 @@ test('Flick save fills the bookmark immediately and rolls back on failure', asyn
   const response = page.waitForResponse(result => result.url().endsWith('/user/post/saved'))
   await save.click()
   await response
-  await expect(saved).toBeDisabled()
+  await expect(saved).toBeEnabled()
   expect(requests).toBe(2)
+})
+
+test('Flicks and Profile remove saved bookmarks and retain the result after refresh', async ({ page }, info) => {
+  await mockApi(page)
+  const flick = { id: postId, description: 'Bookmark test Flick', mediaType: 'flicks', media: '/qa-flick.webm' }
+  let isSaved = true
+  let failUnsave = false
+  const writes = []
+  await page.route('**/qa-flick.webm', route =>
+    route.fulfill({ path: 'tests/e2e/media/flick-preview.webm', contentType: 'video/webm' }))
+  await page.route('**/user/flick?*', route =>
+    route.fulfill({ json: { status: true, data: [{ ...flick, isSaved }] } }))
+  await page.route('**/user/post/get-saved-posts?*', route => {
+    const firstPage = new URL(route.request().url()).searchParams.get('page') === '0'
+    return route.fulfill({ json: { status: true, data: isSaved && firstPage ? [flick] : [] } })
+  })
+  await page.route('**/user/post/saved', route => {
+    const body = route.request().postDataJSON()
+    writes.push(body)
+    if (failUnsave) return route.fulfill({ status: 500, json: { status: false } })
+    isSaved = body.isSaved
+    return route.fulfill({ json: { status: true, isSaved } })
+  })
+
+  await page.goto('/flicks')
+  await page.getByRole('button', { name: 'Unsave flick', exact: true }).click()
+  const save = page.getByRole('button', { name: 'Save flick', exact: true })
+  await expect(save).toBeEnabled()
+  await page.reload()
+  await expect(save).toBeEnabled()
+  await page.goto('/flicks?saved=true')
+  await expect(page.getByRole('heading', { name: 'No saved flicks yet' })).toBeVisible()
+
+  await page.goto('/flicks')
+  await save.click()
+  await expect(page.getByRole('button', { name: 'Unsave flick', exact: true })).toBeEnabled()
+  await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('button', { name: 'Profile' }).click()
+  const selectSaved = async () => {
+    await page.getByRole('button', { name: 'Media', exact: true }).click()
+    await page.getByRole('button', { name: 'Saved Flicks', exact: true }).click()
+  }
+  await selectSaved()
+  const savedList = page.getByRole('region', { name: 'Saved Flicks media' })
+  const unsave = savedList.getByRole('button', { name: 'Unsave flick 1' })
+  await expect(unsave).toBeEnabled()
+  await savedList.screenshot({ path: info.outputPath('profile-unsave-control.png') })
+  failUnsave = true
+  await unsave.click()
+  await expect(page.getByText('Unable to unsave flick. Please try again.')).toBeVisible()
+  await expect(unsave).toBeEnabled()
+
+  failUnsave = false
+  await unsave.click()
+  await expect(page.getByText('No saved flicks yet.')).toBeVisible()
+  await expect(savedList.getByRole('button', { name: 'Open Flick 1' })).toHaveCount(0)
+  await page.reload()
+  await selectSaved()
+  await expect(page.getByText('No saved flicks yet.')).toBeVisible()
+  await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('button', { name: 'Flicks' }).click()
+  await expect(save).toBeEnabled()
+  expect(writes).toEqual([false, true, false, false].map(isSaved => ({ postId, isSaved })))
 })
 
 test('flick avatars preserve uploaded photos and use neutral missing-photo icons', async ({ page }, info) => {

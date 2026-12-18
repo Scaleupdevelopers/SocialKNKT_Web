@@ -159,8 +159,13 @@ export const updatePostLike = async (postId, likeStatus) => {
 
 //------------------|| POST ACTIONS ||------------------//
 
-export const savePost = async (postId) => {
-  return postRequest('user/post/saved', { postId })
+export const savePost = async (postId, isSaved = true) => {
+  const response = await postRequest('user/post/saved', { postId, isSaved })
+  const confirmedState = response.isSaved === undefined ? true : response.isSaved
+  if (response.status !== true || confirmedState !== isSaved) {
+    throw new Error('Unable to confirm Flick bookmark state.')
+  }
+  return response
 }
 
 export const reportPost = async (postId, description) => {

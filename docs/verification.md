@@ -933,6 +933,12 @@ The shared header reads the signed-in account’s unread conversation count from
 
 Aman and Abhay sent test messages in both directions on localhost. Abhay’s Home badge was absent before the fix, showed one after refresh with the fix, and cleared after opening Aman’s unread message. The unit test simulates inbox events, and the desktop and emulated iPhone Playwright tests cover refresh and a cleared inbox with mocked APIs. Synthetic captures are under ignored `test-results/1320-after`.
 
+### Unsave Flicks (#1324)
+
+Flicks and Profile → Media → Saved Flicks send the desired bookmark state through `POST /api/v1/user/post/saved`. Both screens share the saved list cache. A confirmed removal takes the Flick out of the list and clears the bookmark in the feed. Release the backend support for `isSaved: false` before the web control.
+
+Desktop Chrome and emulated iPhone 13 verified feed and Profile unsave, re-saving, and persistence across reloads against a local Sails API with disposable MongoDB data. The mocked regression also covers a failed Profile unsave. Before and after browser captures are under ignored `test-results/1324-before-real` and `test-results/1324-after-real`.
+
 ### Outgoing requests in Connections (2026-12-09)
 
 The signed-in user's Connections list displays a disabled **Requested** action for rows with `isRequested: true` from `GET /api/v1/user/profile/connections`. The list checks again on window focus and every 15 seconds while a reported request is pending and the page is visible. A declined request restores the relevant Add action. An accepted request leaves an Add action only when a connection type is still available. Older responses without `isRequested` retain the current-session send feedback.

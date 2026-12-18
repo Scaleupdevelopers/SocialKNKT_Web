@@ -33,7 +33,8 @@ export function useFeed(key, { enabled = true, retry = false } = {}) {
     queryFn: async ({ pageParam }) => {
       assertSession(authToken)
       const response = await loaders[key[1]](pageParam, key[2], signal)
-      return response.data || []
+      const rows = response.data
+      return Array.isArray(rows) ? rows : (key === savedFlicksKey && Array.isArray(rows?.data) ? rows.data : [])
     },
     getNextPageParam: (rows, _pages, page) => {
       const hasMore = key === savedFlicksKey ? rows.length > 0 : rows.length >= key[2]
@@ -136,6 +137,26 @@ export function patchFeedPost(client, id, changes) {
       updatedAt: client.getQueryState(detailKey).dataUpdatedAt,
     })
   }
+}
+
+export function syncFlickSave(client, id, isSaved) {
+  patchFeedPost(client, id, { isSaved })
+  const feed = { queryKey: flickFeedKey, exact: true }
+  if (client.isFetching(feed)) {
+    void client.cancelQueries(feed)
+    void client.invalidateQueries(feed)
+  }
+
+  const saved = { queryKey: savedFlicksKey, exact: true }
+  void client.cancelQueries(saved)
+  if (!isSaved) {
+    const rows = client.getQueryData(savedFlicksKey)?.pages.flat()
+    if (rows?.some(post => isPost(post, id))) {
+      // Removing a bookmark shifts the saved list's offsets. Keep the remaining rows until page zero reloads.
+      client.setQueryData(savedFlicksKey, { pages: [rows.filter(post => !isPost(post, id))], pageParams: [0] })
+    }
+  }
+  void client.invalidateQueries(saved)
 }
 
 export function refreshPublishedFeeds(client, mediaType) {

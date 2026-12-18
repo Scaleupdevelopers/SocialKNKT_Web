@@ -13,6 +13,7 @@ import {
   recordPostViews,
   reportUser,
   getOtherUserFlicks,
+  savePost,
 } from '../src/action/action'
 import { pendingConnection } from '../src/utils/helper'
 beforeEach(() => {
@@ -25,6 +26,17 @@ it('requires an explicit success status before confirming post creation', async 
   fetch.mockResolvedValueOnce(new Response('{}', { status: 200 }))
   await expect(createPost({ description: 'Test' })).rejects.toThrow('Unable to confirm')
   await expect(createPost({ description: 'Test' })).resolves.toEqual({ status: true })
+})
+
+it('uses the existing save endpoint and requires confirmation when unsaving', async () => {
+  await expect(savePost('post-a')).resolves.toEqual({ status: true })
+  await expect(savePost('post-a', false)).rejects.toThrow('Unable to confirm')
+  fetch.mockResolvedValueOnce(new Response(JSON.stringify({ status: true, isSaved: false })))
+  await expect(savePost('post-a', false)).resolves.toMatchObject({ isSaved: false })
+  expect(fetch).toHaveBeenLastCalledWith('/api/v1/user/post/saved', expect.objectContaining({
+    method: 'POST',
+    body: JSON.stringify({ postId: 'post-a', isSaved: false }),
+  }))
 })
 
 it('lets the backend select other-profile flicks for the current connection', async () => {

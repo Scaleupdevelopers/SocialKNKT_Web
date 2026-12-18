@@ -9,7 +9,6 @@ import {
   getConnectedProfileContent,
   getAllMyFeed,
   getAllMyFlicks,
-  getSavedPosts,
   getMyAllPosts,
   getOtherUserFeed,
   getOtherUserFlicks,
@@ -27,6 +26,8 @@ import { AutoLoadMore, LoadingSkeleton } from '../../components/common/RequestSt
 import { ProfileMediaModal } from './ProfileMediaModal'
 import { ProfileAttachmentEditor } from './ProfileAttachmentEditor'
 import { ProfileAttachmentDeleteButton, ProfileAttachmentRemoval } from './ProfileAttachmentRemoval'
+import { savedFlicksKey, useFeed, useFeedItems } from '../../utils/feedQueries'
+import { useFlickSave } from '../flicks/useFlickSave'
 
 const PROFILE_PAGE_SIZE = 10
 const FEED_ROW_SIZE = 5
@@ -888,16 +889,27 @@ function OwnFlickMedia({ flicks, onPreview }) {
 }
 
 function SavedFlickMedia({ tabs, onPreview }) {
-  const loadPage = useCallback(async (page) => {
-    const response = await getSavedPosts(page, PROFILE_PAGE_SIZE)
-    const rows = getResponseList(response)
-    return { data: rows.filter(item => item.mediaType === 'flicks'), hasMore: rows.length > 0 }
-  }, [])
-  const flicks = useCachedList(['profile-content', 'saved-flicks'], loadPage, { pageSize: PROFILE_PAGE_SIZE })
-  return <FlickMediaSection flicks={flicks} onPreview={onPreview} tabs={tabs} alwaysShow saved />
+  const feed = useFeed(savedFlicksKey)
+  const { setSaved, pending } = useFlickSave()
+  const flicks = {
+    items: useFeedItems(feed.data, true),
+    loading: feed.isPending || feed.isFetchingNextPage,
+    refreshing: feed.isFetching,
+    error: feed.isError,
+    hasMore: feed.hasNextPage,
+    loadMore: () => {
+      if (feed.isFetching) return
+      if (feed.isError && !feed.isFetchNextPageError) void feed.refetch()
+      else if (feed.hasNextPage) void feed.fetchNextPage({ cancelRefetch: false })
+    },
+  }
+  return (
+    <FlickMediaSection flicks={flicks} onPreview={onPreview} tabs={tabs} alwaysShow
+      savedActions={{ setSaved, pending }} />
+  )
 }
 
-function FlickMediaSection({ flicks, onPreview, tabs, alwaysShow = false, saved = false }) {
+function FlickMediaSection({ flicks, onPreview, tabs, alwaysShow = false, savedActions }) {
   const hasContent = hasMediaContent(flicks)
   if (!alwaysShow && !hasContent) return null
 
@@ -910,26 +922,36 @@ function FlickMediaSection({ flicks, onPreview, tabs, alwaysShow = false, saved 
         <button className="active" type="button">Your Flicks</button>
       </div>}
       <ProfileMediaStrip list={flicks} label="flicks"
-        ariaLabel={saved ? 'Saved Flicks media' : 'Your Flicks media'}
+        ariaLabel={savedActions ? 'Saved Flicks media' : 'Your Flicks media'}
         className="profile-flicks-grid" skeletonClassName="profile-flick-skeleton-cell">
         {flicks.items.map((flick, index) => (
-          <button type="button" key={flick._id || flick.id || index}
-            className="profile-flick-tile" aria-label={`Open Flick ${index + 1}`}
-            onClick={() => onPreview(flick)}>
-            <video
-              className="profile-flick-preview-trigger"
-              src={flick.media}
-              poster={flick.thumbnail || undefined}
-              muted
-              playsInline
-              preload="metadata"
-              aria-label={`Preview Flick ${index + 1}`}
-            />
-          </button>
+          <ProfileFlickTile key={flick._id || flick.id || index} flick={flick} number={index + 1}
+            onPreview={onPreview} savedActions={savedActions} />
         ))}
       </ProfileMediaStrip>
-      {!hasContent && <p className="profile-flicks-empty">{saved ? 'No saved flicks yet.' : 'No flicks available yet.'}</p>}
+      {!hasContent && <p className="profile-flicks-empty">{savedActions ? 'No saved flicks yet.' : 'No flicks available yet.'}</p>}
     </>
+  )
+}
+
+function ProfileFlickTile({ flick, number, onPreview, savedActions }) {
+  const preview = (
+    <button type="button" className="profile-flick-tile" aria-label={`Open Flick ${number}`}
+      onClick={() => onPreview(flick)}>
+      <video className="profile-flick-preview-trigger" src={flick.media} poster={flick.thumbnail || undefined}
+        muted playsInline preload="metadata" aria-label={`Preview Flick ${number}`} />
+    </button>
+  )
+  if (!savedActions) return preview
+  const id = flick._id || flick.id
+  return (
+    <div className="profile-flick-tile profile-saved-flick-tile">
+      {preview}
+      <button type="button" className="profile-flick-unsave" aria-label={`Unsave flick ${number}`}
+        disabled={!id || savedActions.pending.has(id)} onClick={() => savedActions.setSaved(id, false)}>
+        <img src="/assets/logo_icons/saveIcon.svg" alt="" />
+      </button>
+    </div>
   )
 }
 

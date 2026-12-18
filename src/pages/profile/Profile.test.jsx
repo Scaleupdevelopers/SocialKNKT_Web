@@ -40,6 +40,8 @@ vi.mock('../../action/action', () => ({
   getOtherUserFeed: vi.fn(),
   getAllMyFlicks: vi.fn(),
   getSavedPosts: vi.fn(),
+  getPosts: vi.fn(),
+  getFlicks: vi.fn(),
   getOtherUserFlicks: vi.fn(),
 }))
 vi.mock('../../context/ProfileContext', () => ({
@@ -558,7 +560,9 @@ it('shows current education status and saved years for completed education', asy
 })
 
 it('loads saved flicks only after selecting the own-profile collection and previews them', async () => {
-  api.getSavedPosts.mockResolvedValue({ data: [{ id: 'saved', mediaType: 'flicks', media: 'https://example.test/saved.mp4' }] })
+  api.getSavedPosts.mockResolvedValue({ data: { data: [
+    { id: 'saved', mediaType: 'flicks', media: 'https://example.test/saved.mp4' },
+  ] } })
   mount()
   fireEvent.click(screen.getByRole('button', { name: 'Media', exact: true }))
   expect(await screen.findByRole('button', { name: 'Saved Flicks' })).toBeVisible()
@@ -569,7 +573,7 @@ it('loads saved flicks only after selecting the own-profile collection and previ
   expect(video).toHaveAttribute('src', 'https://example.test/saved.mp4')
   fireEvent.click(video)
   expect(screen.getByRole('dialog', { name: 'Flick preview' })).toBeVisible()
-  expect(api.getSavedPosts).toHaveBeenCalledExactlyOnceWith(0, 10)
+  expect(api.getSavedPosts).toHaveBeenCalledExactlyOnceWith(0, 10, expect.any(AbortSignal))
 })
 it('continues pagination past saved non-flick posts and deduplicates flicks', async () => {
   api.getSavedPosts.mockResolvedValueOnce({ data: [{ id: 'post', mediaType: 'image' }] })
