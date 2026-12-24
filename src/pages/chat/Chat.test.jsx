@@ -111,6 +111,46 @@ afterEach(() => {
 })
 
 describe('chat flow', () => {
+  it('restores each conversation draft and clears only the sent draft', async () => {
+    api.getChatRooms.mockResolvedValue({ data: [
+      { id: 'a', user: { id: 'alice', fname: 'Alice', username: 'alice' } },
+      { id: 'b', user: { id: 'bob', fname: 'Bob', username: 'bob' } },
+    ] })
+    const { rerender } = render(<Chat />)
+    async function openRoom(name) {
+      fireEvent.click(await screen.findByRole('button', { name }))
+      return screen.findByLabelText('Message', { exact: true })
+    }
+
+    let message = await openRoom(/Alice/)
+    fireEvent.change(message, { target: { value: '  Alice draft  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Back to conversations' }))
+
+    message = await openRoom(/Bob/)
+    expect(message).toHaveValue('')
+    fireEvent.change(message, { target: { value: 'Bob draft' } })
+    message = await openRoom(/Alice/)
+    expect(message).toHaveValue('  Alice draft  ')
+    const socket = sockets.at(-1)
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    expect(socket.emit).toHaveBeenCalledWith('message', {
+      roomId: 'a', message: 'Alice draft', attempt: expect.any(Number),
+    })
+    const [, { attempt }] = socket.emit.mock.calls.find(([name]) => name === 'message')
+    act(() => socket.handlers.message({
+      id: 'sent-draft', roomId: 'a', userId: 'me', message: 'Alice draft', createdAt: Date.now(),
+    }, attempt))
+    expect(message).toHaveValue('')
+    expect(await screen.findByText('Alice draft', { exact: true })).toBeVisible()
+    message = await openRoom(/Bob/)
+    expect(message).toHaveValue('Bob draft')
+    expect(await openRoom(/Alice/)).toHaveValue('')
+
+    useProfile.mockReturnValue({ profile: { id: 'another-account' }, authToken: 'different-session' })
+    rerender(<Chat />)
+    expect(await openRoom(/Bob/)).toHaveValue('')
+  })
+
   it('loads older messages at the top, retries the same page and preserves scroll position', async () => {
     const messages = Array.from({ length: 20 }, (_, index) => ({
       id: `message-${index}`,

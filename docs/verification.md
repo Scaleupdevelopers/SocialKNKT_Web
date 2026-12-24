@@ -994,3 +994,11 @@ The web app requests private post images with its current session and releases t
 Run `npm test -- src/components/common/PostImage.test.jsx` and `npm run test:e2e -- tests/e2e/private-post-image.spec.js`. Browser coverage uses synthetic data on desktop and mobile to check rendering and logout. Backend integration covers current audience authorization with private storage mocked.
 
 Local verification on `codex/bug-fixes-2026-12-24` passed 521 frontend unit tests, the production build, two Chrome viewport checks, and 16 backend integration tests using a disposable MongoDB replica set and mocked image storage. Browser captures are under ignored `test-results/private-post-image-*`. Legacy storage access and the dev rollout were outside these local checks.
+
+## Messages drafts (PMS #1437)
+
+Unsent text is kept in memory per conversation while Messages is open. Switching conversations or returning to the conversation list preserves each draft. Sending clears the active draft and the existing unconfirmed-send recovery still applies. The inbox resets when the account changes or the Messages page unmounts.
+
+Run `npm test -- src/pages/chat/Chat.test.jsx` for draft isolation, confirmed send, and account switching with a mocked socket. Run `npm run test:e2e -- tests/e2e/chat-drafts.spec.js` for desktop chat switches and mobile Back to conversations using synthetic inbox data.
+
+The browser regression reproduced the empty composer on desktop and mobile at `ffd1f33`. Before and after captures use mocked inbox data and are under ignored `test-results/1437-before` and `test-results/1437-after`.

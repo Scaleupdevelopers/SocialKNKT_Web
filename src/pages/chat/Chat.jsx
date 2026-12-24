@@ -132,11 +132,10 @@ function NewConversation({ onSelect, query, existingUsers }) {
   )
 }
 
-function Conversation({ room, userId, onBack, onRoomsChanged, favorite, onFavorite, liveReceipt }) {
+function Conversation({ room, userId, onBack, onRoomsChanged, favorite, onFavorite, liveReceipt, draft, setDraft }) {
   const [blockedHere, setBlockedHere] = useState(false)
   const blockedBy = room.blockedBy || (blockedHere ? userId : null)
   const chat = useConversation(room.id, userId, Boolean(blockedBy), onRoomsChanged)
-  const [draft, setDraft] = useState('')
   const attachment = usePhotoDraft(chat, blockedBy)
   const [peerRead, setPeerRead] = useState(null)
   const liveRead = liveReceipt?.roomId === room.id && liveReceipt.readerUserId === itemId(room.user)
@@ -550,9 +549,19 @@ function ChatInbox({ session, userId }) {
   const [liveReceipt, setLiveReceipt] = useState(null)
   useInboxUpdates(session, { refresh: rooms.refresh, onRead: setLiveReceipt })
   const [selected, setSelected] = useState(null)
+  const [drafts, setDrafts] = useState(() => new Map())
   const [query, setQuery] = useState('')
   const room = rooms.items.find((r) => r.id === selected?.id) || selected
   const { isFavorite, toggleFavorite } = useChatFavorites(rooms)
+
+  function updateDraft(roomId, text) {
+    setDrafts((previous) => {
+      const next = new Map(previous)
+      if (text) next.set(roomId, text)
+      else next.delete(roomId)
+      return next
+    })
+  }
 
   const shown = rooms.items.filter((r) =>
     `${userName(r.user)} ${r.user?.username}`
@@ -622,6 +631,8 @@ function ChatInbox({ session, userId }) {
           <Conversation
             key={room.id}
             room={room}
+            draft={drafts.get(room.id) ?? ''}
+            setDraft={(text) => updateDraft(room.id, text)}
             userId={userId}
             favorite={isFavorite(room)}
             liveReceipt={liveReceipt}
