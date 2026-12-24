@@ -41,3 +41,4 @@ date,task,rework_cycles,known_escaped_defects,human_intervention_minutes,evidenc
 2026-12-03,Queue optimistic like and unlike taps,1,unknown,unknown,docs/verification.md;test-results/queued-likes
 2026-12-07,PMS 1078 report-first comment moderation,2,unknown,unknown,docs/verification.md;test-results/comment-moderation-1078
 2026-12-24,PMS 1447 private post image access,unknown,unknown,unknown,docs/verification.md;PostImage.test.jsx;private-post-image.spec.js;backend integration tests
+2026-12-24,PMS 1434 / 1439 / 1438 Media visibility and post interactions,unknown,unknown,unknown,docs/verification.md;test-results/1438-1439-before;test-results/1438-1439-after

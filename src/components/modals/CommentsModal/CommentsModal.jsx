@@ -568,7 +568,7 @@ function Replies({ item, list, id }) {
           type="button"
           onClick={() => list.handleViewReplies(item)}
         >
-          View {item.commentReplies} Replies{' '}
+          View {item.commentReplies} {Number(item.commentReplies) === 1 ? 'Reply' : 'Replies'}{' '}
           <img src="/assets/logo_icons/reply_icon.svg" alt="" />
         </button>
       )}

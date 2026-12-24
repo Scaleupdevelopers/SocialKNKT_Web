@@ -412,7 +412,7 @@ function PostActions({
       </button>
       <button type="button" onClick={() => setIsCommentsOpen(true)}>
         <img src="/assets/logo_icons/comment.svg" alt="" />
-        {commentCount} Comments
+        {commentCount} {commentCount === 1 ? 'Comment' : 'Comments'}
       </button>
       <button type="button" onClick={() => setIsShareOpen(true)}>
         <img src="/assets/logo_icons/share_icon.svg" alt="" />

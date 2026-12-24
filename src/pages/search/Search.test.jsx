@@ -2,6 +2,7 @@ import { act, fireEvent, render as renderTest, screen, waitFor } from '@testing-
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Search } from './Search'
+import { connectionsChanged } from '../../utils/helper'
 import { searchContent, sendConnection } from '../../action/action'
 vi.mock('../../layouts/Header', () => ({ Header: () => null }))
 vi.mock('../home/components/PostCard', () => ({
@@ -133,6 +134,20 @@ it('keeps the All Media preview when the first page of Posts contains only text'
   render(<MemoryRouter initialEntries={['/search?q=QA+Dec+16&type=all']}><Search /></MemoryRouter>)
   expect(await screen.findByText('Text result 0')).toBeVisible()
   expect(await screen.findByRole('link', { name: 'View post by Photographer' })).toBeVisible()
+})
+
+it('clears a cached Personal thumbnail while Media search rechecks connection access (#1434)', async () => {
+  let finishSearch
+  searchContent.mockResolvedValueOnce({ data: [{
+    id: 'personal', postType: 2, mediaType: 'image', media: '/fixture.jpg', description: 'Personal fixture',
+  }] }).mockImplementationOnce(() => new Promise(resolve => { finishSearch = resolve }))
+  render(<MemoryRouter initialEntries={['/search?q=fixture&type=media']}><Search /></MemoryRouter>)
+  expect(await screen.findByRole('img', { name: 'Personal fixture' })).toBeVisible()
+  act(() => { connectionsChanged() })
+  await waitFor(() => expect(screen.queryByRole('img', { name: 'Personal fixture' })).toBeNull())
+  await act(async () => finishSearch({ data: [] }))
+  expect(await screen.findByText('No media found.')).toBeVisible()
+  expect(screen.queryByRole('link', { name: /View post/ })).toBeNull()
 })
 
 it('filters loaded posts by audience without changing raw pagination', async () => {
