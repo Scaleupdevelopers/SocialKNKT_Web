@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { EditProfileContent } from './EditProfileContent'
 import { LocationFields, ProfileDropdown } from './LocationFields'
 import { useProfile } from '../../../context/ProfileContext'
+import { AUTH_STORAGE_KEY } from '../../../utils/helper'
 import {
   completeProfile,
   updateProfile,
@@ -58,7 +59,10 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-it('keeps a selected profile photo after a failed save and reuses its upload on retry', async () => {
+it('retries an avatar update without changing the open details draft', async () => {
+  const authToken = 'synthetic-profile-session'
+  localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ token: authToken }))
+  useProfile.mockReturnValue({ profile, setProfile, authToken })
   const url = 'https://example.org/photo.png'
   const revoke = vi.fn()
   vi.stubGlobal('URL', class extends URL {
@@ -69,23 +73,28 @@ it('keeps a selected profile photo after a failed save and reuses its upload on 
   updateProfile.mockRejectedValueOnce(new Error('Offline'))
     .mockResolvedValueOnce({ status: true, data: { ...profile, image: url } })
   try {
-    const { unmount } = render(<EditProfileContent />)
+    render(<EditProfileContent />)
+    const firstName = screen.getByLabelText('First Name')
+    fireEvent.change(firstName, { target: { value: 'Unsaved name' } })
     const input = screen.getByLabelText('Profile photo', { exact: true })
     const file = new File(['image'], 'profile.png', { type: 'image/png' })
     fireEvent.change(input, { target: { files: [file] } })
     expect(uploadFile).not.toHaveBeenCalled()
-    const save = screen.getByRole('button', { name: 'Save', exact: true })
-    fireEvent.click(save)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to save profile')
-    expect(screen.getByAltText('Profile photo preview')).toHaveAttribute('src', 'blob:profile-photo')
+    const dialog = screen.getByRole('dialog', { name: 'Update profile photo' })
+    const update = within(dialog).getByRole('button', { name: 'Update', exact: true })
+    fireEvent.click(update)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Unable to update profile photo')
+    expect(within(dialog).getByAltText('New profile photo')).toHaveAttribute('src', 'blob:profile-photo')
 
-    fireEvent.click(save)
-    await waitFor(() => expect(setProfile).toHaveBeenCalledWith(expect.objectContaining({ image: url })))
+    fireEvent.click(update)
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
     expect(uploadFile).toHaveBeenCalledExactlyOnceWith(file, 'png')
-    expect(updateProfile).toHaveBeenCalledTimes(2)
-    await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:profile-photo'))
-    unmount()
+    expect(updateProfile.mock.calls).toEqual([[{ image: url }], [{ image: url }]])
+    expect(setProfile.mock.calls[0][0](profile)).toEqual({ ...profile, image: url })
+    expect(firstName).toHaveValue('Unsaved name')
+    expect(revoke).toHaveBeenCalledWith('blob:profile-photo')
   } finally {
+    localStorage.removeItem(AUTH_STORAGE_KEY)
     vi.unstubAllGlobals()
   }
 })

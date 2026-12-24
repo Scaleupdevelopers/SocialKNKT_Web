@@ -1,5 +1,5 @@
 import { LoadingSkeleton } from '../../../components/common/RequestState'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'react-toastify'
 import { normalizeProfile, useProfile } from '../../../context/ProfileContext'
 import { completeProfile, updateProfile } from '../../../action/action'
@@ -8,7 +8,6 @@ import { ProfileFields } from './ProfileFields'
 import { ProfileHeader } from './ProfileHeader'
 import { readAuth } from '../../../utils/helper'
 import { ProfileMediaPosts } from './ProfileMediaPosts'
-import { invalidProfilePhoto, isProfilePhoto, uploadProfilePhoto } from '../../profile/profilePhoto'
 import './ProfileEditor.css'
 
 const editorTitles = Object.fromEntries(sections)
@@ -21,24 +20,9 @@ export function EditProfileContent() {
 function ProfileEditor({ profile, isLoading, error, refreshProfile, setProfile, authToken }) {
   const [active, setActive] = useState('basic')
   const [busy, setBusy] = useState(false)
-  const [photo, setPhoto] = useState(null)
-  useEffect(() => {
-    if (photo) return () => URL.revokeObjectURL(photo.preview)
-  }, [photo])
-
-  function selectPhoto(file) {
-    if (!file) return
-    if (!isProfilePhoto(file)) {
-      toast.error(invalidProfilePhoto)
-      return
-    }
-    setPhoto({ file, preview: URL.createObjectURL(file) })
-    setActive('basic')
-  }
-
   if (!profile) return (
     <>
-      <ProfileHeader editProfile />
+      <ProfileHeader editProfile canEditAvatar />
       {isLoading ? <LoadingSkeleton label="Loading profile…" variant="card" count={1} /> : (
         <div role="alert">
           Unable to load profile.{' '}
@@ -50,7 +34,7 @@ function ProfileEditor({ profile, isLoading, error, refreshProfile, setProfile, 
 
   return (
     <>
-      <ProfileHeader editProfile avatarEditor={{ preview: photo?.preview, disabled: busy, onSelect: selectPhoto }} />
+      <ProfileHeader editProfile canEditAvatar photoEditingDisabled={busy} />
       <div className="settings-content profile-editor">
         <h2>Edit Profile</h2>
         {isLoading && <LoadingSkeleton label="Refreshing profile…" variant="field" count={1} />}
@@ -87,8 +71,6 @@ function ProfileEditor({ profile, isLoading, error, refreshProfile, setProfile, 
             profile={profile}
             onSaved={setProfile}
             onBusy={setBusy}
-            photo={active === 'basic' ? photo : null}
-            onPhotoCleared={() => setPhoto(null)}
           />}
         </div>
       </div>
@@ -96,9 +78,8 @@ function ProfileEditor({ profile, isLoading, error, refreshProfile, setProfile, 
   )
 }
 
-function SectionEditor({ section, profile, onSaved, onBusy, photo, onPhotoCleared }) {
+function SectionEditor({ section, profile, onSaved, onBusy }) {
   const [draft, setDraft] = useState(() => createDraft(profile, section))
-  const uploadedPhoto = useRef(null)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const disabled = saving || uploading
@@ -106,13 +87,6 @@ function SectionEditor({ section, profile, onSaved, onBusy, photo, onPhotoCleare
   const [attempted, setAttempted] = useState(false)
   const [revision, setRevision] = useState(0)
   const pending = useRef(false)
-
-  async function uploadPhoto(file) {
-    if (uploadedPhoto.current?.file === file) return uploadedPhoto.current.url
-    const url = await uploadProfilePhoto(file)
-    uploadedPhoto.current = { file, url }
-    return url
-  }
 
   const save = async (event) => {
     event.preventDefault()
@@ -131,8 +105,6 @@ function SectionEditor({ section, profile, onSaved, onBusy, photo, onPhotoCleare
     const token = readAuth()?.token
     try {
       const payload = buildPayload(section, draft, profile)
-      if (photo) payload.image = await uploadPhoto(photo.file)
-      if (token !== readAuth()?.token) return
 
       const saveProfile = section === 'pronunciation' ? completeProfile : updateProfile
       const response = await saveProfile(payload)
@@ -140,8 +112,6 @@ function SectionEditor({ section, profile, onSaved, onBusy, photo, onPhotoCleare
       if (response.status !== true || !response.data) throw new Error('Update failed')
       const next = normalizeProfile(response.data)
       onSaved(next)
-      uploadedPhoto.current = null
-      if (photo) onPhotoCleared()
       setDraft(createDraft(next, section))
       setRevision((value) => value + 1)
       setAttempted(false)
@@ -155,8 +125,6 @@ function SectionEditor({ section, profile, onSaved, onBusy, photo, onPhotoCleare
     }
   }
   const cancel = () => {
-    uploadedPhoto.current = null
-    if (photo) onPhotoCleared()
     setDraft(createDraft(profile, section))
     setRevision((value) => value + 1)
     setError('')
@@ -165,7 +133,6 @@ function SectionEditor({ section, profile, onSaved, onBusy, photo, onPhotoCleare
   return (
     <section className="privacy-settings edit-profile-details">
       {!collections[section] && <h3>{editorTitles[section]}</h3>}
-      {photo && !saving && <p role="status">Select Save to apply your new profile photo.</p>}
       <form onSubmit={save} noValidate onInvalid={(event) => event.preventDefault()} className={attempted ? 'profile-validation-attempted' : ''}>
         <fieldset className="profile-editor-fields" disabled={disabled}>
           <ProfileFields

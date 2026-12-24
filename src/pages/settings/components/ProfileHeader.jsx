@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../context/ProfileContext'
 import { ProfilePhotoDialog } from '../../profile/ProfilePhotoDialog'
-import { isProfilePhoto, profilePhotoAccept } from '../../profile/profilePhoto'
+import { invalidProfilePhoto, isProfilePhoto, profilePhotoAccept } from '../../profile/profilePhoto'
 import { blockUser, reportUser } from '../../../action/action'
 import { toast } from 'react-toastify'
 import { ProfileBlockConfirmation } from '../../../components/modals/ProfileBlockConfirmation'
@@ -14,7 +14,8 @@ import {
 
 export function ProfileHeader({
   editProfile = false,
-  avatarEditor,
+  canEditAvatar = false,
+  photoEditingDisabled = false,
   profileOverride = null,
   isLoadingOverride = null,
   isOtherProfile = false,
@@ -23,6 +24,7 @@ export function ProfileHeader({
   const { profile, isLoading, setProfile, refreshProfile, authToken } = useProfile()
   const displayedProfile = isOtherProfile ? profileOverride : profile
   const displayedIsLoading = isLoadingOverride ?? isLoading
+  const photoDisabled = photoEditingDisabled || !profile || !authToken
   const actions = useProfileActions({
     displayedProfile,
     profileOverride,
@@ -33,9 +35,12 @@ export function ProfileHeader({
 
   return (
     <>
-      <ProfileCover key={authToken} profile={displayedProfile} isOtherProfile={isOtherProfile}
-        authToken={authToken} setProfile={setProfile} />
-      <ProfileAvatar profile={displayedProfile} editor={isOtherProfile ? null : avatarEditor} />
+      <Fragment key={authToken}>
+        <ProfileCover profile={displayedProfile} isOtherProfile={isOtherProfile}
+          authToken={authToken} setProfile={setProfile} disabled={photoDisabled} />
+        <ProfileAvatar profile={displayedProfile} editable={canEditAvatar && !isOtherProfile}
+          authToken={authToken} setProfile={setProfile} disabled={photoDisabled} />
+      </Fragment>
       <div className="settings-profile-details">
         <ProfileSummary
           profile={displayedProfile}
@@ -176,42 +181,49 @@ function isBlockedByOther(profile, accountId) {
   return Boolean(profile?.blockedBy) && String(profile.blockedBy) !== String(accountId)
 }
 
-function ProfileCover({ profile, isOtherProfile, authToken, setProfile }) {
-  const picker = useRef(null)
+function useHeaderPhoto(setProfile, field, invalidMessage) {
   const [photo, setPhoto] = useState(null)
   useEffect(() => {
     if (photo) return () => URL.revokeObjectURL(photo.preview)
   }, [photo])
 
-  function selectCover(event) {
+  function selectPhoto(event) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
     if (!isProfilePhoto(file)) {
-      toast.error('Choose a JPG, PNG or WebP cover photo.')
+      toast.error(invalidMessage)
       return
     }
     setPhoto({ file, preview: URL.createObjectURL(file) })
   }
 
-  function updateCover(image) {
-    setProfile((current) => current ? { ...current, banner_image: image } : current)
+  function updatePhoto(image) {
+    setProfile((current) => current ? { ...current, [field]: image } : current)
   }
 
+  return { photo, selectPhoto, updatePhoto, close: () => setPhoto(null) }
+}
+
+function ProfileCover({ profile, isOtherProfile, authToken, setProfile, disabled }) {
+  const picker = useRef(null)
+  const { photo, selectPhoto, updatePhoto, close } = useHeaderPhoto(
+    setProfile, 'banner_image', 'Choose a JPG, PNG or WebP cover photo.',
+  )
   const image = profile?.banner_image
   return (
     <div className="settings-cover">
       {image && <img className="settings-cover-image" src={image} alt="Profile banner" />}
       {!isOtherProfile && (
         <>
-          <input ref={picker} type="file" hidden accept={profilePhotoAccept} onChange={selectCover} />
+          <input ref={picker} type="file" hidden disabled={disabled} accept={profilePhotoAccept} onChange={selectPhoto} />
           <button className="settings-cover-edit" type="button" aria-label="Edit cover photo"
-            disabled={!profile || !authToken} onClick={() => picker.current?.click()}>
+            disabled={disabled} onClick={() => picker.current?.click()}>
             <img src="/assets/logo_icons/edit_icon.svg" alt="" />
           </button>
           {photo && (
             <ProfilePhotoDialog isBanner photo={photo} authToken={authToken}
-              onSaved={updateCover} onClose={() => setPhoto(null)} />
+              onSaved={updatePhoto} onClose={close} />
           )}
         </>
       )}
@@ -219,12 +231,13 @@ function ProfileCover({ profile, isOtherProfile, authToken, setProfile }) {
   )
 }
 
-function ProfileAvatar({ profile, editor }) {
+function ProfileAvatar({ profile, editable, disabled, authToken, setProfile }) {
   const picker = useRef(null)
+  const { photo, selectPhoto, updatePhoto, close } = useHeaderPhoto(setProfile, 'image', invalidProfilePhoto)
   const fallback = '/assets/logo_icons/profile_alt.avif'
   const image = profile?.image || fallback
 
-  if (!editor) return (
+  if (!editable) return (
     <div className="settings-profile-image">
       <img src={image} alt="" />
     </div>
@@ -232,22 +245,19 @@ function ProfileAvatar({ profile, editor }) {
 
   return (
     <>
-      <input ref={picker} type="file" aria-label="Profile photo" hidden disabled={editor.disabled}
-        accept={profilePhotoAccept}
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0]
-          event.currentTarget.value = ''
-          editor.onSelect(file)
-        }}
-      />
+      <input ref={picker} type="file" aria-label="Profile photo" hidden disabled={disabled}
+        accept={profilePhotoAccept} onChange={selectPhoto} />
       <button className="settings-profile-image settings-profile-image-editable" type="button"
         aria-label={image === fallback ? 'Add profile photo' : 'Replace profile photo'}
-        disabled={editor.disabled} onClick={() => picker.current?.click()}>
-        <img src={editor.preview || image} alt="Profile photo preview" />
+        disabled={disabled} onClick={() => picker.current?.click()}>
+        <img src={image} alt="Profile photo preview" />
         <span className="settings-profile-edit-badge">
           <img src="/assets/logo_icons/profile-edit-outline.svg" alt="" />
         </span>
       </button>
+      {photo && (
+        <ProfilePhotoDialog photo={photo} authToken={authToken} onSaved={updatePhoto} onClose={close} />
+      )}
     </>
   )
 }
