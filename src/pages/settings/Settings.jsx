@@ -9,8 +9,12 @@ export function Settings({ editProfile = false }) {
     <main className="settings-page">
       <Header />
       <section className="settings-profile-card">
-        <ProfileHeader editProfile={editProfile} />
-        {editProfile ? <EditProfileContent /> : <SettingsContent />}
+        {editProfile ? <EditProfileContent /> : (
+          <>
+            <ProfileHeader />
+            <SettingsContent />
+          </>
+        )}
       </section>
     </main>
   )

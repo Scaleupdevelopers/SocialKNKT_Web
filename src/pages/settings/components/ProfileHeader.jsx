@@ -12,6 +12,7 @@ import {
 
 export function ProfileHeader({
   editProfile = false,
+  avatarEditor,
   profileOverride = null,
   isLoadingOverride = null,
   isOtherProfile = false,
@@ -32,7 +33,7 @@ export function ProfileHeader({
   return (
     <>
       <ProfileCover profile={displayedProfile} isOtherProfile={isOtherProfile} cover={cover} />
-      <ProfileAvatar profile={displayedProfile} />
+      <ProfileAvatar profile={displayedProfile} editor={editProfile && !isOtherProfile ? avatarEditor : null} />
       <div className="settings-profile-details">
         <ProfileSummary
           profile={displayedProfile}
@@ -216,11 +217,36 @@ function ProfileCover({ profile, isOtherProfile, cover }) {
   )
 }
 
-function ProfileAvatar({ profile }) {
-  return (
+function ProfileAvatar({ profile, editor }) {
+  const picker = useRef(null)
+  const fallback = '/assets/logo_icons/profile_alt.avif'
+  const image = profile?.image || fallback
+
+  if (!editor) return (
     <div className="settings-profile-image">
-      <img src={profile?.image || '/assets/logo_icons/profile_alt.avif'} alt="" />
+      <img src={image} alt="" />
     </div>
+  )
+
+  return (
+    <>
+      <input ref={picker} type="file" hidden disabled={editor.disabled}
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0]
+          event.currentTarget.value = ''
+          editor.onSelect(file)
+        }}
+      />
+      <button className="settings-profile-image settings-profile-image-editable" type="button"
+        aria-label={image === fallback ? 'Add profile photo' : 'Replace profile photo'}
+        disabled={editor.disabled} onClick={() => picker.current?.click()}>
+        <img src={editor.preview || image} alt="Profile photo preview" />
+        <span className="settings-profile-edit-badge">
+          <img src="/assets/logo_icons/profile-edit-outline.svg" alt="" />
+        </span>
+      </button>
+    </>
   )
 }
 

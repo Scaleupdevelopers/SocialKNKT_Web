@@ -5,12 +5,12 @@ import { normalizeProfile, useProfile } from '../../../context/ProfileContext'
 import { completeProfile, updateProfile, uploadFile } from '../../../action/action'
 import { sections, collections, createDraft, buildPayload, validateDraft, collectionFieldErrors } from './profileDraft'
 import { ProfileFields } from './ProfileFields'
+import { ProfileHeader } from './ProfileHeader'
 import { readAuth } from '../../../utils/helper'
 import { ProfileMediaPosts } from './ProfileMediaPosts'
 import './ProfileEditor.css'
 
 const editorTitles = Object.fromEntries(sections)
-const fallbackPhoto = '/assets/logo_icons/profile_alt.avif'
 const profilePhotoFormats = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 
 export function EditProfileContent() {
@@ -21,68 +21,84 @@ export function EditProfileContent() {
 function ProfileEditor({ profile, isLoading, error, refreshProfile, setProfile, authToken }) {
   const [active, setActive] = useState('basic')
   const [busy, setBusy] = useState(false)
-  if (!profile && isLoading) {
-    return <LoadingSkeleton label="Loading profile…" variant="card" count={1} />
-  }
-  if (!profile)
-    return (
-      <div role="alert">
-        Unable to load profile.{' '}
-        <button type="button" onClick={() => refreshProfile?.()}>
-          Retry
-        </button>
-      </div>
-    )
-  return (
-    <div className="settings-content profile-editor">
-      <h2>Edit Profile</h2>
-      {isLoading && <LoadingSkeleton label="Refreshing profile…" variant="field" count={1} />}
-      {!isLoading && error && (
-        <div role="alert">
-          Unable to refresh profile. Your edits are still available.{' '}
-          <button type="button" onClick={() => refreshProfile?.()}>
-            Retry
-          </button>
-        </div>
-      )}
-      <div className="settings-content-body">
-        <nav className="settings-menu edit-profile-menu" aria-label="Edit profile sections">
-          {sections.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              disabled={busy}
-              aria-current={active === key ? 'page' : undefined}
-              className={active === key ? 'active' : ''}
-              onClick={() => setActive(key)}
-            >
-              {label}
-              {active === key && <span aria-hidden="true">‹</span>}
-            </button>
-          ))}
-        </nav>
-        {active === 'media' ? (
-          <ProfileMediaPosts key={profile.id} profile={profile} authToken={authToken}
-            onBusy={setBusy} />
-        ) : <SectionEditor
-          key={`${profile.id}-${active}`}
-          section={active}
-          profile={profile}
-          onSaved={setProfile}
-          onBusy={setBusy}
-        />}
-      </div>
-    </div>
-  )
-}
-
-function SectionEditor({ section, profile, onSaved, onBusy }) {
-  const [draft, setDraft] = useState(() => createDraft(profile, section))
   const [photo, setPhoto] = useState(null)
-  const uploadedPhoto = useRef(null)
   useEffect(() => {
     if (photo) return () => URL.revokeObjectURL(photo.preview)
   }, [photo])
+
+  function selectPhoto(file) {
+    if (!file) return
+    if (!Object.hasOwn(profilePhotoFormats, file.type)) {
+      toast.error('Choose a JPG, PNG or WebP profile photo.')
+      return
+    }
+    setPhoto({ file, preview: URL.createObjectURL(file) })
+    setActive('basic')
+  }
+
+  if (!profile) return (
+    <>
+      <ProfileHeader editProfile />
+      {isLoading ? <LoadingSkeleton label="Loading profile…" variant="card" count={1} /> : (
+        <div role="alert">
+          Unable to load profile.{' '}
+          <button type="button" onClick={() => refreshProfile?.()}>Retry</button>
+        </div>
+      )}
+    </>
+  )
+
+  return (
+    <>
+      <ProfileHeader editProfile avatarEditor={{ preview: photo?.preview, disabled: busy, onSelect: selectPhoto }} />
+      <div className="settings-content profile-editor">
+        <h2>Edit Profile</h2>
+        {isLoading && <LoadingSkeleton label="Refreshing profile…" variant="field" count={1} />}
+        {!isLoading && error && (
+          <div role="alert">
+            Unable to refresh profile. Your edits are still available.{' '}
+            <button type="button" onClick={() => refreshProfile?.()}>
+              Retry
+            </button>
+          </div>
+        )}
+        <div className="settings-content-body">
+          <nav className="settings-menu edit-profile-menu" aria-label="Edit profile sections">
+            {sections.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                disabled={busy}
+                aria-current={active === key ? 'page' : undefined}
+                className={active === key ? 'active' : ''}
+                onClick={() => setActive(key)}
+              >
+                {label}
+                {active === key && <span aria-hidden="true">‹</span>}
+              </button>
+            ))}
+          </nav>
+          {active === 'media' ? (
+            <ProfileMediaPosts key={profile.id} profile={profile} authToken={authToken}
+              onBusy={setBusy} />
+          ) : <SectionEditor
+            key={`${profile.id}-${active}`}
+            section={active}
+            profile={profile}
+            onSaved={setProfile}
+            onBusy={setBusy}
+            photo={active === 'basic' ? photo : null}
+            onPhotoCleared={() => setPhoto(null)}
+          />}
+        </div>
+      </div>
+    </>
+  )
+}
+
+function SectionEditor({ section, profile, onSaved, onBusy, photo, onPhotoCleared }) {
+  const [draft, setDraft] = useState(() => createDraft(profile, section))
+  const uploadedPhoto = useRef(null)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const disabled = saving || uploading
@@ -90,17 +106,6 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
   const [attempted, setAttempted] = useState(false)
   const [revision, setRevision] = useState(0)
   const pending = useRef(false)
-
-  function selectPhoto(file) {
-    if (!file) return
-    if (!Object.hasOwn(profilePhotoFormats, file.type)) {
-      setError('Choose a JPG, PNG or WebP profile photo.')
-      return
-    }
-    uploadedPhoto.current = null
-    setPhoto({ file, preview: URL.createObjectURL(file) })
-    setError('')
-  }
 
   async function uploadPhoto(file) {
     if (uploadedPhoto.current?.file === file) return uploadedPhoto.current.url
@@ -136,7 +141,7 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
       const next = normalizeProfile(response.data)
       onSaved(next)
       uploadedPhoto.current = null
-      setPhoto(null)
+      if (photo) onPhotoCleared()
       setDraft(createDraft(next, section))
       setRevision((value) => value + 1)
       setAttempted(false)
@@ -151,7 +156,7 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
   }
   const cancel = () => {
     uploadedPhoto.current = null
-    setPhoto(null)
+    if (photo) onPhotoCleared()
     setDraft(createDraft(profile, section))
     setRevision((value) => value + 1)
     setError('')
@@ -160,12 +165,9 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
   return (
     <section className="privacy-settings edit-profile-details">
       {!collections[section] && <h3>{editorTitles[section]}</h3>}
+      {photo && !saving && <p role="status">Select Save to apply your new profile photo.</p>}
       <form onSubmit={save} noValidate onInvalid={(event) => event.preventDefault()} className={attempted ? 'profile-validation-attempted' : ''}>
         <fieldset className="profile-editor-fields" disabled={disabled}>
-          {section === 'basic' && (
-            <ProfilePhotoField image={profile.image} preview={photo?.preview}
-              disabled={disabled} onSelect={selectPhoto} />
-          )}
           <ProfileFields
             key={revision}
             section={section}
@@ -190,26 +192,5 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
         </div>
       </form>
     </section>
-  )
-}
-
-function ProfilePhotoField({ image, preview, disabled, onSelect }) {
-  const picker = useRef(null)
-  const action = image && image !== fallbackPhoto ? 'Replace profile photo' : 'Add profile photo'
-  return (
-    <div className="profile-photo-field">
-      <img src={preview || image || fallbackPhoto} alt="Profile photo preview" />
-      <input ref={picker} type="file" hidden disabled={disabled}
-        accept="image/jpeg,image/png,image/webp"
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0]
-          event.currentTarget.value = ''
-          onSelect(file)
-        }}
-      />
-      <button type="button" disabled={disabled} onClick={() => picker.current?.click()}>
-        {action}
-      </button>
-    </div>
   )
 }

@@ -377,28 +377,3 @@
   border: 1px solid var(--profile-error-color);
 }
 .profile-editor .profile-collection-item.has-error { border-color: var(--profile-error-color); }
-
-.profile-editor .profile-photo-field {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.profile-editor .profile-photo-field img {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.profile-editor .profile-photo-field button {
-  min-height: 44px;
-  padding: 8px 16px;
-  border: 1px solid #777;
-  border-radius: 24px;
-  background: transparent;
-  color: #fff;
-  font: inherit;
-  cursor: pointer;
-}

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render as renderTest, screen, waitFor, within } from '@testing-library/react'
 import { toast } from 'react-toastify'
+import { MemoryRouter } from 'react-router-dom'
+
 import { EditProfileContent } from './EditProfileContent'
 import { LocationFields, ProfileDropdown } from './LocationFields'
 import { useProfile } from '../../../context/ProfileContext'
@@ -11,6 +13,8 @@ import {
   uploadFile,
   getCountries,
 } from '../../../action/action'
+
+const render = (element) => renderTest(element, { wrapper: MemoryRouter })
 
 vi.mock('react-toastify', () => ({ toast: { success: vi.fn() } }))
 
@@ -66,14 +70,14 @@ it('keeps a selected profile photo after a failed save and reuses its upload on 
     .mockResolvedValueOnce({ status: true, data: { ...profile, image: url } })
   try {
     const { container, unmount } = render(<EditProfileContent />)
-    const input = container.querySelector('input[type="file"]')
+    const input = container.querySelector('input[type="file"][hidden]')
     const file = new File(['image'], 'profile.png', { type: 'image/png' })
     fireEvent.change(input, { target: { files: [file] } })
     expect(uploadFile).not.toHaveBeenCalled()
     const save = screen.getByRole('button', { name: 'Save', exact: true })
     fireEvent.click(save)
     expect(await screen.findByRole('alert')).toHaveTextContent('Unable to save profile')
-    expect(screen.getByRole('img', { name: 'Profile photo preview' })).toHaveAttribute('src', 'blob:profile-photo')
+    expect(screen.getByAltText('Profile photo preview')).toHaveAttribute('src', 'blob:profile-photo')
 
     fireEvent.click(save)
     await waitFor(() => expect(setProfile).toHaveBeenCalledWith(expect.objectContaining({ image: url })))
@@ -481,7 +485,8 @@ it.each([
   render(<EditProfileContent />)
   fireEvent.click(screen.getByRole('button', { name: section, exact: true }))
   expect(screen.getByRole('heading', { name: title, level: 4 })).toBeVisible()
-  expect(screen.getAllByText(title)).toHaveLength(1)
+  const editor = screen.getByRole('heading', { name: 'Edit Profile', level: 2 }).parentElement
+  expect(within(editor).getAllByText(title)).toHaveLength(1)
   expect(screen.queryByRole('heading', { name: `${section} 1` })).not.toBeInTheDocument()
   if (detail) expect(screen.getByText(detail)).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Edit entry 1' }))

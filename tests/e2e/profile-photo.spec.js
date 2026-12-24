@@ -9,6 +9,7 @@ const image = Buffer.from(
 
 test('Edit Profile adds and replaces a photo after Save and refresh', async ({ page }, info) => {
   const { calls } = await mockApi(page, { image: '', banner_image: '/unchanged-cover.png' })
+  await page.route('**/unchanged-cover.png', route => route.fulfill({ contentType: 'image/png', body: image }))
   const uploads = []
   let signed = 0
   const imageUrl = (index) => new URL('/1436-profile-photo-' + index + '.png', info.project.use.baseURL).href
@@ -25,7 +26,7 @@ test('Edit Profile adds and replaces a photo after Save and refresh', async ({ p
   })
 
   await page.goto('/edit-profile')
-  const photo = page.getByRole('img', { name: 'Profile photo preview', exact: true })
+  const photo = page.getByAltText('Profile photo preview', { exact: true })
   const save = page.getByRole('button', { name: 'Save', exact: true })
   const choosePhoto = async (label, filename) => {
     const chooser = page.waitForEvent('filechooser')
@@ -36,6 +37,7 @@ test('Edit Profile adds and replaces a photo after Save and refresh', async ({ p
 
   await page.getByRole('heading', { name: 'Basic Details' }).waitFor()
   await page.screenshot({ path: info.outputPath('1436-before-selection.png') })
+  await expect(page.locator('.settings-profile-image')).toHaveRole('button')
   await expect(photo).toHaveAttribute('src', placeholder)
   await choosePhoto('Add profile photo', 'first.png')
   expect(uploads).toEqual([])
@@ -50,7 +52,9 @@ test('Edit Profile adds and replaces a photo after Save and refresh', async ({ p
   await expect(photo).toHaveAttribute('src', imageUrl(1))
   expect(uploads).toHaveLength(1)
 
+  await page.getByRole('button', { name: 'Work Experience', exact: true }).click()
   await choosePhoto('Replace profile photo', 'replacement.png')
+  await expect(page.getByRole('heading', { name: 'Basic Details' })).toBeVisible()
   await save.click()
   await expect(photo).toHaveAttribute('src', imageUrl(2))
   await page.reload()

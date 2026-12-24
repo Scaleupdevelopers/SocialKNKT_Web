@@ -87,6 +87,48 @@
   border-radius: 50%;
 }
 
+.settings-profile-image-editable {
+  display: block;
+  overflow: visible;
+  padding: 0;
+  background: #1b1b1b;
+  cursor: pointer;
+}
+
+.settings-profile-image-editable:focus-visible {
+  outline: 2px solid #ff633f;
+  outline-offset: 4px;
+}
+
+.settings-profile-image-editable:disabled {
+  cursor: default;
+}
+
+.settings-profile-edit-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 2px solid #111;
+  border-radius: 50%;
+  background: #303030;
+}
+
+.settings-profile-image .settings-profile-edit-badge img {
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  object-fit: contain;
+}
+
+.settings-profile-image-editable:hover:not(:disabled) .settings-profile-edit-badge {
+  background: #474747;
+}
+
 .settings-profile-details {
   display: flex;
   justify-content: space-between;
