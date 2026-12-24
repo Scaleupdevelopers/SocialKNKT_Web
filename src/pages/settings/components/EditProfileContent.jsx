@@ -1,14 +1,17 @@
 import { LoadingSkeleton } from '../../../components/common/RequestState'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'react-toastify'
 import { normalizeProfile, useProfile } from '../../../context/ProfileContext'
-import { completeProfile, updateProfile } from '../../../action/action'
+import { completeProfile, updateProfile, uploadFile } from '../../../action/action'
 import { sections, collections, createDraft, buildPayload, validateDraft, collectionFieldErrors } from './profileDraft'
 import { ProfileFields } from './ProfileFields'
+import { readAuth } from '../../../utils/helper'
 import { ProfileMediaPosts } from './ProfileMediaPosts'
 import './ProfileEditor.css'
 
 const editorTitles = Object.fromEntries(sections)
+const fallbackPhoto = '/assets/logo_icons/profile_alt.avif'
+const profilePhotoFormats = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 
 export function EditProfileContent() {
   const context = useProfile()
@@ -75,6 +78,11 @@ function ProfileEditor({ profile, isLoading, error, refreshProfile, setProfile, 
 
 function SectionEditor({ section, profile, onSaved, onBusy }) {
   const [draft, setDraft] = useState(() => createDraft(profile, section))
+  const [photo, setPhoto] = useState(null)
+  const uploadedPhoto = useRef(null)
+  useEffect(() => {
+    if (photo) return () => URL.revokeObjectURL(photo.preview)
+  }, [photo])
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const disabled = saving || uploading
@@ -82,6 +90,25 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
   const [attempted, setAttempted] = useState(false)
   const [revision, setRevision] = useState(0)
   const pending = useRef(false)
+
+  function selectPhoto(file) {
+    if (!file) return
+    if (!Object.hasOwn(profilePhotoFormats, file.type)) {
+      setError('Choose a JPG, PNG or WebP profile photo.')
+      return
+    }
+    uploadedPhoto.current = null
+    setPhoto({ file, preview: URL.createObjectURL(file) })
+    setError('')
+  }
+
+  async function uploadPhoto(file) {
+    if (uploadedPhoto.current?.file === file) return uploadedPhoto.current.url
+    const url = await uploadFile(file, profilePhotoFormats[file.type])
+    uploadedPhoto.current = { file, url }
+    return url
+  }
+
   const save = async (event) => {
     event.preventDefault()
     if (pending.current) return
@@ -96,12 +123,20 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
     setSaving(true)
     onBusy(true)
     setError('')
+    const token = readAuth()?.token
     try {
+      const payload = buildPayload(section, draft, profile)
+      if (photo) payload.image = await uploadPhoto(photo.file)
+      if (token !== readAuth()?.token) return
+
       const saveProfile = section === 'pronunciation' ? completeProfile : updateProfile
-      const response = await saveProfile(buildPayload(section, draft, profile))
+      const response = await saveProfile(payload)
+      if (token !== readAuth()?.token) return
       if (response.status !== true || !response.data) throw new Error('Update failed')
       const next = normalizeProfile(response.data)
       onSaved(next)
+      uploadedPhoto.current = null
+      setPhoto(null)
       setDraft(createDraft(next, section))
       setRevision((value) => value + 1)
       setAttempted(false)
@@ -115,6 +150,8 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
     }
   }
   const cancel = () => {
+    uploadedPhoto.current = null
+    setPhoto(null)
     setDraft(createDraft(profile, section))
     setRevision((value) => value + 1)
     setError('')
@@ -125,6 +162,10 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
       {!collections[section] && <h3>{editorTitles[section]}</h3>}
       <form onSubmit={save} noValidate onInvalid={(event) => event.preventDefault()} className={attempted ? 'profile-validation-attempted' : ''}>
         <fieldset className="profile-editor-fields" disabled={disabled}>
+          {section === 'basic' && (
+            <ProfilePhotoField image={profile.image} preview={photo?.preview}
+              disabled={disabled} onSelect={selectPhoto} />
+          )}
           <ProfileFields
             key={revision}
             section={section}
@@ -149,5 +190,26 @@ function SectionEditor({ section, profile, onSaved, onBusy }) {
         </div>
       </form>
     </section>
+  )
+}
+
+function ProfilePhotoField({ image, preview, disabled, onSelect }) {
+  const picker = useRef(null)
+  const action = image && image !== fallbackPhoto ? 'Replace profile photo' : 'Add profile photo'
+  return (
+    <div className="profile-photo-field">
+      <img src={preview || image || fallbackPhoto} alt="Profile photo preview" />
+      <input ref={picker} type="file" hidden disabled={disabled}
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0]
+          event.currentTarget.value = ''
+          onSelect(file)
+        }}
+      />
+      <button type="button" disabled={disabled} onClick={() => picker.current?.click()}>
+        {action}
+      </button>
+    </div>
   )
 }

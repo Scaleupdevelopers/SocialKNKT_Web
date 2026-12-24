@@ -54,6 +54,38 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+it('keeps a selected profile photo after a failed save and reuses its upload on retry', async () => {
+  const url = 'https://example.org/photo.png'
+  const revoke = vi.fn()
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL() { return 'blob:profile-photo' }
+    static revokeObjectURL(value) { revoke(value) }
+  })
+  uploadFile.mockResolvedValueOnce(url)
+  updateProfile.mockRejectedValueOnce(new Error('Offline'))
+    .mockResolvedValueOnce({ status: true, data: { ...profile, image: url } })
+  try {
+    const { container, unmount } = render(<EditProfileContent />)
+    const input = container.querySelector('input[type="file"]')
+    const file = new File(['image'], 'profile.png', { type: 'image/png' })
+    fireEvent.change(input, { target: { files: [file] } })
+    expect(uploadFile).not.toHaveBeenCalled()
+    const save = screen.getByRole('button', { name: 'Save', exact: true })
+    fireEvent.click(save)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to save profile')
+    expect(screen.getByRole('img', { name: 'Profile photo preview' })).toHaveAttribute('src', 'blob:profile-photo')
+
+    fireEvent.click(save)
+    await waitFor(() => expect(setProfile).toHaveBeenCalledWith(expect.objectContaining({ image: url })))
+    expect(uploadFile).toHaveBeenCalledExactlyOnceWith(file, 'png')
+    expect(updateProfile).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:profile-photo'))
+    unmount()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 it('saves and clears pronunciation through the mobile complete-profile contract', async () => {
   const source = {
     ...profile,

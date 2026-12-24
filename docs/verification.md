@@ -1002,3 +1002,9 @@ Unsent text is kept in memory per conversation while Messages is open. Switching
 Run `npm test -- src/pages/chat/Chat.test.jsx` for draft isolation, confirmed send, and account switching with a mocked socket. Run `npm run test:e2e -- tests/e2e/chat-drafts.spec.js` for desktop chat switches and mobile Back to conversations using synthetic inbox data.
 
 The browser regression reproduced the empty composer on desktop and mobile at `ffd1f33`. Before and after captures use mocked inbox data and are under ignored `test-results/1437-before` and `test-results/1437-after`.
+
+## Edit Profile photo (PMS #1436)
+
+Basic Details offers **Add profile photo** for the default avatar and **Replace profile photo** for a saved image. Selecting a JPG, PNG or WebP previews it locally. The existing **Save** action uploads the file and saves its URL via `PUT /api/v1/user/profile`. **Cancel** discards the selection. When the profile save fails after upload, retry uses the completed upload.
+
+Run `npm test -- src/pages/settings/components/EditProfileContent.test.jsx` for failed-save recovery and `npm run test:e2e -- tests/e2e/profile-photo.spec.js` for desktop and mobile add, replace, cancel, and reload checks using synthetic API/storage fixtures. The browser test reproduced the missing control at `264cf0c`. Before and after captures are under ignored `test-results/1436-before` and `test-results/1436-after`.
