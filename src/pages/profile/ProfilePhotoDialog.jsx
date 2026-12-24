@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { toast } from 'react-toastify'
-import { updateProfile } from '../../action/action'
+import { updateBannerImage, updateProfile } from '../../action/action'
 import { ModalShell } from '../../components/modals/ModalShell'
 import { readAuth } from '../../utils/helper'
 import { uploadProfilePhoto } from './profilePhoto'
+import './ProfileAttachmentDialog.css'
 
-export function ProfilePhotoDialog({ photo, authToken, onSaved, onClose }) {
+export function ProfilePhotoDialog({ photo, authToken, onSaved, onClose, isBanner = false }) {
+  const imageLabel = isBanner ? 'cover photo' : 'profile photo'
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const pending = useRef(false)
@@ -29,14 +31,17 @@ export function ProfilePhotoDialog({ photo, authToken, onSaved, onClose }) {
     try {
       uploaded.current ||= await uploadProfilePhoto(photo.file)
       if (!currentSession()) return
-      const response = await updateProfile({ image: uploaded.current })
+      const response = isBanner
+        ? await updateBannerImage(uploaded.current)
+        : await updateProfile({ image: uploaded.current })
       if (!currentSession()) return
-      if (response.status !== true || !response.data?.image) throw new Error('Photo save failed')
-      onSaved(response.data.image)
-      toast.success('Profile photo updated.')
+      const image = isBanner ? response.data?.banner_image : response.data?.image
+      if (response.status !== true || !image) throw new Error('Photo save failed')
+      onSaved(image)
+      toast.success(isBanner ? 'Cover photo updated.' : 'Profile photo updated.')
       onClose()
     } catch {
-      if (currentSession()) setError('Unable to update profile photo. Try Update again.')
+      if (currentSession()) setError(`Unable to update ${imageLabel}. Try Update again.`)
     } finally {
       pending.current = false
       if (active.current) setSaving(false)
@@ -48,11 +53,11 @@ export function ProfilePhotoDialog({ photo, authToken, onSaved, onClose }) {
   }
 
   return createPortal(
-    <ModalShell title="Update profile photo" className="profile-attachment-editor profile-photo-dialog"
+    <ModalShell title={`Update ${imageLabel}`} className="profile-attachment-editor profile-photo-dialog"
       closeIcon="/assets/logo_icons/ci_close-big.svg" onClose={close}>
       <div className="profile-attachment-body">
-        <img className="profile-photo-dialog-preview" src={photo.preview} alt="New profile photo" />
-        {saving && <p className="profile-photo-dialog-status" role="status">Updating profile photo…</p>}
+        <img className={isBanner ? 'profile-photo-dialog-banner' : 'profile-photo-dialog-preview'}
+          src={photo.preview} alt={`New ${imageLabel}`} />
         {error && <p className="profile-attachment-error" role="alert">{error}</p>}
         <div className="profile-attachment-actions">
           <button type="button" disabled={saving} onClick={close}>Cancel</button>

@@ -48,13 +48,6 @@
   cursor: pointer;
 }
 
-.settings-cover-edit input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
 .settings-cover img {
   width: 20px;
   height: 20px;

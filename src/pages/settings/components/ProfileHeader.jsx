@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../context/ProfileContext'
-import { profilePhotoAccept } from '../../profile/profilePhoto'
-import { blockUser, reportUser, uploadFile, updateBannerImage } from '../../../action/action'
+import { ProfilePhotoDialog } from '../../profile/ProfilePhotoDialog'
+import { isProfilePhoto, profilePhotoAccept } from '../../profile/profilePhoto'
+import { blockUser, reportUser } from '../../../action/action'
 import { toast } from 'react-toastify'
 import { ProfileBlockConfirmation } from '../../../components/modals/ProfileBlockConfirmation'
 import { ReportPostModal } from '../../../components/modals/ReportPostModal/ReportPostModal'
@@ -19,10 +20,9 @@ export function ProfileHeader({
   isOtherProfile = false,
   onRelationshipChanged,
 }) {
-  const { profile, isLoading, setProfile, refreshProfile } = useProfile()
+  const { profile, isLoading, setProfile, refreshProfile, authToken } = useProfile()
   const displayedProfile = isOtherProfile ? profileOverride : profile
   const displayedIsLoading = isLoadingOverride ?? isLoading
-  const cover = useProfileBanner(setProfile)
   const actions = useProfileActions({
     displayedProfile,
     profileOverride,
@@ -33,7 +33,8 @@ export function ProfileHeader({
 
   return (
     <>
-      <ProfileCover profile={displayedProfile} isOtherProfile={isOtherProfile} cover={cover} />
+      <ProfileCover key={authToken} profile={displayedProfile} isOtherProfile={isOtherProfile}
+        authToken={authToken} setProfile={setProfile} />
       <ProfileAvatar profile={displayedProfile} editor={isOtherProfile ? null : avatarEditor} />
       <div className="settings-profile-details">
         <ProfileSummary
@@ -175,44 +176,44 @@ function isBlockedByOther(profile, accountId) {
   return Boolean(profile?.blockedBy) && String(profile.blockedBy) !== String(accountId)
 }
 
-function useProfileBanner(setProfile) {
-  const [bannerImage, setBannerImage] = useState(null)
-  const [isBannerUploading, setIsBannerUploading] = useState(false)
-  async function handleBannerChange(event) {
+function ProfileCover({ profile, isOtherProfile, authToken, setProfile }) {
+  const picker = useRef(null)
+  const [photo, setPhoto] = useState(null)
+  useEffect(() => {
+    if (photo) return () => URL.revokeObjectURL(photo.preview)
+  }, [photo])
+
+  function selectCover(event) {
     const file = event.target.files?.[0]
-
-    if (!file || isBannerUploading) return
-    setIsBannerUploading(true)
-    try {
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
-      const bannerUrl = await uploadFile(file, ext)
-      await updateBannerImage(bannerUrl)
-      setBannerImage(bannerUrl)
-      setProfile((current) => (current ? { ...current, banner_image: bannerUrl } : current))
-      toast.success('Banner image updated successfully.')
-    } catch (error) {
-      toast.error(error.message || 'Unable to update banner image.')
-    } finally {
-      setIsBannerUploading(false)
+    event.target.value = ''
+    if (!file) return
+    if (!isProfilePhoto(file)) {
+      toast.error('Choose a JPG, PNG or WebP cover photo.')
+      return
     }
+    setPhoto({ file, preview: URL.createObjectURL(file) })
   }
-  return { bannerImage, handleBannerChange }
-}
 
-function ProfileCover({ profile, isOtherProfile, cover }) {
-  const image = cover.bannerImage || profile?.banner_image
+  function updateCover(image) {
+    setProfile((current) => current ? { ...current, banner_image: image } : current)
+  }
+
+  const image = profile?.banner_image
   return (
     <div className="settings-cover">
       {image && <img className="settings-cover-image" src={image} alt="Profile banner" />}
       {!isOtherProfile && (
-        <label className="settings-cover-edit" aria-label="Edit cover photo">
-          <img src="/assets/logo_icons/edit_icon.svg" alt="" />
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            onChange={cover.handleBannerChange}
-          />
-        </label>
+        <>
+          <input ref={picker} type="file" hidden accept={profilePhotoAccept} onChange={selectCover} />
+          <button className="settings-cover-edit" type="button" aria-label="Edit cover photo"
+            disabled={!profile || !authToken} onClick={() => picker.current?.click()}>
+            <img src="/assets/logo_icons/edit_icon.svg" alt="" />
+          </button>
+          {photo && (
+            <ProfilePhotoDialog isBanner photo={photo} authToken={authToken}
+              onSaved={updateCover} onClose={() => setPhoto(null)} />
+          )}
+        </>
       )}
     </div>
   )
@@ -231,7 +232,7 @@ function ProfileAvatar({ profile, editor }) {
 
   return (
     <>
-      <input ref={picker} type="file" hidden disabled={editor.disabled}
+      <input ref={picker} type="file" aria-label="Profile photo" hidden disabled={editor.disabled}
         accept={profilePhotoAccept}
         onChange={(event) => {
           const file = event.currentTarget.files?.[0]

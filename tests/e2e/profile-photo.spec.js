@@ -123,8 +123,9 @@ test('My Profile updates its avatar in place and shows progress until the save i
 
   await update.click()
   try {
-    await expect(dialog.getByRole('status')).toHaveText('Updating profile photo…')
     await expect(dialog.getByRole('button', { name: 'Updating…' })).toBeDisabled()
+    await expect(dialog.getByText('Updating', { exact: false })).toHaveCount(1)
+    await page.screenshot({ path: info.outputPath('1436-avatar-updating.png') })
     await expect(avatar.locator('img').first()).toHaveAttribute('src', placeholder)
   } finally {
     finishSave()
@@ -142,4 +143,72 @@ test('My Profile updates its avatar in place and shows progress until the save i
   await page.goto('/profile?userId=' + other)
   await expect(page.getByRole('heading', { name: 'Sample Member', level: 1 })).toBeVisible()
   await expect(page.locator('.settings-profile-image')).not.toHaveRole('button')
+})
+
+
+test('My Profile previews and saves a cover photo without reloading', async ({ page }, info) => {
+  const previous = '/1436-previous-cover.png'
+  const saved = new URL('/1436-new-cover.png', info.project.use.baseURL).href
+  await mockApi(page, { banner_image: previous })
+  await page.route('**/api/v1/upload/sign?*', route => route.fulfill({
+    json: { status: true, data: saved + '?test=signature' },
+  }))
+  let uploads = 0
+  await page.route('**/1436-*-cover.png*', route => {
+    if (route.request().method() === 'PUT') {
+      uploads++
+      return route.fulfill({ status: 200, body: '' })
+    }
+    return route.fulfill({ contentType: 'image/png', body: image })
+  })
+  let finishSave
+  const waitForSave = new Promise(resolve => { finishSave = resolve })
+  const writes = []
+  await page.route('**/api/v1/user/update-banner-image', async route => {
+    writes.push(route.request().postDataJSON())
+    await waitForSave
+    return route.fulfill({ json: { status: true, data: { banner_image: saved } } })
+  })
+
+  await page.goto('/profile')
+  const banner = page.getByRole('img', { name: 'Profile banner', exact: true })
+  await expect(banner).toHaveAttribute('src', previous)
+  await page.screenshot({ path: info.outputPath('1436-cover-before-selection.png') })
+  let mainNavigations = 0
+  page.on('framenavigated', frame => {
+    if (frame === page.mainFrame()) mainNavigations++
+  })
+  const dialog = page.getByRole('dialog', { name: 'Update cover photo' })
+  const chooseCover = async () => {
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Edit cover photo', exact: true }).click()
+    await (await chooser).setFiles({
+      name: 'cover.png', mimeType: 'image/png', buffer: image,
+    })
+    await expect(dialog.getByAltText('New cover photo')).toHaveAttribute('src', /^blob:/, { timeout: 2500 })
+  }
+  try {
+    await chooseCover()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    expect(uploads).toBe(0)
+    expect(writes).toEqual([])
+    await expect(banner).toHaveAttribute('src', previous)
+    await chooseCover()
+    await dialog.getByRole('button', { name: 'Update', exact: true }).click()
+    await expect.poll(() => writes.length).toBe(1)
+    await expect(dialog.getByRole('button', { name: 'Updating…' })).toBeDisabled()
+    await expect(dialog.getByText('Updating', { exact: false })).toHaveCount(1)
+    await expect(banner).toHaveAttribute('src', previous)
+    await page.screenshot({ path: info.outputPath('1436-cover-updating.png') })
+  } finally {
+    finishSave()
+  }
+  await expect(dialog).toBeHidden()
+  await expect(banner).toHaveAttribute('src', saved)
+  await expect.poll(() => banner.evaluate(element => element.naturalWidth)).toBeGreaterThan(0)
+  await expect(page.getByRole('button', { name: 'Edit cover photo', exact: true })).toBeFocused()
+  expect(mainNavigations).toBe(0)
+  expect(uploads).toBe(1)
+  expect(writes).toEqual([{ banner_image: saved }])
+  await page.screenshot({ path: info.outputPath('1436-cover-updated.png') })
 })

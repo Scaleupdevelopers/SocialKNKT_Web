@@ -1,0 +1,60 @@
+.community-modal.profile-attachment-editor {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: clamp(16px, 4vw, 28px);
+}
+
+.profile-attachment-editor .community-modal-heading { gap: 12px; }
+.profile-attachment-editor .community-modal-heading button { flex-shrink: 0; }
+.profile-attachment-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+
+.profile-attachment-error {
+  margin: 0;
+  color: #ffb6a6;
+  font-size: 13px;
+}
+
+.profile-attachment-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.profile-attachment-actions button {
+  min-height: 44px;
+  margin: 0;
+  padding: 8px;
+  border-radius: 24px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.profile-attachment-actions button:first-child {
+  border: 1px solid #bbb;
+  background: transparent;
+  color: #fff;
+}
+
+.profile-attachment-editor button:disabled { opacity: .55; cursor: default; }
+
+.community-modal.profile-photo-dialog {
+  max-width: 420px;
+}
+
+.profile-photo-dialog-preview {
+  width: min(180px, 45vw);
+  aspect-ratio: 1;
+  justify-self: center;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.profile-photo-dialog-banner {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3;
+  border-radius: 8px;
+  object-fit: cover;
+}

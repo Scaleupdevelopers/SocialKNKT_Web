@@ -69,8 +69,8 @@ it('keeps a selected profile photo after a failed save and reuses its upload on 
   updateProfile.mockRejectedValueOnce(new Error('Offline'))
     .mockResolvedValueOnce({ status: true, data: { ...profile, image: url } })
   try {
-    const { container, unmount } = render(<EditProfileContent />)
-    const input = container.querySelector('input[type="file"][hidden]')
+    const { unmount } = render(<EditProfileContent />)
+    const input = screen.getByLabelText('Profile photo', { exact: true })
     const file = new File(['image'], 'profile.png', { type: 'image/png' })
     fireEvent.change(input, { target: { files: [file] } })
     expect(uploadFile).not.toHaveBeenCalled()
