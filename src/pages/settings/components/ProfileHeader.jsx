@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../context/ProfileContext'
+import { profilePhotoAccept } from '../../profile/profilePhoto'
 import { blockUser, reportUser, uploadFile, updateBannerImage } from '../../../action/action'
 import { toast } from 'react-toastify'
 import { ProfileBlockConfirmation } from '../../../components/modals/ProfileBlockConfirmation'
@@ -33,7 +34,7 @@ export function ProfileHeader({
   return (
     <>
       <ProfileCover profile={displayedProfile} isOtherProfile={isOtherProfile} cover={cover} />
-      <ProfileAvatar profile={displayedProfile} editor={editProfile && !isOtherProfile ? avatarEditor : null} />
+      <ProfileAvatar profile={displayedProfile} editor={isOtherProfile ? null : avatarEditor} />
       <div className="settings-profile-details">
         <ProfileSummary
           profile={displayedProfile}
@@ -231,7 +232,7 @@ function ProfileAvatar({ profile, editor }) {
   return (
     <>
       <input ref={picker} type="file" hidden disabled={editor.disabled}
-        accept="image/jpeg,image/png,image/webp"
+        accept={profilePhotoAccept}
         onChange={(event) => {
           const file = event.currentTarget.files?.[0]
           event.currentTarget.value = ''

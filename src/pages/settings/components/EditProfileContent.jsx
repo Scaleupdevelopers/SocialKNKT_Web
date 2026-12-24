@@ -2,16 +2,16 @@ import { LoadingSkeleton } from '../../../components/common/RequestState'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'react-toastify'
 import { normalizeProfile, useProfile } from '../../../context/ProfileContext'
-import { completeProfile, updateProfile, uploadFile } from '../../../action/action'
+import { completeProfile, updateProfile } from '../../../action/action'
 import { sections, collections, createDraft, buildPayload, validateDraft, collectionFieldErrors } from './profileDraft'
 import { ProfileFields } from './ProfileFields'
 import { ProfileHeader } from './ProfileHeader'
 import { readAuth } from '../../../utils/helper'
 import { ProfileMediaPosts } from './ProfileMediaPosts'
+import { invalidProfilePhoto, isProfilePhoto, uploadProfilePhoto } from '../../profile/profilePhoto'
 import './ProfileEditor.css'
 
 const editorTitles = Object.fromEntries(sections)
-const profilePhotoFormats = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 
 export function EditProfileContent() {
   const context = useProfile()
@@ -28,8 +28,8 @@ function ProfileEditor({ profile, isLoading, error, refreshProfile, setProfile, 
 
   function selectPhoto(file) {
     if (!file) return
-    if (!Object.hasOwn(profilePhotoFormats, file.type)) {
-      toast.error('Choose a JPG, PNG or WebP profile photo.')
+    if (!isProfilePhoto(file)) {
+      toast.error(invalidProfilePhoto)
       return
     }
     setPhoto({ file, preview: URL.createObjectURL(file) })
@@ -109,7 +109,7 @@ function SectionEditor({ section, profile, onSaved, onBusy, photo, onPhotoCleare
 
   async function uploadPhoto(file) {
     if (uploadedPhoto.current?.file === file) return uploadedPhoto.current.url
-    const url = await uploadFile(file, profilePhotoFormats[file.type])
+    const url = await uploadProfilePhoto(file)
     uploadedPhoto.current = { file, url }
     return url
   }

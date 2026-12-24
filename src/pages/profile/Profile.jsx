@@ -1,6 +1,7 @@
 import { PostImage } from '../../components/common/PostImage'
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { toast } from 'react-toastify'
 import { Header } from '../../layouts/Header'
 import { CreatePost } from '../home/Home'
 import { PostCard } from '../home/components/PostCard'
@@ -25,6 +26,8 @@ import { assertActiveSession, useCachedList } from '../../utils/useCachedList'
 import { AutoLoadMore, LoadingSkeleton } from '../../components/common/RequestState'
 
 import { ProfileMediaModal } from './ProfileMediaModal'
+import { ProfilePhotoDialog } from './ProfilePhotoDialog'
+import { invalidProfilePhoto, isProfilePhoto } from './profilePhoto'
 import { ProfileAttachmentEditor } from './ProfileAttachmentEditor'
 import { ProfileAttachmentDeleteButton, ProfileAttachmentRemoval } from './ProfileAttachmentRemoval'
 import { savedFlicksKey, useFeed, useFeedItems } from '../../utils/feedQueries'
@@ -166,6 +169,24 @@ export function Profile() {
 
 function ProfileView({ context, viewedUserId, isOwnProfile }) {
   const [activeTab, setActiveTab] = useState('all')
+  const [photo, setPhoto] = useState(null)
+  useEffect(() => {
+    if (photo) return () => URL.revokeObjectURL(photo.preview)
+  }, [photo])
+
+  function selectPhoto(file) {
+    if (!file) return
+    if (!isProfilePhoto(file)) {
+      toast.error(invalidProfilePhoto)
+      return
+    }
+    setPhoto({ file, preview: URL.createObjectURL(file) })
+  }
+
+  function updatePhoto(image) {
+    context.setProfile((profile) => profile ? { ...profile, image } : profile)
+  }
+
   const client = useQueryClient()
   const signal = useContext(SessionQuerySignal)
   const remote = useQuery({
@@ -205,8 +226,13 @@ function ProfileView({ context, viewedUserId, isOwnProfile }) {
           profileOverride={displayed}
           isLoadingOverride={loading}
           isOtherProfile={!isOwnProfile}
+          avatarEditor={isOwnProfile ? { disabled: !displayed, onSelect: selectPhoto } : null}
           onRelationshipChanged={refresh}
         />
+        {photo && isOwnProfile && (
+          <ProfilePhotoDialog photo={photo} authToken={context.authToken}
+            onSaved={updatePhoto} onClose={() => setPhoto(null)} />
+        )}
         {error && (
           <div role="alert">
             Unable to load profile.{' '}

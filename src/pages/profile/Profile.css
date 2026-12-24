@@ -301,6 +301,24 @@
 
 .profile-attachment-editor button:disabled { opacity: .55; cursor: default; }
 
+.community-modal.profile-photo-dialog {
+  max-width: 420px;
+}
+
+.profile-photo-dialog-preview {
+  width: min(180px, 45vw);
+  aspect-ratio: 1;
+  justify-self: center;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.profile-photo-dialog-status {
+  margin: 0;
+  text-align: center;
+}
+
+
 .community-modal.profile-attachment-removal {
   box-sizing: border-box;
   max-height: calc(100dvh - 32px);
