@@ -128,7 +128,7 @@
 
 .report-post-modal .community-gradient-button:disabled {
   opacity: 0.6;
-  cursor: wait;
+  cursor: not-allowed;
 }
 
 @media (max-width: 640px) {

@@ -1292,12 +1292,21 @@ test('Search reports another member’s post from the three-dot menu (#1435)', a
   await post.screenshot({ path: info.outputPath('1435-search-report-menu.png') })
   await report.click()
   const dialog = page.getByRole('dialog', { name: 'Report Post' })
-  await dialog.getByRole('radio', { name: 'Spam or misleading content' }).check()
-  await dialog.getByRole('button', { name: 'Post', exact: true }).click()
+  const submit = dialog.getByRole('button', { name: 'Post', exact: true })
+  await dialog.screenshot({ path: info.outputPath('1439-no-reason.png') })
+  await expect(submit).toBeDisabled()
+  await dialog.getByRole('radio', { name: 'Other', exact: true }).check()
+  const description = dialog.getByRole('textbox', { name: 'Report description' })
+  await expect(submit).toBeDisabled()
+  await description.fill('   ')
+  await expect(submit).toBeDisabled()
+  await description.fill('  Synthetic explanation  ')
+  await expect(submit).toBeEnabled()
+  await submit.click()
   await expect(dialog).toBeHidden()
   expect(calls.find(call => call.path === 'user/post/report')?.body).toEqual({
     postId,
-    description: 'Spam or misleading content',
+    description: 'Synthetic explanation',
   })
 
   const ownPost = results.getByRole('article').filter({ hasText: 'My own QA test image' })

@@ -78,9 +78,18 @@ it('reports a user with required trimmed description, retains failure draft and 
   expect(reportUser).toHaveBeenCalledTimes(2)
 })
 
-it.each(['Post', 'Thread'])('preserves %s reason and Other defaults', async (contentLabel) => {
+it.each(['Post', 'Thread'])('requires a valid reason before submitting a %s report', async (contentLabel) => {
   const close = vi.fn()
   render(<ReportPostModal postId="post" contentLabel={contentLabel} onClose={close} />)
+  const submit = screen.getByRole('button', { name: 'Post' })
+  expect(submit).toBeDisabled()
+  fireEvent.click(screen.getByLabelText('Other'))
+  const description = screen.getByRole('textbox', { name: 'Report description' })
+  expect(description).toBeRequired()
+  fireEvent.change(description, { target: { value: '   ' } })
+  expect(submit).toBeDisabled()
+  fireEvent.click(submit)
+  expect(reportPost).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('radio', { name: 'Harassment or bullying' }))
   fireEvent.click(screen.getByRole('button', { name: 'Post' }))
   await waitFor(() => expect(close).toHaveBeenCalledOnce())
@@ -179,10 +188,16 @@ it('cancels a report without sending and returns focus to the profile menu', () 
   expect(screen.getByRole('button', { name: 'More profile actions' })).toHaveFocus()
 })
 
-it('preserves the default Post Other fallback', async () => {
-  render(<ReportPostModal postId="post" onClose={vi.fn()} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Post' }))
-  await waitFor(() => expect(reportPost).toHaveBeenCalledWith('post', 'Other'))
+it('sends the trimmed Other explanation exactly once', async () => {
+  const close = vi.fn()
+  render(<ReportPostModal postId="post" onClose={close} />)
+  fireEvent.click(screen.getByLabelText('Other'))
+  const description = screen.getByRole('textbox', { name: 'Report description' })
+  fireEvent.change(description, { target: { value: '  Test explanation  ' } })
+  const submit = screen.getByRole('button', { name: 'Post' })
+  act(() => { submit.click(); submit.click() })
+  await waitFor(() => expect(close).toHaveBeenCalledOnce())
+  expect(reportPost).toHaveBeenCalledExactlyOnceWith('post', 'Test explanation')
 })
 
 it('opens an anchored connection menu and closes on Escape or outside click', async () => {
