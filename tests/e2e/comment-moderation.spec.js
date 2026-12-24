@@ -80,3 +80,25 @@ for (const surface of surfaces) {
     expect(reports.size).toBe(1)
   })
 }
+
+test('a post with one comment and one reply uses singular labels (#1438)', async ({ page }, info) => {
+  await mockApi(page)
+  await page.route(`**/user/post/${postId}`, route => route.fulfill({ json: {
+    status: true, data: { id: postId, userId: me, description: 'Count example', commentCount: 1 },
+  } }))
+  await page.route('**/user/post/comment?*', route => route.fulfill({ json: {
+    status: true, totalCount: 1,
+    data: [{ id: 'parent', userId: other, comment: 'Sample comment', commentReplies: 1 }],
+  } }))
+  await page.route('**/user/post/comment/reply?*', route => route.fulfill({ json: {
+    status: true, totalCount: 1, data: [{ id: 'child', userId: me, comment: 'Sample reply' }],
+  } }))
+  await page.goto(`/home?postId=${postId}`)
+  const comments = page.getByRole('button', { name: '1 Comment', exact: true })
+  await comments.screenshot({ path: info.outputPath('1438-comment-count.png') })
+  await comments.click()
+  const replies = page.getByRole('button', { name: 'View 1 Reply', exact: true })
+  await replies.screenshot({ path: info.outputPath('1438-reply-count.png') })
+  await replies.click()
+  await expect(page.getByText('Sample reply', { exact: true })).toBeVisible()
+})

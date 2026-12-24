@@ -935,6 +935,14 @@ On Home, **Report** appears in the top-right three-dot menu for another member�
 
 Search post cards in **All** and **Posts** use the same three-dot menu as Home. The bottom row contains **Like**, **Comments**, and **Share**. The Playwright check tagged `#1435` verifies the action row, opens **Report**, submits through the mocked endpoint, and checks the owner’s **Delete Post** menu. The extra action was reproduced at `f01ce30`. Synthetic captures are under ignored `test-results/1435-local` and `test-results/1435-after`.
 
+### Media visibility, report validation and comment counts (#1434, #1439, #1438)
+
+Media search uses the signed-in viewer’s results. For a Personal image, check that an unconnected viewer receives an empty Media result and an unavailable post detail. With an accepted Personal connection, the same viewer should receive the image and open the post. The backend routes passed both cases against disposable local MongoDB at revision `190a7f0`. The Search component regression checks that a connection change clears the cached thumbnail while results reload.
+
+In Search, open another member’s post menu and choose **Report**. **Post** stays disabled until a reason is selected. **Other** requires an explanation containing more than whitespace. Submitting sends the trimmed explanation once. In post detail, one comment displays **1 Comment** and one reply displays **View 1 Reply**. Opening the latter shows the reply.
+
+Run `npm run test:e2e -- --grep 'Search reports another member|a post with one comment'` for both browser profiles. The before and after runs use synthetic API responses. Local captures for frontend base `29acb69` are under `test-results/1438-1439-before` and `test-results/1438-1439-after`.
+
 ### KNKTFund layout and scrolling (#1313)
 
 KNKTFund scrolls below the shared header and adapts to the available width. The Playwright check named `KNKTFund fits the viewport and scrolls to the last paragraph` uses the local route with mocked authentication. It verifies mouse-wheel scrolling at 1440 × 600, touch scrolling at 390 × 700, keyboard Home and End, and horizontal fit down to 320 px. The last paragraph was clipped before the fix and fully visible after scrolling on both profiles. Synthetic screenshots are under ignored `test-results/1313-before` and `test-results/1313-after`.

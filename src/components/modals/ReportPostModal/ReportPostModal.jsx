@@ -30,17 +30,14 @@ export function ReportPostModal({
     if (!submitLock.current) onClose()
   }
 
-  function getDescription() {
-    if (descriptionOnly) return description.trim()
-    if (selectedReason === 'Other') return description.trim() || 'Other'
-    return selectedReason || 'Other'
-  }
+  const reportDescription = descriptionOnly || selectedReason === 'Other'
+    ? description.trim()
+    : selectedReason
 
   async function handleSubmit() {
     if (!postId || submitLock.current) return
-    const reportDescription = getDescription()
     if (!reportDescription) {
-      setError('Enter a description to report this user.')
+      if (descriptionOnly) setError('Enter a description to report this user.')
       return
     }
 
@@ -66,8 +63,9 @@ export function ReportPostModal({
       className={`report-post-modal${descriptionOnly ? ' report-user-modal' : ''}`}
     >
       <p className="report-question">
-        Why are you reporting this {descriptionOnly ? contentLabel.toLowerCase() : contentLabel}
-        ?
+        {descriptionOnly
+          ? `Why are you reporting this ${contentLabel.toLowerCase()}?`
+          : `Select a reason for reporting this ${contentLabel.toLowerCase()}.`}
       </p>
       <ReportFields
         descriptionOnly={descriptionOnly}
@@ -87,7 +85,7 @@ export function ReportPostModal({
         className="community-gradient-button"
         type="button"
         onClick={handleSubmit}
-        disabled={isSubmitting || (contentLabel === 'User' && !descriptionOnly && !selectedReason)}
+        disabled={isSubmitting || (!descriptionOnly && !reportDescription)}
       >
         {isSubmitting ? 'Reporting...' : contentLabel === 'User' || descriptionOnly ? 'Report' : 'Post'}
       </button>
@@ -113,6 +111,8 @@ function ReportFields({
               <input
                 name="report-reason"
                 type="radio"
+                required
+                disabled={isSubmitting}
                 checked={selectedReason === reason}
                 onChange={() => setSelectedReason(reason)}
               />
@@ -124,12 +124,12 @@ function ReportFields({
       {(descriptionOnly || selectedReason === 'Other') && (
         <textarea
           aria-label="Report description"
-          required={descriptionOnly}
+          required
           disabled={isSubmitting}
           aria-invalid={!!error}
           aria-describedby={error ? 'report-error' : undefined}
           className="report-description"
-          placeholder="Describe..."
+          placeholder="Describe your reason (required)"
           value={description}
           onChange={(event) => setDescription(event.target.value)}
         />
