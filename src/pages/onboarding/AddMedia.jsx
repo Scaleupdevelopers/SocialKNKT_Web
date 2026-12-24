@@ -1,6 +1,7 @@
+import config from '../../utils/config'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { createPost, getAllMyFeed, updateBannerImage, updateProfile, uploadFile } from '../../action/action'
+import { createPost, getAllMyFeed, updateBannerImage, updateProfile, uploadFile, uploadPrivatePostImage } from '../../action/action'
 import { useProfile } from '../../context/ProfileContext'
 import { ContentPhotos } from './ContentPhotos'
 import './AddMedia.css'
@@ -87,7 +88,7 @@ function MediaSetup({ context }) {
       previous.status = 'saved'
       return
     }
-    const media = await upload(item.file)
+    const media = config.PRIVATE_POST_IMAGES ? await uploadPrivatePostImage(item.file) : await upload(item.file)
     if (!mounted.current) return
     // Mark before sending: a lost response does not prove the post was not created.
     const record = { status: 'uncertain', media }

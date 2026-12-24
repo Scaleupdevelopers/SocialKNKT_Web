@@ -1,3 +1,4 @@
+import { PostImage } from '../../components/common/PostImage'
 import {
   createContext,
   useContext,
@@ -263,8 +264,8 @@ function SearchMediaItem({ item }) {
       {(isFlick || item.mediaType === 'video') && !item.thumbnail ? (
         <video src={item.media} muted playsInline preload="metadata" />
       ) : (
-        <img
-          src={item.thumbnail || item.media}
+        <PostImage
+          src={item.mediaType === 'image' ? item.media || item.thumbnail : item.thumbnail || item.media}
           alt={item.description || `Post by ${name}`}
         />
       )}

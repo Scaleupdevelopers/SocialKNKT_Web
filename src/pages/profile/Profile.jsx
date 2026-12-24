@@ -1,3 +1,4 @@
+import { PostImage } from '../../components/common/PostImage'
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Header } from '../../layouts/Header'
@@ -139,7 +140,7 @@ function ProfileMediaImage({ src, alt }) {
     )
   }
 
-  return <img src={src} alt={alt} onError={() => setHasError(true)} />
+  return <PostImage src={src} alt={alt} onError={() => setHasError(true)} />
 }
 
 function profileIdentity(profile) {
@@ -693,7 +694,7 @@ function MediaContent({ profile, isOwnProfile, viewedUserId }) {
             >
               ×
             </button>
-            <img src={previewImage} alt="Preview" />
+            <PostImage src={previewImage} alt="Preview" />
           </div>
         </div>
       )}

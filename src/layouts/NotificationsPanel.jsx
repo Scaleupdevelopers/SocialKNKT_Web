@@ -1,3 +1,4 @@
+import { PostImage } from '../components/common/PostImage'
 import { connectionAcceptanceOptions } from './connectionAcceptanceOptions'
 import { notificationDate, NotificationTime } from './NotificationTime'
 import { answerHeaderConnection } from './answerHeaderConnection'
@@ -81,10 +82,11 @@ function NotificationAvatars({ person, secondary }) {
 }
 
 function NotificationThumbnail({ item }) {
-  const source = item.mediaThumbnail || (item.mediaType === 'image' ? item.media : '')
+  const postImage = item.mediaType === 'image' ? item.media : ''
+  const source = postImage?.startsWith('/private-post-image/') ? postImage : item.mediaThumbnail || postImage
   const [failedSource, setFailedSource] = useState('')
   if (!source || source === failedSource) return null
-  return <img className="notification-thumbnail" src={source} alt=""
+  return <PostImage className="notification-thumbnail" src={source} alt=""
     onError={() => setFailedSource(source)} />
 }
 

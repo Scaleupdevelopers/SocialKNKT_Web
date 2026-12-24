@@ -1,3 +1,4 @@
+import { PostImage } from '../../common/PostImage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './CommentsModal.css'
 import {
@@ -402,7 +403,7 @@ function CommentMedia({ post }) {
             aria-label="Thread video preview"
           />
         ) : (
-          <img src={preview} alt="Post" />
+          <PostImage src={preview} alt="Post" />
         ))}
     </div>
   )
@@ -1025,7 +1026,8 @@ function removeCommentTree(items, commentId) {
 }
 
 function getMediaPreview(post) {
-  const url = post.thumbnail || post.media || post.image || ''
+  const preview = post.media?.startsWith('/private-post-image/') ? post.media : post.thumbnail || post.media
+  const url = preview || post.image || ''
   if (!url) return ''
 
   try {

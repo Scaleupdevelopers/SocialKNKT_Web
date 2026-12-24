@@ -8,6 +8,7 @@ import {
   request,
   readAuth,
 } from '../utils/helper'
+import config from '../utils/config'
 
 //------------------|| USER AUTH ||------------------//
 
@@ -495,6 +496,38 @@ export async function uploadFile(
     clearTimeout(timeout)
   }
   return response.data.split('?')[0]
+}
+
+const privateImagePath = /^\/private-post-image\/[a-f0-9]{24}\/[a-f0-9]{32}\.(jpg|jpeg|png|webp|gif)$/
+
+export async function getPrivatePostImage(path, signal) {
+  const token = readAuth()?.token
+  if (!token || !privateImagePath.test(path)) throw new Error('Image unavailable.')
+  const response = await fetch(config.API_URL + path, {
+    headers: { Authorization: 'Bearer ' + token },
+    signal,
+    redirect: 'error',
+    credentials: 'omit',
+    cache: 'no-store',
+  })
+  if (!response.ok || !response.headers.get('Content-Type')?.startsWith('image/')) {
+    throw new Error('Image unavailable.')
+  }
+  return response.blob()
+}
+
+export async function uploadPrivatePostImage(file) {
+  const { data } = await postRequest('private-post-image/upload', { contentType: file.type })
+  const form = new FormData()
+  for (const [key, value] of Object.entries(data.fields)) form.append(key, value)
+  form.append('file', file)
+  const response = await fetch(data.url, {
+    method: 'POST',
+    body: form,
+    signal: AbortSignal.timeout(120000),
+  })
+  if (!response.ok) throw new Error('Unable to upload file. Please try again.')
+  return data.media
 }
 
 //------------------|| SEARCH ||------------------//

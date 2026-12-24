@@ -1,3 +1,4 @@
+import { PostImage } from '../../../components/common/PostImage'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { ReportPostModal } from '../../../components/modals/ReportPostModal/ReportPostModal'
 import { CommentsModal } from '../../../components/modals/CommentsModal/CommentsModal'
@@ -569,7 +570,7 @@ function PostMedia({ post, mediaUrl, mediaAlt, deferMedia }) {
     )
   }
 
-  return <img className="post-image" src={mediaUrl} alt={mediaAlt} loading={loading} />
+  return <PostImage className="post-image" src={mediaUrl} alt={mediaAlt} loading={loading} />
 }
 
 function isVideoMedia(post) {

@@ -986,3 +986,11 @@ Run `npm run test:e2e -- tests/e2e/loading.spec.js --grep 'keeps rows steady on 
 The cross opens an anchored dropdown with a spinner and **Loading connection…** while the profile request loads. Repeat clicks or taps leave the pending request active. Escape and interaction outside the dropdown dismiss it. When the response arrives, the available connection options replace the loading row in the same position. Failed or incomplete responses dismiss the dropdown and show a toast so the user can reopen it.
 
 Run `npm run test:e2e -- tests/e2e/loading.spec.js --grep 'opens the cross menu|keeps rows steady on refresh'`. The browser checks hold the profile response and exercise repeat clicks or taps, loading, opening, closing, and retry after a failure with synthetic data. Captures are under ignored `test-results/connections-dropdown-before-64ea8e6` and `test-results/connections-dropdown-after`.
+
+## Private post images (PMS #1447)
+
+The web app requests private post images with its current session and releases the browser object URL on logout, account change or unmount. The rendering path supports private images even while the opt-in upload flag `VITE_PRIVATE_POST_IMAGES` is unset. Existing published URLs still use their current rendering path. Enable private web image uploads only after storage and compatible readers are ready. The backend README owns the bucket, legacy-object revocation and rollout procedure.
+
+Run `npm test -- src/components/common/PostImage.test.jsx` and `npm run test:e2e -- tests/e2e/private-post-image.spec.js`. Browser coverage uses synthetic data on desktop and mobile to check rendering and logout. Backend integration covers current audience authorization with private storage mocked.
+
+Local verification on `codex/bug-fixes-2026-12-24` passed 521 frontend unit tests, the production build, two Chrome viewport checks, and 16 backend integration tests using a disposable MongoDB replica set and mocked image storage. Browser captures are under ignored `test-results/private-post-image-*`. Legacy storage access and the dev rollout were outside these local checks.

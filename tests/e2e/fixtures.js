@@ -2,7 +2,7 @@ export const me = '111111111111111111111111'
 export const other = '222222222222222222222222'
 export const relationId = '333333333333333333333333'
 export const postId = '444444444444444444444444'
-export async function mockApi(page, profileOverrides = {}) {
+export async function mockApi(page, profileOverrides = {}, { seedSession = true } = {}) {
   const calls = []
   let profile = {
     id: me,
@@ -38,7 +38,7 @@ export async function mockApi(page, profileOverrides = {}) {
     professionalConnection: false,
     isRequested: false,
   }
-  await page.addInitScript(
+  if (seedSession) await page.addInitScript(
     ({ me }) =>
       localStorage.setItem(
         'socialknkt_auth',

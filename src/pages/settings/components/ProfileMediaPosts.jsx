@@ -1,3 +1,4 @@
+import { PostImage } from '../../../components/common/PostImage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { patchFeedPost } from '../../../utils/feedQueries'
@@ -157,7 +158,7 @@ function MediaTile({ item, disabled, onOpen }) {
 }
 
 function MediaPreview({ item, controls = false }) {
-  if (item.mediaType === 'image') return <img src={item.media} alt="" onError={(event) => {
+  if (item.mediaType === 'image') return <PostImage src={item.media} alt="" onError={(event) => {
     const image = event.currentTarget
     const fallback = '/assets/logo_icons/post_card_img.svg'
     if (image.getAttribute('src') !== fallback) image.src = fallback

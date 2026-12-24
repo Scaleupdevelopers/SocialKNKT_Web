@@ -1,4 +1,5 @@
-import { createPost, uploadFile } from '../../action/action'
+import config from '../../utils/config'
+import { createPost, uploadFile, uploadPrivatePostImage } from '../../action/action'
 import { readAuth } from '../../utils/helper'
 import { createPdfThumbnail } from '../../utils/pdfThumbnail'
 
@@ -25,6 +26,10 @@ export async function publishComposerPost({ profileType, description, file, link
 async function uploadComposerMedia(file, link) {
   if (link.trim()) return { media: link.trim(), thumbnail: link.trim() }
   if (!file) return {}
+
+  if (config.PRIVATE_POST_IMAGES && file.type.startsWith('image/')) {
+    return { media: await uploadPrivatePostImage(file) }
+  }
 
   const media = await uploadFile(file)
   const extension = file.name.split('.').pop().toLowerCase()
