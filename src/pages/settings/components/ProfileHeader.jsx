@@ -207,13 +207,29 @@ function useHeaderPhoto(setProfile, field, invalidMessage) {
 
 function ProfileCover({ profile, isOtherProfile, authToken, setProfile, disabled }) {
   const picker = useRef(null)
+  const [savedCover, setSavedCover] = useState(null)
+  useEffect(() => {
+    if (savedCover) return () => URL.revokeObjectURL(savedCover.preview)
+  }, [savedCover])
   const { photo, selectPhoto, updatePhoto, close } = useHeaderPhoto(
     setProfile, 'banner_image', 'Choose a JPG, PNG or WebP cover photo.',
   )
+  function applyCover(image) {
+    setSavedCover({ image, preview: URL.createObjectURL(photo.file) })
+    updatePhoto(image)
+  }
+
   const image = profile?.banner_image
+  const preview = savedCover?.image === image ? savedCover?.preview : null
   return (
     <div className="settings-cover">
-      {image && <img className="settings-cover-image" src={image} alt="Profile banner" />}
+      {image && (
+        <img key={image} className="settings-cover-image" src={image} alt="Profile banner"
+          hidden={Boolean(preview)} onLoad={() => {
+            if (preview) setSavedCover((current) => current === savedCover ? null : current)
+          }} />
+      )}
+      {preview && <img className="settings-cover-image" src={preview} alt="Profile banner" />}
       {!isOtherProfile && (
         <>
           <input ref={picker} type="file" hidden disabled={disabled} accept={profilePhotoAccept} onChange={selectPhoto} />
@@ -223,7 +239,7 @@ function ProfileCover({ profile, isOtherProfile, authToken, setProfile, disabled
           </button>
           {photo && (
             <ProfilePhotoDialog isBanner photo={photo} authToken={authToken}
-              onSaved={updatePhoto} onClose={close} />
+              onSaved={applyCover} onClose={close} />
           )}
         </>
       )}

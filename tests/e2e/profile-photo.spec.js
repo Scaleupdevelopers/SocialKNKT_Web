@@ -165,10 +165,17 @@ for (const [route, label] of [['/profile', 'My Profile'], ['/edit-profile', 'Edi
       json: { status: true, data: saved + '?test=signature' },
     }))
     let uploads = 0
-    await page.route('**/1436-*-cover.png*', route => {
+    let finishImage
+    let remoteRequested = false
+    const waitForImage = new Promise(resolve => { finishImage = resolve })
+    await page.route('**/1436-*-cover.png*', async route => {
       if (route.request().method() === 'PUT') {
         uploads++
         return route.fulfill({ status: 200, body: '' })
+      }
+      if (route.request().url() === saved) {
+        remoteRequested = true
+        await waitForImage
       }
       return route.fulfill({ contentType: 'image/png', body: image })
     })
@@ -216,7 +223,15 @@ for (const [route, label] of [['/profile', 'My Profile'], ['/edit-profile', 'Edi
     } finally {
       finishSave()
     }
-    await expect(dialog).toBeHidden()
+    try {
+      await expect(dialog).toBeHidden()
+      await expect.poll(() => remoteRequested).toBe(true)
+      await page.screenshot({ path: info.outputPath('1436-cover-waiting-for-download.png') })
+      await expect(banner).toHaveAttribute('src', /^blob:/, { timeout: 2500 })
+      await expect.poll(() => banner.evaluate(element => element.naturalWidth)).toBeGreaterThan(0)
+    } finally {
+      finishImage()
+    }
     await expect(banner).toHaveAttribute('src', saved)
     await expect.poll(() => banner.evaluate(element => element.naturalWidth)).toBeGreaterThan(0)
     await expect(page.getByRole('button', { name: 'Edit cover photo', exact: true })).toBeFocused()
