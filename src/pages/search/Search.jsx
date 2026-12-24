@@ -210,7 +210,7 @@ function SearchFeedback({ loading, error, kind, count, onRetry }) {
 function SearchResult({ kind, item, onDeleted }) {
   if (kind === 'people') return <SearchPerson item={item} />
   if (kind === 'media') return <SearchMediaItem item={item} />
-  return <PostCard post={item} onDeleted={onDeleted} />
+  return <PostCard post={item} onDeleted={onDeleted} reportInMenu />
 }
 function SearchPerson({ item }) {
   const id = entityId(item)

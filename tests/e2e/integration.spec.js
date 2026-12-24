@@ -1256,6 +1256,56 @@ test('Search All and Posts find text-only captions without showing them in Media
   await expect(page.getByText('No media found.')).toBeVisible()
 })
 
+test('Search reports another member’s post from the three-dot menu (#1435)', async ({ page }, info) => {
+  const { calls } = await mockApi(page)
+  const query = 'QA test image'
+  await page.route('**/user/search?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const data = params.get('type') === 'feeds' && params.get('q') === query ? [
+      {
+        _id: postId, userId: other, fname: 'SK', lname: 'Aman Two', description: query,
+        mediaType: 'image', media: '/assets/logo_icons/profile_alt.avif',
+      },
+      { _id: relationId, userId: me, fname: 'Test', description: 'My own QA test image' },
+    ] : []
+    return route.fulfill({ json: { status: true, data } })
+  })
+
+  await page.goto('/home')
+  await page.getByLabel('Search', { exact: true }).click()
+  const search = page.getByLabel('Search people, posts and media')
+  await search.fill(query)
+  await search.press('Enter')
+
+  const results = page.getByRole('region', { name: 'Posts', exact: true })
+  const post = results.getByRole('article').filter({ has: page.getByText(query, { exact: true }) })
+  const actions = post.locator('.post-actions').getByRole('button')
+  await expect(actions).toHaveText(['0 Like', '0 Comments', 'Share'])
+  await page.getByRole('navigation', { name: 'Result categories' })
+    .getByRole('button', { name: 'Posts', exact: true }).click()
+  await expect(page).toHaveURL(/type=posts$/)
+  await expect(actions).toHaveText(['0 Like', '0 Comments', 'Share'])
+
+  await post.getByRole('button', { name: 'More options' }).click()
+  const report = post.getByRole('menuitem', { name: 'Report', exact: true })
+  await expect(report).toBeVisible()
+  await post.screenshot({ path: info.outputPath('1435-search-report-menu.png') })
+  await report.click()
+  const dialog = page.getByRole('dialog', { name: 'Report Post' })
+  await dialog.getByRole('radio', { name: 'Spam or misleading content' }).check()
+  await dialog.getByRole('button', { name: 'Post', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  expect(calls.find(call => call.path === 'user/post/report')?.body).toEqual({
+    postId,
+    description: 'Spam or misleading content',
+  })
+
+  const ownPost = results.getByRole('article').filter({ hasText: 'My own QA test image' })
+  await ownPost.getByRole('button', { name: 'More options' }).click()
+  await expect(ownPost.getByRole('menuitem', { name: 'Delete Post' })).toBeVisible()
+  await expect(ownPost.getByRole('menuitem', { name: 'Report' })).toHaveCount(0)
+})
+
 test('Media search finds a Flick by caption and opens its video', async ({ page }, info) => {
   await mockApi(page)
   const caption = 'flicks test 5'

@@ -931,6 +931,10 @@ Home post detail uses the same gradient-outline style as KNKT’s **Back to Thre
 
 On Home, **Report** appears in the top-right three-dot menu for another member’s post. The action row contains **Like**, **Comments**, and **Share**. The Playwright check named `Home reports another member’s post from the three-dot menu` covers dismissal by clicking outside, submission through the mocked report endpoint, and the owner's **Delete Post** menu. Chrome desktop and emulated iPhone 13 reproduced the extra action before the fix and passed after it. Synthetic screenshots are under ignored `test-results/1312-before` and `test-results/1312-after`.
 
+### Search post reporting (#1435)
+
+Search post cards in **All** and **Posts** use the same three-dot menu as Home. The bottom row contains **Like**, **Comments**, and **Share**. The Playwright check tagged `#1435` verifies the action row, opens **Report**, submits through the mocked endpoint, and checks the owner’s **Delete Post** menu. The extra action was reproduced at `f01ce30`. Synthetic captures are under ignored `test-results/1435-local` and `test-results/1435-after`.
+
 ### KNKTFund layout and scrolling (#1313)
 
 KNKTFund scrolls below the shared header and adapts to the available width. The Playwright check named `KNKTFund fits the viewport and scrolls to the last paragraph` uses the local route with mocked authentication. It verifies mouse-wheel scrolling at 1440 × 600, touch scrolling at 390 × 700, keyboard Home and End, and horizontal fit down to 320 px. The last paragraph was clipped before the fix and fully visible after scrolling on both profiles. Synthetic screenshots are under ignored `test-results/1313-before` and `test-results/1313-after`.
