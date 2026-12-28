@@ -63,16 +63,19 @@ function ProfilePostSkeleton() {
   )
 }
 
-function ProfileEmptyPostsState({ isOwnProfile }) {
+function ProfileEmptyPostsState({ isOwnProfile, postCount }) {
+  const hasUnavailablePosts = !isOwnProfile && postCount > 0
   return (
     <div className="empty-feed-state profile-empty-posts-state">
       <img src="/assets/logo_icons/empty-posts.webp" alt="" />
-      <h2>No posts yet</h2>
-      <p>
-        {isOwnProfile
-          ? 'You haven’t shared any posts yet.'
-          : 'This user hasn’t shared any posts yet.'}
-      </p>
+      <h2>{hasUnavailablePosts ? 'No posts available to you' : 'No posts yet'}</h2>
+      {!hasUnavailablePosts && (
+        <p>
+          {isOwnProfile
+            ? 'You haven’t shared any posts yet.'
+            : 'This user hasn’t shared any posts yet.'}
+        </p>
+      )}
     </div>
   )
 }
@@ -352,7 +355,7 @@ function ProfilePostList({ profile, isOwnProfile, viewedUserId, postType }) {
     <>
       {list.loading && !posts.length && <ProfilePostSkeleton />}
       {!list.loading && !list.error && !posts.length && (
-        <ProfileEmptyPostsState isOwnProfile={isOwnProfile} />
+        <ProfileEmptyPostsState isOwnProfile={isOwnProfile} postCount={profile.postCount} />
       )}
       {posts.map((post) => (
         <PostCard

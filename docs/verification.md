@@ -1038,3 +1038,7 @@ Run `npm run test:e2e -- tests/e2e/integration.spec.js -g '#1448'` for desktop a
 ## Blank comments (PMS #1441)
 
 The shared comments composer disables **Send** for an empty or whitespace-only draft and enables it once the draft has text. The Playwright check tagged `#1441` uses an owned synthetic post and a mocked comment endpoint to verify both disabled states, successful submission of trimmed text, and the return to a disabled button after the input clears. The enabled blank button was reproduced at `6c45f6b`. Synthetic captures are under ignored `test-results/2026-12-28-three-bugs` and `test-results/1441-after`.
+
+## Other profile post availability (PMS #1445)
+
+When another profile reports a positive post count and the current post list is empty, **All** and **Posts** show **No posts available to you**. The displayed count still comes from the profile endpoint. The browser check tagged `#1445` verifies the message, the Media empty state, a visible post after an accepted Personal connection, and the zero-count empty state with synthetic API data. The mismatch was reproduced at `a6fab16`. Synthetic captures are under ignored `test-results/1445-after`.

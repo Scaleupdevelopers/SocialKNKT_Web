@@ -1150,6 +1150,49 @@ test('duplicate connection request shows backend toast without inline error', as
   await page.screenshot({ path: info.outputPath('connection-error-toast.png'), fullPage: true })
 })
 
+test('other profile explains when no posts are available to the viewer (#1445)', async ({ page }, info) => {
+  await mockApi(page)
+  let totalPosts = 1
+  let hasPersonalConnection = false
+  await page.route('**/user/profile/get-other-user-profile', route => route.fulfill({ json: {
+    status: true, data: {
+      id: other, fname: 'QA', lname: 'Personal', username: 'qa_personal', profileType: 1,
+      postCount: totalPosts, personalConnection: hasPersonalConnection ? relationId : null,
+    },
+  } }))
+  await page.route('**/user/post/get-all-other-user-post', route => route.fulfill({ json: {
+    status: true, data: hasPersonalConnection
+      ? [{ id: postId, userId: other, fname: 'QA', mediaType: 'text', description: 'Visible Personal post' }]
+      : [],
+  } }))
+
+  await page.goto('/profile?userId=' + other)
+  const postCount = page.locator('.settings-stats strong').first()
+  const visiblePosts = page.getByRole('region', { name: 'Profile posts', exact: true })
+  const empty = visiblePosts.getByRole('heading', { name: 'No posts available to you', exact: true })
+  await expect(postCount).toHaveText('1')
+  await expect(empty).toBeVisible()
+  await page.getByRole('button', { name: 'Posts', exact: true }).click()
+  await expect(empty).toBeVisible()
+  await expect(visiblePosts.getByText('This user hasn’t shared any posts yet.')).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('1445-no-viewable-posts.png') })
+
+  await page.getByRole('button', { name: 'Media', exact: true }).click()
+  await expect(page.getByText('No media or flicks available yet.', { exact: true })).toBeVisible()
+  await expect(postCount).toHaveText('1')
+
+  hasPersonalConnection = true
+  await page.reload()
+  await expect(visiblePosts.getByText('Visible Personal post', { exact: true })).toBeVisible()
+  await expect(empty).toHaveCount(0)
+
+  totalPosts = 0
+  hasPersonalConnection = false
+  await page.reload()
+  await expect(postCount).toHaveText('0')
+  await expect(visiblePosts.getByText('This user hasn’t shared any posts yet.', { exact: true })).toBeVisible()
+})
+
 test('accepted private profile loads mobile audience API and locks unaccepted filter', async ({ page }, info) => {
   const { calls } = await mockApi(page)
   const contentCalls = []
