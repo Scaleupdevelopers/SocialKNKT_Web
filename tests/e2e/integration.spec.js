@@ -964,6 +964,42 @@ test('Forgot Password validates the email and keeps API diagnostics out of the U
   expect(otpRequests).toEqual([{ email: 'qa+reset@example.com' }, { email: 'qa+reset@example.com' }])
 })
 
+test('Forgot Password distinguishes a missing account from an OTP send failure', async ({ page }, info) => {
+  await mockApi(page, {}, { seedSession: false })
+  const deliveryError = 'Mail transport failed.'
+  const requests = []
+  await page.route('**/api/v1/forget-password/send-otp', (route) => {
+    const { email } = route.request().postDataJSON()
+    requests.push(email)
+    if (email === 'missing@example.test') {
+      return route.fulfill({ json: { status: false, message: 'User not found with email' } })
+    }
+    return route.fulfill({ status: 400, json: { status: false, message: deliveryError } })
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Forgot Password?' }).click()
+  const email = page.getByLabel('Email Id', { exact: true })
+  const submit = page.getByRole('button', { name: 'Submit', exact: true })
+  const retry = page.getByRole('alert').filter({ hasText: 'Unable to send the verification code. Please try again.' })
+
+  await email.fill('missing@example.test')
+  await submit.click()
+  const noAccount = page.getByRole('alert').filter({ hasText: 'No account found for this email.' })
+  await expect(noAccount).toBeVisible()
+  await expect(retry).toHaveCount(0)
+  await expect(page).toHaveURL(/\/forgot-password$/)
+  await page.screenshot({ path: info.outputPath('forgot-password-account-not-found.png'), fullPage: true })
+
+  await email.fill('delivery-failure@example.test')
+  await submit.click()
+  await expect(retry).toBeVisible()
+  await expect(page.getByText(deliveryError, { exact: true })).toHaveCount(0)
+  await expect(page).toHaveURL(/\/forgot-password$/)
+  await expect(submit).toBeEnabled()
+  expect(requests).toEqual(['missing@example.test', 'delivery-failure@example.test'])
+})
+
 test('contact form offers email composition without displaying the mailbox or draft instructions', async ({
   page,
 }, info) => {

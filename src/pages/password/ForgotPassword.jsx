@@ -34,8 +34,12 @@ export function ForgotPassword() {
         toast.success(response.message || 'OTP sent successfully.')
         navigate('/verify-code', { state: { email: normalizedEmail } })
       }
-    } catch {
-      toast.error('Unable to send the verification code. Please try again.')
+    } catch (error) {
+      toast.error(
+        error.message === 'User not found with email'
+          ? 'No account found for this email.'
+          : 'Unable to send the verification code. Please try again.',
+      )
     } finally {
       setIsSubmitting(false)
     }

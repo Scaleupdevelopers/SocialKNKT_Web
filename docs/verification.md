@@ -1032,9 +1032,11 @@ The banner switches to the selected file as soon as the cover API confirms the s
 
 ## Forgot Password email validation (PMS #1448)
 
-A blank or malformed email shows an error below the email field before the browser requests a code. A valid email is trimmed and lowercased before submission. A failed request shows a generic retry message, and a successful request opens the code-entry page.
+A blank or malformed email shows an error below the email field before the browser requests a code. A valid email is trimmed and lowercased before submission. The API response for no verified account shows **No account found for this email.** Other send failures show the generic retry message. A successful request opens the code-entry page.
 
 Run `npm run test:e2e -- tests/e2e/integration.spec.js -g '#1448'` for desktop and mobile checks with a mocked OTP endpoint. The check verifies zero requests for invalid input, a safe message for a rejected request, and navigation after a successful retry. The original diagnostic was reproduced with the local backend at frontend revision `10b8aaf`. Synthetic browser captures are under ignored `test-results/1448-local` and `test-results/1448-after`.
+
+Run the browser check matching `Forgot Password distinguishes` for the account-not-found and delivery-error responses. Chrome captures are under ignored `test-results/forgot-password-account-before` and `test-results/forgot-password-account-after`.
 
 ## Blank comments (PMS #1441)
 
