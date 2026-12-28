@@ -15,6 +15,7 @@ vi.mock('../../action/action', () => ({
 vi.mock('../../context/ProfileContext', () => ({ useProfile: vi.fn() }))
 const profile = { id: 'me', bio: 'Keep bio', website: 'https://example.com' }
 const setProfile = vi.fn()
+const refreshProfile = vi.fn()
 const photo = new File(['photo'], 'photo.png', { type: 'image/png' })
 const banner = new File(['banner'], 'banner.jpg', { type: 'image/jpeg' })
 function setup() {
@@ -32,7 +33,8 @@ function choose(label, file) {
 }
 beforeEach(() => {
   vi.resetAllMocks()
-  useProfile.mockReturnValue({ profile, setProfile })
+  useProfile.mockReturnValue({ profile, setProfile, refreshProfile })
+  refreshProfile.mockResolvedValue(profile)
   vi.stubGlobal(
     'URL',
     Object.assign(URL, {
@@ -61,6 +63,7 @@ it('saves profile and banner through existing actions preserving unrelated field
     image: 'https://example.com/photo.png',
   })
   expect(updateBannerImage).toHaveBeenCalledWith('https://example.com/banner.jpg')
+  expect(refreshProfile).not.toHaveBeenCalled()
   await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2))
 })
 it('retries partial failure without reuploading or resaving the completed photo', async () => {
@@ -172,10 +175,13 @@ it('retries a failed upload without republishing completed posts', async () => {
   fireEvent.click(screen.getByText('Continue'))
   await screen.findByRole('alert')
   expect(createPost).toHaveBeenCalledTimes(1)
+  expect(refreshProfile).not.toHaveBeenCalled()
   fireEvent.click(screen.getByText('Continue'))
   await screen.findByText('Home destination')
   expect(createPost).toHaveBeenCalledTimes(2)
   expect(uploadFile).toHaveBeenCalledTimes(3)
+  expect(refreshProfile).toHaveBeenCalledExactlyOnceWith()
+  expect(refreshProfile).toHaveBeenCalledAfter(createPost)
 })
 it('reconciles a lost post response without ever repeating the create request', async () => {
   createPost.mockRejectedValueOnce(new Error('timeout'))

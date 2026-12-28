@@ -564,6 +564,10 @@ Synthetic screenshots: ignored test-results/integration-onboarding-con-*/content
 Build/lint pass with existing warnings. Physical mobile and live publishing are
 not tested. Independent review found an Escape handling issue, fixed with regression.
 
+### Onboarding profile post count (PMS #1444)
+
+After selected content photos publish, onboarding refreshes the signed-in profile before navigating to Home. The post count comes from the profile endpoint. The Playwright check tagged `#1444` uses synthetic upload and API responses and verifies that both posts and **2 Posts** appear on first opening My Profile. The stale count was reproduced at frontend revision `f0b9bf2`. Synthetic captures are under ignored `test-results/1444-local` and `test-results/1444-after`.
+
 Signup content UI correction (2026-11-30): read-only Chrome Figma inspection of
 563:652 confirms 667px preview width, 48px padding, 24px gaps, 8px radius and
 #1C1C1C surface. Upload field 563:684 uses #858585 at 4%, #777 border at 0.5px,

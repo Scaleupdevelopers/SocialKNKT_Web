@@ -3079,6 +3079,60 @@ test('onboarding content preview publishes separate photos and safely retries up
   expect(new Set(posts.map(post => post.media)).size).toBe(2)
 })
 
+test('onboarding two content photos updates the Profile post count without reloading (#1444)', async ({ page }, info) => {
+  await mockApi(page)
+  const posts = []
+  const profileReads = []
+  const captions = ['First onboarding photo', 'Second onboarding photo']
+  const buffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')
+  let signed = 0
+  await page.route('**/user/profile/get-my-profile', route => {
+    profileReads.push(posts.length)
+    return route.fulfill({ json: { status: true, data: {
+      id: me, fname: 'QA', lname: 'Onboarding', postCount: posts.length,
+    } } })
+  })
+  await page.route('**/upload/sign?*', route => route.fulfill({ json: {
+    status: true, data: new URL('/1444-synthetic/' + ++signed + '.png?signature=test', info.project.use.baseURL).href,
+  } }))
+  await page.route('**/1444-synthetic/**', route => route.request().method() === 'PUT'
+    ? route.fulfill({ status: 200, body: '' })
+    : route.fulfill({ contentType: 'image/png', body: buffer }))
+  await page.route('**/user/post', route => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    const post = {
+      ...route.request().postDataJSON(), _id: String(posts.length + 1).padStart(24, '0'),
+      userId: me, fname: 'QA', lname: 'Onboarding', createdAt: new Date().toISOString(),
+    }
+    posts.push(post)
+    return route.fulfill({ json: { status: true, data: post } })
+  })
+  await page.route('**/user/post/get-my-all-post?*', route => route.fulfill({ json: { status: true, data: posts } }))
+
+  await page.goto('/add-media')
+  const continueButton = page.getByRole('button', { name: 'Continue', exact: true })
+  await expect(continueButton).toBeEnabled()
+  await page.getByLabel('Content photos').setInputFiles(captions.map((_, index) => ({
+    name: `onboarding-${index}.png`, mimeType: 'image/png', buffer,
+  })))
+  const dialog = page.getByRole('dialog', { name: 'Post' })
+  await dialog.getByLabel('Caption').fill(captions[0])
+  await dialog.getByLabel('Next photo').click()
+  await dialog.getByLabel('Caption').fill(captions[1])
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await continueButton.click()
+  await expect(page).toHaveURL(/\/home$/)
+
+  await page.getByRole('navigation', { name: 'Primary navigation' })
+    .getByRole('button', { name: 'Profile', exact: true }).click()
+  const feed = page.getByRole('region', { name: 'Profile posts', exact: true })
+  for (const caption of captions) await expect(feed.getByText(caption, { exact: true })).toBeVisible()
+  await expect(page.locator('.settings-stats').getByText('2 Posts', { exact: true })).toBeVisible()
+  expect(posts.map(post => post.description)).toEqual(captions)
+  expect([...new Set(profileReads)]).toEqual([0, 2])
+  await page.screenshot({ path: info.outputPath('1444-two-posts-without-reload.png') })
+})
+
 test('onboarding work education location and media persist through the full route sequence', async ({ page }) => {
   const { calls } = await mockApi(page)
   for (const [path, data] of [
