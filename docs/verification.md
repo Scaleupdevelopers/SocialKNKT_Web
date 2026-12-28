@@ -1053,3 +1053,9 @@ The **Send question** button requires a Unicode letter or number. The question d
 The acceptance choices in Connection Requests, Notifications, and the profile connection manager describe which of each other’s posts the connection lets users see. Single-audience requests in the header panels still offer only the requested choice. The current acceptance status values and post visibility rules still apply.
 
 Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep '#1440|notification panel groups|three-dot action menus share'` for local desktop Chrome and mobile emulation with synthetic requests. The checks cover visible descriptions, keyboard focus, and the submitted Both status. Run `npm test -- src/components/modals/ConnectionManager.test.jsx src/layouts/NotificationsPanel.test.jsx` for the profile and notification cases. Synthetic captures show the labels-only menu at `cf5ba9d` under ignored `test-results/1440-before` and the updated menus under `test-results/1440-after`.
+
+## Sign Up required field validation (PMS #1472)
+
+Submitting an empty registration shows an inline error for each missing required field and for unchecked Terms and conditions. Each error is associated with its input for assistive technology. Correcting an input clears its error. The regular registration form still requires passwords, and social registration keeps its passwordless flow.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep '#1472'` in local Chrome with synthetic APIs. It covers the empty form, the terms-only failure, and the valid transition to verification on desktop and mobile. Run `npm test -- src/pages/signup/AuthFlow.test.jsx` for the existing authentication paths. Chrome screenshots are under ignored `test-results/1472-before` for the Dev baseline (`a71a6a1`) and `test-results/1472-after` for the local fix.

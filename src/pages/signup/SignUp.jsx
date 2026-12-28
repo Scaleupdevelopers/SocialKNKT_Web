@@ -17,14 +17,25 @@ function initialSignupValues(profile = {}) {
   return { ...values, gender: profile.gender || 'male', password: '', confirmPassword: '' }
 }
 
-function signupRequiredFields(values, isSocialSignup, termsAccepted) {
+const requiredMessages = {
+  fname: 'First name is required.',
+  lname: 'Last name is required.',
+  username: 'Username is required.',
+  dob: 'Birth date is required.',
+  phone: 'Phone number is required.',
+  password: 'Password is required.',
+  confirmPassword: 'Confirm your password.',
+}
+
+function signupRequiredErrors(values, isSocialSignup, termsAccepted) {
   const fields = ['fname', 'lname', 'username', 'dob', 'phone']
   if (!isSocialSignup) fields.push('password', 'confirmPassword')
-  return {
-    ...Object.fromEntries(fields.map((field) => [field, !values[field]])),
-    email: !values.email.trim(),
-    terms: !termsAccepted,
-  }
+  const errors = Object.fromEntries(
+    fields.filter((field) => !values[field]).map((field) => [field, requiredMessages[field]]),
+  )
+  if (!values.email.trim()) errors.email = 'Email address is required.'
+  if (!termsAccepted) errors.terms = 'Accept the Terms and conditions to continue.'
+  return errors
 }
 
 function signupPayload(values, isSocialSignup, socialProfile) {
@@ -126,16 +137,11 @@ export function SignUp() {
   const handleSubmit = async (event) => {
     event.preventDefault()
 
-    const { password, confirmPassword, phone } = formValues
-    const requiredFields = signupRequiredFields(formValues, isSocialSignup, termsAccepted)
+    const { password, confirmPassword } = formValues
+    const requiredErrors = signupRequiredErrors(formValues, isSocialSignup, termsAccepted)
 
-    if (Object.values(requiredFields).some(Boolean)) {
-      setFieldErrors(requiredFields)
-      return
-    }
-
-    if (!phone) {
-      toast.error('Phone number is required.')
+    if (Object.keys(requiredErrors).length) {
+      setFieldErrors(requiredErrors)
       return
     }
 
@@ -187,7 +193,7 @@ export function SignUp() {
               placeholder="Enter your First Name"
               value={formValues.fname}
               onChange={handleChange}
-              hasError={fieldErrors.fname}
+              errorMessage={fieldErrors.fname}
             />
             <SignupField
               name="lname"
@@ -195,7 +201,7 @@ export function SignUp() {
               placeholder="Enter your Last Name"
               value={formValues.lname}
               onChange={handleChange}
-              hasError={fieldErrors.lname}
+              errorMessage={fieldErrors.lname}
             />
             <SignupField
               name="username"
@@ -204,7 +210,6 @@ export function SignUp() {
               value={formValues.username}
               onChange={handleChange}
               onBlur={handleUserCheck}
-              hasError={fieldErrors.username}
               errorMessage={fieldErrors.username}
             />
             <SignupField
@@ -215,7 +220,7 @@ export function SignUp() {
               value={formValues.email}
               onChange={handleChange}
               onBlur={handleUserCheck}
-              hasError={fieldErrors.email}
+              errorMessage={fieldErrors.email}
             />
             <SignupField
               name="dob"
@@ -224,22 +229,25 @@ export function SignUp() {
               placeholder="mm/dd/yyyy"
               value={formValues.dob}
               onChange={handleChange}
-              hasError={fieldErrors.dob}
+              errorMessage={fieldErrors.dob}
             />
-            <label
-              className={`signup-field ${fieldErrors.phone ? 'has-error' : ''}`}
-              htmlFor="signup-phone"
-            >
-              <span>Number</span>
+            <div className={`signup-field ${fieldErrors.phone ? 'has-error' : ''}`}>
+              <label htmlFor="signup-phone">Number</label>
               <PhoneInput
+                id="signup-phone"
                 international
                 defaultCountry="US"
                 name="phone"
                 value={formValues.phone}
                 onChange={(value) => handleChange('phone', value || '')}
                 placeholder="Enter your number"
+                aria-invalid={Boolean(fieldErrors.phone)}
+                aria-describedby={fieldErrors.phone ? 'signup-phone-error' : undefined}
               />
-            </label>
+              {fieldErrors.phone && (
+                <small id="signup-phone-error" className="signup-field-error">{fieldErrors.phone}</small>
+              )}
+            </div>
           </div>
 
           <fieldset className="gender-field">
@@ -269,7 +277,7 @@ export function SignUp() {
                 label="Password"
                 value={formValues.password}
                 onChange={handleChange}
-                hasError={fieldErrors.password}
+                errorMessage={fieldErrors.password}
                 showPassword={showPassword}
                 onToggle={() => setShowPassword((value) => !value)}
               />
@@ -278,29 +286,36 @@ export function SignUp() {
                 label="Confirm Password"
                 value={formValues.confirmPassword}
                 onChange={handleChange}
-                hasError={fieldErrors.confirmPassword}
+                errorMessage={fieldErrors.confirmPassword}
                 showPassword={showConfirmPassword}
                 onToggle={() => setShowConfirmPassword((value) => !value)}
               />
             </div>
           )}
 
-          <label className={`terms-checkbox ${fieldErrors.terms ? 'has-error' : ''}`}>
-            <input
-              type="checkbox"
-              checked={termsAccepted}
-              onChange={(event) => {
-                setTermsAccepted(event.target.checked)
-                setFieldErrors((errors) => ({ ...errors, terms: false }))
-              }}
-            />
-            <span>
-              I accept the{' '}
-              <a href="/terms" target="_blank" rel="noopener noreferrer">
-                <strong>Terms and conditions.</strong>
-              </a>
-            </span>
-          </label>
+          <div className="signup-terms">
+            <label className={`terms-checkbox ${fieldErrors.terms ? 'has-error' : ''}`}>
+              <input
+                type="checkbox"
+                checked={termsAccepted}
+                aria-invalid={Boolean(fieldErrors.terms)}
+                aria-describedby={fieldErrors.terms ? 'signup-terms-error' : undefined}
+                onChange={(event) => {
+                  setTermsAccepted(event.target.checked)
+                  setFieldErrors((errors) => ({ ...errors, terms: false }))
+                }}
+              />
+              <span>
+                I accept the{' '}
+                <a href="/terms" target="_blank" rel="noopener noreferrer">
+                  <strong>Terms and conditions.</strong>
+                </a>
+              </span>
+            </label>
+            {fieldErrors.terms && (
+              <small id="signup-terms-error" className="signup-field-error">{fieldErrors.terms}</small>
+            )}
+          </div>
 
           <button className="signup-submit" type="submit" disabled={isSubmitting}>
             {isSubmitting ? 'Creating Account...' : 'Sign Up'}
@@ -319,37 +334,44 @@ function SignupField({
   value,
   onChange,
   onBlur,
-  hasError,
   errorMessage,
 }) {
+  const id = `signup-${name}`
   return (
-    <label className={`signup-field ${hasError ? 'has-error' : ''}`}>
-      <span>{label}</span>
+    <div className={`signup-field ${errorMessage ? 'has-error' : ''}`}>
+      <label htmlFor={id}>{label}</label>
       <input
+        id={id}
         name={name}
         type={type}
         placeholder={placeholder}
         value={value}
         onChange={(event) => onChange(name, event.target.value)}
         onBlur={onBlur}
+        aria-invalid={Boolean(errorMessage)}
+        aria-describedby={errorMessage ? `${id}-error` : undefined}
         required
       />
-      {errorMessage && <small className="signup-field-error">{errorMessage}</small>}
-    </label>
+      {errorMessage && <small id={`${id}-error`} className="signup-field-error">{errorMessage}</small>}
+    </div>
   )
 }
 
-function PasswordField({ name, label, value, onChange, hasError, showPassword, onToggle }) {
+function PasswordField({ name, label, value, onChange, errorMessage, showPassword, onToggle }) {
+  const id = `signup-${name}`
   return (
-    <label className={`signup-field ${hasError ? 'has-error' : ''}`}>
-      <span>{label}</span>
+    <div className={`signup-field ${errorMessage ? 'has-error' : ''}`}>
+      <label htmlFor={id}>{label}</label>
       <div className="signup-password-input">
         <input
+          id={id}
           name={name}
           type={showPassword ? 'text' : 'password'}
           placeholder={label}
           value={value}
           onChange={(event) => onChange(name, event.target.value)}
+          aria-invalid={Boolean(errorMessage)}
+          aria-describedby={errorMessage ? `${id}-error` : undefined}
           required
         />
         <button type="button" aria-label="Toggle password visibility" onClick={onToggle}>
@@ -360,6 +382,7 @@ function PasswordField({ name, label, value, onChange, hasError, showPassword, o
           </svg>
         </button>
       </div>
-    </label>
+      {errorMessage && <small id={`${id}-error`} className="signup-field-error">{errorMessage}</small>}
+    </div>
   )
 }

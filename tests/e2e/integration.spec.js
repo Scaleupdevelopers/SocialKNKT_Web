@@ -832,6 +832,57 @@ test('chat history and offline recovery render', async ({ page }, info) => {
 
   await page.screenshot({ path: info.outputPath('chat-after.png'), fullPage: true })
 })
+test('Sign Up explains empty required fields and unchecked terms (#1472)', async ({ page }, info) => {
+  const { calls } = await mockApi(page, {}, { seedSession: false })
+  await page.route('**/api/v1/user/signup', route => route.fulfill({ json: {
+    status: true, data: { id: me, email: 'signup@example.test' },
+  } }))
+  const signupRequest = (call) => call.path === 'user/signup' && call.method === 'POST'
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Register Now', exact: true }).click()
+  const submit = page.getByRole('button', { name: 'Sign Up', exact: true })
+  const terms = page.getByRole('checkbox', { name: /I accept the Terms and conditions/i })
+  const fields = [
+    ['First Name', 'First name is required.', 'Test'],
+    ['Last Name', 'Last name is required.', 'Member'],
+    ['User Name', 'Username is required.', 'signup-qa'],
+    ['Email address', 'Email address is required.', 'signup@example.test'],
+    ['Birth date', 'Birth date is required.', '1998-08-21'],
+    ['Number', 'Phone number is required.', '+12025550123'],
+    ['Password', 'Password is required.', 'Synthetic-password1!'],
+    ['Confirm Password', 'Confirm your password.', 'Synthetic-password1!'],
+  ]
+  const termsError = 'Accept the Terms and conditions to continue.'
+  await expect(page.locator('.signup-field-error')).toHaveCount(0)
+  await submit.click()
+  for (const [name, message] of fields) {
+    const field = page.getByLabel(name, { exact: true })
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+    await expect(field).toHaveAccessibleDescription(message)
+    await expect(page.getByText(message, { exact: true })).toBeVisible()
+  }
+  await expect(terms).toHaveAccessibleDescription(termsError)
+  await expect(page.getByText(termsError, { exact: true })).toBeVisible()
+  expect(calls.filter(signupRequest)).toHaveLength(0)
+  await page.screenshot({ path: info.outputPath('1472-empty-signup-errors.png'), fullPage: true })
+
+  for (const [name, message, value] of fields) {
+    await page.getByLabel(name, { exact: true }).fill(value)
+    await expect(page.getByText(message, { exact: true })).toHaveCount(0)
+  }
+  await submit.click()
+  await expect(page.locator('.signup-field-error')).toHaveCount(1)
+  await expect(page.getByText(termsError, { exact: true })).toBeVisible()
+  expect(calls.filter(signupRequest)).toHaveLength(0)
+
+  await terms.check()
+  await expect(page.getByText(termsError, { exact: true })).toHaveCount(0)
+  const successfulRequest = page.waitForRequest('**/api/v1/user/signup')
+  await submit.click()
+  expect((await successfulRequest).postDataJSON()).toMatchObject({ email: 'signup@example.test' })
+  await expect(page).toHaveURL(/\/verify-account$/)
+})
+
 test('Forgot Password validates the email and keeps API diagnostics out of the UI (#1448)', async ({ page }, info) => {
   const otpRequests = []
   const diagnostic = 'Developer diagnostic: invalid parameter on POST /api/v1/forget-password/send-otp'
