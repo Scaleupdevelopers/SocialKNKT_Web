@@ -45,7 +45,21 @@
   width: min(138px, calc(100vw - 32px));
 }
 
-.connection-type-menu.request-accept-menu > button,
+.connection-type-menu.request-accept-menu > button {
+  height: auto;
+  min-height: 52px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.connection-acceptance-description {
+  display: block;
+  margin-top: 3px;
+  color: #b8b8b8;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
 .action-dropdown > button,
 .settings-profile-actions .action-dropdown > button {
   height: 36px;

@@ -1,4 +1,5 @@
-import { connectionAcceptanceOptions } from './connectionAcceptanceOptions'
+import { connectionAcceptanceOptions } from '../components/common/connectionAcceptanceOptions'
+import { ConnectionAcceptanceChoices } from '../components/common/ConnectionAcceptanceChoices'
 import { NotificationTime } from './NotificationTime'
 import { answerHeaderConnection } from './answerHeaderConnection'
 import { useRef, useState } from 'react'
@@ -59,18 +60,12 @@ function RequestRow({ request, onAnswered }) {
             {pendingStatus === 4 ? 'Declining…' : 'Decline'}
           </button>
           {expanded && (
-            <div className="connection-type-menu request-accept-menu">
-              {options.map(([label, status]) => (
-                <button
-                  key={status}
-                  type="button"
-                  disabled={pending}
-                  onClick={() => answer(status)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <ConnectionAcceptanceChoices
+              requestType={request.connectionType}
+              className="connection-type-menu request-accept-menu"
+              disabled={pending}
+              onAccept={answer}
+            />
           )}
         </div>
         {error && <p role="alert">{error}</p>}

@@ -93,15 +93,25 @@ test('connections persist requests, filter correctly and stay responsive', async
   await expect(page.getByRole('button', { name: 'Requested' })).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('connections-accepted.png'), fullPage: true })
 })
-test('connection requests accept and reset the panel', async ({ page }, info) => {
+test('connection request choices explain post visibility and accept the request (#1440)', async ({ page }, info) => {
   const { calls } = await mockApi(page)
   await page.goto('/connections')
   await page.getByLabel('Connections', { exact: true }).click()
   const requestPanel = page.getByRole('complementary', { name: 'Connection requests' })
   expect(await requestPanel.evaluate(panel => panel.scrollWidth <= panel.clientWidth)).toBe(true)
   await page.getByRole('button', { name: 'Accept', exact: true }).click()
-  await page.screenshot({ path: info.outputPath('connection-menu.png'), fullPage: true })
-  const menu = page.locator('.connection-type-menu')
+  const menu = requestPanel.locator('.request-accept-menu')
+  for (const [label, audience] of [
+    ['Personal', 'Personal'],
+    ['Professional', 'Professional'],
+    ['Both', 'Personal and Professional'],
+  ]) {
+    const description = `See each other’s ${audience} posts.`
+    const choice = menu.getByRole('button', { name: label, exact: true })
+    await expect(choice).toHaveAccessibleDescription(description)
+    await expect(choice.getByText(description)).toBeVisible()
+  }
+  await requestPanel.screenshot({ path: info.outputPath('connection-request-audiences.png') })
   const avatar = await page.locator('.connection-request > img').boundingBox()
   const content = await page.locator('.connection-request-content').boundingBox()
   expect(Math.abs(avatar.y - content.y)).toBeLessThan(1)
@@ -112,7 +122,7 @@ test('connection requests accept and reset the panel', async ({ page }, info) =>
       fits: element.scrollWidth <= element.clientWidth }
   }))
   expect(boxes).toHaveLength(3)
-  await expect(buttons.first()).toHaveCSS('height', '36px')
+  await expect(buttons.first()).toHaveCSS('min-height', '52px')
   await expect(requestPanel.locator('.panel-heading')).toHaveCSS('border-bottom-width', '1px')
   const acceptBox = await requestPanel.getByRole('button', { name: 'Accept', exact: true }).boundingBox()
   expect(boxes[0].top).toBeGreaterThan(acceptBox.y + acceptBox.height)
@@ -157,11 +167,18 @@ test('three-dot action menus share the Accept dropdown appearance', async ({ pag
   await postOptions.click()
   await page.screenshot({ path: info.outputPath('post-options.png') })
 
-  const appearance = menu => menu.evaluate(element => {
+  const appearance = (menu, includeRowHeight = true) => menu.evaluate((element, includeRowHeight) => {
     const panel = getComputedStyle(element)
     const row = getComputedStyle(element.querySelector('button'))
-    return [panel.backgroundColor, panel.borderRadius, panel.boxShadow, row.height, row.fontSize, row.paddingInlineStart]
-  })
+    return {
+      backgroundColor: panel.backgroundColor,
+      borderRadius: panel.borderRadius,
+      boxShadow: panel.boxShadow,
+      fontSize: row.fontSize,
+      paddingInlineStart: row.paddingInlineStart,
+      height: includeRowHeight ? row.height : undefined,
+    }
+  }, includeRowHeight)
   const expectFilterColors = async menu => {
     for (const option of await menu.getByRole('button').all()) {
       await expect(option).toHaveCSS('color', 'rgb(238, 238, 238)')
@@ -177,7 +194,7 @@ test('three-dot action menus share the Accept dropdown appearance', async ({ pag
   await confirmation.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByLabel('Connections', { exact: true }).click()
   await page.getByRole('button', { name: 'Accept', exact: true }).click()
-  expect(await appearance(page.locator('.request-accept-menu'))).toEqual(expected)
+  expect(await appearance(page.locator('.request-accept-menu'), false)).toEqual({ ...expected, height: undefined })
 
   await page.getByLabel('Connections', { exact: true }).click()
   await page.getByRole('button', { name: /\d+ Comments/ }).click()
@@ -530,7 +547,9 @@ test('notification panel groups activity and answers a connection request inline
   await panel.screenshot({ path: info.outputPath('notification-panel.png') })
   await panel.getByRole('button', { name: 'Accept', exact: true }).click()
   const both = panel.getByRole('button', { name: 'Both', exact: true })
-  await expect(both).toHaveCSS('height', '36px')
+  await expect(both).toHaveAccessibleDescription('See each other’s Personal and Professional posts.')
+  await expect(both).toBeInViewport()
+  await panel.screenshot({ path: info.outputPath('notification-request-audiences.png') })
   await both.click()
   await expect(panel.getByText('Accepted', { exact: true })).toBeVisible()
   expect(answer).toEqual({ connectionId: 'request-id', status: 3 })

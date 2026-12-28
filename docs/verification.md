@@ -1046,3 +1046,9 @@ When another profile reports a positive post count and the current post list is 
 ## KNKT question text (PMS #1442)
 
 The **Send question** button requires a Unicode letter or number. The question dialog uses the same rule when posting, so punctuation can accompany Hindi, English, or other text. The Playwright check tagged `#1442` verifies blank and punctuation-only drafts, keyboard submission, and Hindi and English questions on desktop and mobile. The modal unit test covers editing a valid draft back to punctuation. The original enabled state was reproduced at `93a969c`. Synthetic captures are under ignored `test-results/1442-after`.
+
+## Connection request audience descriptions (PMS #1440)
+
+The acceptance choices in Connection Requests, Notifications, and the profile connection manager describe which of each other’s posts the connection lets users see. Single-audience requests in the header panels still offer only the requested choice. The current acceptance status values and post visibility rules still apply.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep '#1440|notification panel groups|three-dot action menus share'` for local desktop Chrome and mobile emulation with synthetic requests. The checks cover visible descriptions, keyboard focus, and the submitted Both status. Run `npm test -- src/components/modals/ConnectionManager.test.jsx src/layouts/NotificationsPanel.test.jsx` for the profile and notification cases. Synthetic captures show the labels-only menu at `cf5ba9d` under ignored `test-results/1440-before` and the updated menus under `test-results/1440-after`.
