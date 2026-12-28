@@ -3481,6 +3481,31 @@ test('Location explains missing country, state and city and clears each error on
   })
 })
 
+test('onboarding requires phonetic spelling before saving Pronunciation', async ({ page }, info) => {
+  const { calls } = await mockApi(page)
+  const saves = () => calls.filter((call) => call.path === 'user/complete-profile')
+  await page.goto('/pronunciation')
+  const spelling = page.getByLabel('Phonetic Spelling', { exact: true })
+  const save = page.getByRole('button', { name: 'Save Pronunciation', exact: true })
+  const message = 'Phonetic spelling is required.'
+  for (const value of ['', '   ']) {
+    await spelling.fill(value)
+    await save.click()
+    await expect(spelling).toHaveAccessibleDescription(message)
+    await expect(spelling).toHaveCSS('border-color', 'rgb(255, 79, 79)')
+    await expect(page.getByText(message, { exact: true })).toBeVisible()
+    expect(saves()).toHaveLength(0)
+  }
+  await page.screenshot({ path: info.outputPath('required-phonetic-spelling.png'), fullPage: true })
+  await spelling.fill(' Test Mem-ber ')
+  await expect(page.getByText(message, { exact: true })).toHaveCount(0)
+  await save.click()
+  await expect(page).toHaveURL(/\/add-media$/)
+  expect(saves().map((call) => call.body)).toEqual([{
+    phonetic_spelling: 'Test Mem-ber', record_name: '', stepCount: 4,
+  }])
+})
+
 test('onboarding work education location and media persist through the full route sequence', async ({ page }, info) => {
   const { calls } = await mockApi(page)
   for (const [path, data] of [

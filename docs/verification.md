@@ -1081,3 +1081,9 @@ Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'Education explain
 **Save Location** shows an inline error for each missing Country, State, or City. The dropdowns use the same red border and keyboard focus ring as the earlier onboarding forms. Making a valid selection clears its error. Changing a parent selection makes its cleared dependent dropdowns show their errors again after validation has been attempted.
 
 Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'Location explains|onboarding work education location|signup /location'` for desktop and mobile Chrome with synthetic APIs. It checks the three errors and their styling, valid selections, an optional-year save, and the existing dropdown loading flow. Captures are under ignored `test-results/location-required-before` and `test-results/location-required-after`.
+
+## Onboarding Name Pronunciation validation
+
+**Save Pronunciation** requires nonblank Phonetic Spelling and trims it before saving. A recording can accompany the spelling. **Skip for now** still opens Add Media without saving. The inline error uses the same red invalid-field styling as the other onboarding forms.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'requires phonetic spelling'` for empty, whitespace-only, and valid input in local Chrome with synthetic APIs. Run `npm test -- src/pages/onboarding/Pronunciation.test.jsx` for recording, retry, and skip behavior. Screenshots are under ignored `test-results/pronunciation-required-before` and `test-results/pronunciation-required-after`.

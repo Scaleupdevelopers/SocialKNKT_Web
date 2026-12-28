@@ -96,6 +96,17 @@
   border-color: #777;
   box-shadow: 0 0 0 1px #777;
 }
+.pronunciation-field input[aria-invalid='true'] {
+  border-color: #ff4f4f;
+}
+.pronunciation-field input[aria-invalid='true']:focus {
+  box-shadow: 0 0 0 2px #ff4f6833;
+}
+.pronunciation-field-error {
+  color: #ff4f4f;
+  font-size: 13px;
+  line-height: 1.35;
+}
 .record-box {
   position: relative;
   display: grid;
