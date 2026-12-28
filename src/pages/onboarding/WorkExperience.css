@@ -122,8 +122,10 @@
   line-height: 1.35;
 }
 .work-field.has-error input {
-  border-color: #ff5b4d;
-  box-shadow: 0 0 0 1px #ff5b4d;
+  border-color: #ff4f4f;
+}
+.work-field.has-error input:focus {
+  box-shadow: 0 0 0 2px #ff4f6833;
 }
 .date-grid {
   display: grid;

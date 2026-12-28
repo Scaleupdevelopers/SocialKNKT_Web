@@ -3326,6 +3326,32 @@ test('onboarding two content photos updates the Profile post count without reloa
   await page.screenshot({ path: info.outputPath('1444-two-posts-without-reload.png') })
 })
 
+test('Work Experience matches the Sign Up invalid field highlight', async ({ page }, info) => {
+  const outline = (input) => input.evaluate((element) => {
+    const { borderColor, borderWidth, boxShadow } = getComputedStyle(element)
+    return { borderColor, borderWidth, boxShadow }
+  })
+
+  await mockApi(page, {}, { seedSession: false })
+  await page.goto('/sign-up')
+  await page.getByRole('button', { name: 'Sign Up', exact: true }).click()
+  const firstName = page.getByLabel('First Name', { exact: true })
+  const signupOutline = await outline(firstName)
+  await firstName.focus()
+  const signupFocusOutline = await outline(firstName)
+
+  await mockApi(page)
+  await page.goto('/work-experience')
+  await page.getByRole('button', { name: 'Add Work Experience', exact: true }).click()
+  const title = page.getByLabel('Job Title', { exact: true })
+  const company = page.getByLabel('Company Name', { exact: true })
+  expect(await outline(title)).toEqual(signupOutline)
+  expect(await outline(company)).toEqual(signupOutline)
+  await title.focus()
+  expect(await outline(title)).toEqual(signupFocusOutline)
+  await page.screenshot({ path: info.outputPath('work-experience-matched-field-highlight.png'), fullPage: true })
+})
+
 test('onboarding can skip Work Experience after empty field validation', async ({ page }) => {
   const { calls } = await mockApi(page)
   await page.goto('/work-experience')

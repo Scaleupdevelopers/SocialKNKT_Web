@@ -1064,6 +1064,6 @@ The Sign Up username check completes silently when the username is available. Th
 
 ## Onboarding Work Experience required fields
 
-Submitting an incomplete work experience displays **Job title is required.** and **Company name is required.** under the missing inputs. The messages clear individually as the user edits the fields. **Skip for now** still opens Education.
+Submitting an incomplete work experience displays **Job title is required.** and **Company name is required.** under the missing inputs. The messages clear individually as the user edits the fields. Invalid inputs use the same red border and focus ring as Sign Up. **Skip for now** still opens Education.
 
-Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'skip Work Experience|onboarding work education location'` for local Chrome with synthetic APIs. It covers the required-field messages, clearing an error, saving a valid experience, and skipping. Chrome captures are under ignored `test-results/work-experience-required-before` and `test-results/work-experience-required-after`.
+Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'skip Work Experience|onboarding work education location'` for local Chrome with synthetic APIs. It covers the required-field messages, clearing an error, saving a valid experience, and skipping. Chrome captures are under ignored `test-results/work-experience-required-before` and `test-results/work-experience-required-after`. The browser check tagged by `invalid field highlight` compares both pages, with captures under `test-results/work-experience-matched-highlight`.
