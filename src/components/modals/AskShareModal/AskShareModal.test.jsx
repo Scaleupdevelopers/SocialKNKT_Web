@@ -80,6 +80,24 @@ it('validates required fields and submits trimmed question text, location and to
   expect(onClose).toHaveBeenCalledTimes(1)
 })
 
+it('rejects a question edited to punctuation even when the other details are valid', async () => {
+  render(<AskShareModal onClose={vi.fn()} />)
+  await fillQuestion()
+  fireEvent.change(screen.getByLabelText('Question'), { target: { value: '???' } })
+  fireEvent.submit(screen.getByRole('form'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Enter a question with at least one letter or number.')
+  expect(createThread).not.toHaveBeenCalled()
+
+  fireEvent.change(screen.getByLabelText('Question'), { target: { value: 'यह कैसे काम करता है?' } })
+  fireEvent.submit(screen.getByRole('form'))
+  await waitFor(() => expect(createThread).toHaveBeenCalledExactlyOnceWith({
+    type: 1,
+    question: 'यह कैसे काम करता है?',
+    location: 'Mumbai, India',
+    topic: ['topic-1'],
+  }))
+})
+
 it('preserves the draft after failure and notifies the owner only after a successful retry', async () => {
   createThread.mockRejectedValueOnce(new Error('private failure'))
   const onCreated = vi.fn()

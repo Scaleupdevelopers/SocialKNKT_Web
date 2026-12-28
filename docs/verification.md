@@ -1042,3 +1042,7 @@ The shared comments composer disables **Send** for an empty or whitespace-only d
 ## Other profile post availability (PMS #1445)
 
 When another profile reports a positive post count and the current post list is empty, **All** and **Posts** show **No posts available to you**. The displayed count still comes from the profile endpoint. The browser check tagged `#1445` verifies the message, the Media empty state, a visible post after an accepted Personal connection, and the zero-count empty state with synthetic API data. The mismatch was reproduced at `a6fab16`. Synthetic captures are under ignored `test-results/1445-after`.
+
+## KNKT question text (PMS #1442)
+
+The **Send question** button requires a Unicode letter or number. The question dialog uses the same rule when posting, so punctuation can accompany Hindi, English, or other text. The Playwright check tagged `#1442` verifies blank and punctuation-only drafts, keyboard submission, and Hindi and English questions on desktop and mobile. The modal unit test covers editing a valid draft back to punctuation. The original enabled state was reproduced at `93a969c`. Synthetic captures are under ignored `test-results/1442-after`.
