@@ -1,9 +1,10 @@
 import { ProfileDropdown } from '../settings/components/LocationFields'
 import '../settings/components/ProfileEditor.css'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { completeProfile, getCities, getCountries, getStates } from '../../action/action'
+import { OnboardingProgress } from './OnboardingProgress'
 import './WorkExperience.css'
 
 const months = [
@@ -147,22 +148,22 @@ export function WorkExperience() {
   }
 
   const formatDate = (day, month, year) => {
-    if (!day || !month || !year) return null
+    if (!day || !month || !year) return undefined
     return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
   }
 
   const toPayload = (item) => ({
     jobTitle: item.title,
     companyName: item.company,
-    countryId: item.countryId,
+    countryId: item.countryId || undefined,
     countryName: item.country,
-    stateId: item.stateId,
+    stateId: item.stateId || undefined,
     stateName: item.state,
-    cityId: item.cityId,
+    cityId: item.cityId || undefined,
     cityName: item.city,
     startDate: formatDate(item.startDate, item.startMonth, item.startYear),
-    endDate: item.isCurrent ? '' : formatDate(item.endDate, item.endMonth, item.endYear) || '',
-    employmentType: item.employmentType,
+    endDate: item.isCurrent ? undefined : formatDate(item.endDate, item.endMonth, item.endYear),
+    employmentType: item.employmentType || undefined,
     currentlyWorking: item.isCurrent,
   })
 
@@ -170,8 +171,8 @@ export function WorkExperience() {
     event.preventDefault()
 
     const errors = {
-      title: !experience.title.trim(),
-      company: !experience.company.trim(),
+      title: experience.title.trim() ? '' : 'Job title is required.',
+      company: experience.company.trim() ? '' : 'Company name is required.',
     }
 
     if (errors.title || errors.company) {
@@ -260,9 +261,7 @@ export function WorkExperience() {
       </header>
 
       <section className="work-card" aria-labelledby="work-title">
-        <div className="progress-track">
-          <span />
-        </div>
+        <OnboardingProgress className="progress-track" step={1} />
         <h1 id="work-title">Add your Work Experience</h1>
         <p className="work-description">
           Show what you do and where you shine.
@@ -279,14 +278,14 @@ export function WorkExperience() {
                 label="Job Title"
                 value={experience.title}
                 placeholder="Enter your Job Title"
-                hasError={fieldErrors.title}
+                error={fieldErrors.title}
                 onChange={(value) => updateExperience('title', value)}
               />
               <Field
                 label="Company Name"
                 value={experience.company}
                 placeholder="Enter your company name"
-                hasError={fieldErrors.company}
+                error={fieldErrors.company}
                 onChange={(value) => updateExperience('company', value)}
               />
               <div className="work-field onboarding-dropdown">
@@ -499,17 +498,23 @@ export function WorkExperience() {
   )
 }
 
-function Field({ label, value, placeholder, hasError, onChange }) {
+function Field({ label, value, placeholder, error, onChange }) {
+  const id = useId()
+  const errorId = `${id}-error`
   return (
-    <label className={`work-field ${hasError ? 'has-error' : ''}`}>
-      <span>{label}</span>
+    <div className={`work-field ${error ? 'has-error' : ''}`}>
+      <label htmlFor={id}>{label}</label>
       <input
+        id={id}
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
         required
       />
-    </label>
+      {error && <small id={errorId} className="work-field-error">{error}</small>}
+    </div>
   )
 }
 

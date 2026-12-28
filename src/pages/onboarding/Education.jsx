@@ -1,10 +1,11 @@
 import { ProfileDropdown } from '../settings/components/LocationFields'
 import '../settings/components/ProfileEditor.css'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getCities, getCountries, getStates } from '../../action/action'
 import { completeProfile } from '../../action/action'
 import { toast } from 'react-toastify'
+import { OnboardingProgress } from './OnboardingProgress'
 import './Education.css'
 
 const currentYear = new Date().getFullYear()
@@ -100,8 +101,8 @@ export function Education() {
     event.preventDefault()
 
     const errors = {
-      school: !education.school.trim(),
-      degree: !education.degree.trim(),
+      school: education.school.trim() ? '' : 'School or institution name is required.',
+      degree: education.degree.trim() ? '' : 'Degree or program is required.',
     }
 
     setFieldErrors(errors)
@@ -115,11 +116,11 @@ export function Education() {
       degree: education.degree,
       startYear: String(education.startYear),
       endYear: education.currentlyStudying ? '' : String(education.endYear),
-      countryId: education.countryId,
+      countryId: education.countryId || undefined,
       countryName: education.country,
-      stateId: education.stateId,
+      stateId: education.stateId || undefined,
       stateName: education.state,
-      cityId: education.cityId,
+      cityId: education.cityId || undefined,
       cityName: education.city,
       currentlyStudying: education.currentlyStudying,
     }
@@ -190,9 +191,7 @@ export function Education() {
       </header>
 
       <section className="education-card" aria-labelledby="education-title">
-        <div className="education-progress">
-          <span />
-        </div>
+        <OnboardingProgress className="education-progress" step={2} />
         <h1 id="education-title">Add Your Education</h1>
         <p className="education-description">
           Show where you’ve studied and grown.
@@ -208,14 +207,14 @@ export function Education() {
                 label="School / Institution Name"
                 placeholder="Enter your institution name"
                 value={education.school}
-                hasError={fieldErrors.school}
+                error={fieldErrors.school}
                 onChange={(value) => updateEducation('school', value)}
               />
               <EducationField
                 label="Degree / Program"
                 placeholder="Enter your Degree / Program"
                 value={education.degree}
-                hasError={fieldErrors.degree}
+                error={fieldErrors.degree}
                 onChange={(value) => updateEducation('degree', value)}
               />
               <OptionDropdown
@@ -415,16 +414,23 @@ export function Education() {
   )
 }
 
-function EducationField({ label, placeholder, value, onChange, hasError = false }) {
+function EducationField({ label, placeholder, value, onChange, error }) {
+  const id = useId()
+  const errorId = `${id}-error`
   return (
-    <label className={`education-field${hasError ? ' has-error' : ''}`}>
-      <span>{label}</span>
+    <div className={`education-field ${error ? 'has-error' : ''}`}>
+      <label htmlFor={id}>{label}</label>
       <input
+        id={id}
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
+        required
       />
-    </label>
+      {error && <small id={errorId} className="education-field-error">{error}</small>}
+    </div>
   )
 }
 

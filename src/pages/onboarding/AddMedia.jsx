@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { createPost, getAllMyFeed, updateBannerImage, updateProfile, uploadFile, uploadPrivatePostImage } from '../../action/action'
 import { useProfile } from '../../context/ProfileContext'
 import { ContentPhotos } from './ContentPhotos'
+import { OnboardingProgress } from './OnboardingProgress'
 import './AddMedia.css'
 
 export function AddMedia() {
@@ -137,9 +138,7 @@ function MediaSetup({ context }) {
         </button>
       </header>
       <section className="media-card" aria-labelledby="media-title">
-        <div className="media-progress">
-          <span />
-        </div>
+        <OnboardingProgress className="media-progress" step={5} />
         <h1 id="media-title">You’re almost there!</h1>
         <p>Add a few details to finish setting up your account</p>
         {!profile && !isLoading && (

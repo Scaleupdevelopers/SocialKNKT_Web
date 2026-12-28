@@ -66,6 +66,7 @@
 }
 .signup-field {
   display: grid;
+  align-content: start;
   gap: 6px;
   color: #e1e1e1;
   font-size: 13px;
@@ -99,6 +100,11 @@
   color: #ff4f4f;
   font-size: 12px;
   line-height: 1.3;
+}
+
+.signup-terms {
+  display: grid;
+  gap: 6px;
 }
 
 .terms-checkbox.has-error {
