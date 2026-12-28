@@ -77,9 +77,20 @@
 .location-field input::placeholder {
   color: #999;
 }
-.location-field.has-error input {
-  border-color: #ff5b4d;
-  box-shadow: 0 0 0 1px #ff5b4d;
+.location-page .onboarding-dropdown .profile-dropdown-trigger[aria-invalid='true'] {
+  border: 1px solid #ff4f4f;
+  box-shadow: none;
+  background-color: rgba(133, 133, 133, 0.04);
+}
+.location-page .onboarding-dropdown .profile-dropdown-trigger[aria-invalid='true']:is(:focus-visible, [aria-expanded='true']) {
+  box-shadow: 0 0 0 2px #ff4f6833;
+}
+.location-page .onboarding-dropdown .profile-field-error {
+  display: block;
+  margin-top: 6px;
+  color: #ff4f4f;
+  font-size: 13px;
+  line-height: 1.35;
 }
 .location-year-field {
   position: relative;

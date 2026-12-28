@@ -3431,6 +3431,56 @@ test('Education explains missing required fields and saves without an optional l
   })
 })
 
+test('Location explains missing country, state and city and clears each error on selection', async ({ page }, info) => {
+  const { calls } = await mockApi(page)
+  for (const [path, data] of [
+    ['get-country', [{ id: 'in', name: 'India' }]],
+    ['get-states', [{ id: 'mp', name: 'Madhya Pradesh' }]],
+    ['get-cities', [{ id: 'bh', name: 'Bhopal' }]],
+  ]) await page.route(`**/user/${path}`, route => route.fulfill({ json: { status: true, data } }))
+
+  await page.goto('/location')
+  const save = page.getByRole('button', { name: 'Save Location', exact: true })
+  const errors = page.locator('.location-grid .profile-field-error')
+  await expect(errors).toHaveCount(0)
+  await save.click()
+  const locations = [
+    ['Country', 'India'],
+    ['State', 'Madhya Pradesh'],
+    ['City', 'Bhopal'],
+  ]
+  for (const [label] of locations) {
+    const dropdown = page.getByRole('combobox', { name: label, exact: true })
+    const message = `${label} is required.`
+    await expect(dropdown).toHaveAccessibleDescription(message)
+    await expect(dropdown).toHaveAttribute('aria-invalid', 'true')
+    await expect(dropdown).toHaveCSS('border-color', 'rgb(255, 79, 79)')
+    await expect(dropdown).toHaveCSS('box-shadow', 'none')
+    await expect(page.getByText(message, { exact: true })).toBeVisible()
+  }
+  expect(calls.some((call) => call.path === 'user/complete-profile')).toBe(false)
+  await page.screenshot({ path: info.outputPath('location-required-field-errors.png'), fullPage: true })
+
+  const country = page.getByRole('combobox', { name: 'Country', exact: true })
+  await country.press('Enter')
+  await expect(country).toHaveCSS('box-shadow', 'rgba(255, 79, 104, 0.2) 0px 0px 0px 2px')
+  await country.press('Escape')
+  for (const [index, [label, option]] of locations.entries()) {
+    const dropdown = page.getByRole('combobox', { name: label, exact: true })
+    await dropdown.click()
+    await page.getByRole('listbox', { name: label }).getByRole('option', { name: option, exact: true }).click()
+    await expect(dropdown).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(errors).toHaveCount(locations.length - index - 1)
+  }
+  await save.click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page).toHaveURL(/\/pronunciation$/)
+  expect(calls.find((call) => call.path === 'user/complete-profile')?.body).toEqual({
+    stepCount: 3,
+    placesLived: [{ countryId: 'in', stateId: 'mp', cityId: 'bh', startYear: '', endYear: '', currentlyLiving: false }],
+  })
+})
+
 test('onboarding work education location and media persist through the full route sequence', async ({ page }, info) => {
   const { calls } = await mockApi(page)
   for (const [path, data] of [

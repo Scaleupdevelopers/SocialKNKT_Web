@@ -1075,3 +1075,9 @@ Work Experience saves with just a job title and company name. The onboarding req
 **Save Education** shows an inline message for a missing School / Institution Name or Degree / Program. Their red borders and focus rings match Sign Up and Work Experience. Optional location IDs are omitted when blank. The Education model accepts the minimal payload and rejects empty location IDs, as verified with an in-memory Waterline adapter.
 
 Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'Education explains|onboarding work education location'` for the required messages, highlight styles, saving with only the required fields, and keeping selected location IDs and years. Local Chrome uses synthetic APIs. Captures are under ignored `test-results/education-required-before` and `test-results/education-required-after`.
+
+## Onboarding Location required fields
+
+**Save Location** shows an inline error for each missing Country, State, or City. The dropdowns use the same red border and keyboard focus ring as the earlier onboarding forms. Making a valid selection clears its error. Changing a parent selection makes its cleared dependent dropdowns show their errors again after validation has been attempted.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'Location explains|onboarding work education location|signup /location'` for desktop and mobile Chrome with synthetic APIs. It checks the three errors and their styling, valid selections, an optional-year save, and the existing dropdown loading flow. Captures are under ignored `test-results/location-required-before` and `test-results/location-required-after`.

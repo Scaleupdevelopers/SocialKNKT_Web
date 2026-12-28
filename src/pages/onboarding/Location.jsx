@@ -31,7 +31,7 @@ export function Location() {
     endYear: '',
     currentlyStaying: false,
   })
-  const [fieldErrors, setFieldErrors] = useState({})
+  const [showRequiredErrors, setShowRequiredErrors] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [countries, setCountries] = useState([])
   const [states, setStates] = useState([])
@@ -86,12 +86,15 @@ export function Location() {
     )
   }, [location.countryId, location.stateId, geographyRetries.cities])
 
+  const requiredErrors = {
+    country: location.country.trim() ? '' : 'Country is required.',
+    state: location.state.trim() ? '' : 'State is required.',
+    city: location.city.trim() ? '' : 'City is required.',
+  }
+  const fieldErrors = showRequiredErrors ? requiredErrors : {}
+
   const updateLocation = (field, value) => {
     setLocation((current) => ({ ...current, [field]: value }))
-
-    if (value.trim?.()) {
-      setFieldErrors((current) => ({ ...current, [field]: false }))
-    }
   }
 
   const handleCurrentStayingChange = (checked) => {
@@ -105,15 +108,8 @@ export function Location() {
   const handleSubmit = (event) => {
     event.preventDefault()
 
-    const errors = {
-      country: !location.country.trim(),
-      state: !location.state.trim(),
-      city: !location.city.trim(),
-    }
-
-    setFieldErrors(errors)
-
-    if (errors.country || errors.state || errors.city) {
+    if (requiredErrors.country || requiredErrors.state || requiredErrors.city) {
+      setShowRequiredErrors(true)
       return
     }
 
@@ -137,6 +133,7 @@ export function Location() {
     )
     setLocation({ ...location, startYear: '', endYear: '', currentlyStaying: false })
     setEditingIndex(null)
+    setShowRequiredErrors(false)
     setShowPreview(true)
   }
 
@@ -179,7 +176,7 @@ export function Location() {
       currentlyStaying: Boolean(item.currentlyLiving),
     })
     setEditingIndex(index)
-    setFieldErrors({})
+    setShowRequiredErrors(false)
     setShowPreview(false)
   }
 
@@ -212,7 +209,7 @@ export function Location() {
                 loading={geographyStatus.countries === 'loading'}
                 value={location.countryId}
                 options={countries.map((item) => ({ label: item.name, value: item.id }))}
-                hasError={fieldErrors.country}
+                error={fieldErrors.country}
                 onChange={(value) => {
                   const item = countries.find((country) => country.id === value)
                   setLocation((current) => ({
@@ -233,7 +230,7 @@ export function Location() {
                 loading={geographyStatus.states === 'loading'}
                 value={location.stateId}
                 options={states.map((item) => ({ label: item.name, value: item.id }))}
-                hasError={fieldErrors.state}
+                error={fieldErrors.state}
                 onChange={(value) => {
                   const item = states.find((state) => state.id === value)
                   setLocation((current) => ({
@@ -251,7 +248,7 @@ export function Location() {
                 loading={geographyStatus.cities === 'loading'}
                 value={location.cityId}
                 options={cities.map((item) => ({ label: item.name, value: item.id }))}
-                hasError={fieldErrors.city}
+                error={fieldErrors.city}
                 onChange={(value) => {
                   const item = cities.find((city) => city.id === value)
                   setLocation((current) => ({
@@ -455,10 +452,10 @@ function YearDropdown({ label, value, onChange, disabled = false }) {
   )
 }
 
-function OptionDropdown({ label, value, options, onChange, hasError = false, loading }) {
+function OptionDropdown({ label, value, options, onChange, error, loading }) {
   return (
     <div className="onboarding-dropdown">
-      <ProfileDropdown label={label} value={value} options={options} onChange={onChange} invalid={hasError} loading={loading} />
+      <ProfileDropdown label={label} value={value} options={options} onChange={onChange} error={error} loading={loading} />
     </div>
   )
 }
