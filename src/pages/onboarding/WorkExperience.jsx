@@ -147,22 +147,22 @@ export function WorkExperience() {
   }
 
   const formatDate = (day, month, year) => {
-    if (!day || !month || !year) return null
+    if (!day || !month || !year) return undefined
     return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
   }
 
   const toPayload = (item) => ({
     jobTitle: item.title,
     companyName: item.company,
-    countryId: item.countryId,
+    countryId: item.countryId || undefined,
     countryName: item.country,
-    stateId: item.stateId,
+    stateId: item.stateId || undefined,
     stateName: item.state,
-    cityId: item.cityId,
+    cityId: item.cityId || undefined,
     cityName: item.city,
     startDate: formatDate(item.startDate, item.startMonth, item.startYear),
-    endDate: item.isCurrent ? '' : formatDate(item.endDate, item.endMonth, item.endYear) || '',
-    employmentType: item.employmentType,
+    endDate: item.isCurrent ? undefined : formatDate(item.endDate, item.endMonth, item.endYear),
+    employmentType: item.employmentType || undefined,
     currentlyWorking: item.isCurrent,
   })
 

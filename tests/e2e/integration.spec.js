@@ -3361,6 +3361,29 @@ test('onboarding can skip Work Experience after empty field validation', async (
   expect(calls.some((call) => call.path === 'user/complete-profile')).toBe(false)
 })
 
+test('onboarding saves Work Experience with only job title and company', async ({ page }, info) => {
+  await mockApi(page)
+  let submitted
+  await page.route('**/api/v1/user/complete-profile', (route) => {
+    submitted = route.request().postDataJSON()
+    const [entry] = submitted.workExperience
+    const rejected = [entry.countryId, entry.stateId, entry.cityId].includes('')
+      || entry.startDate === null || entry.endDate === null
+    return route.fulfill({ status: rejected ? 500 : 200, json: { status: !rejected } })
+  })
+  await page.goto('/work-experience')
+  await page.getByLabel('Job Title', { exact: true }).fill('QA Engineer')
+  await page.getByLabel('Company Name', { exact: true }).fill('Test Company')
+  await page.getByRole('button', { name: 'Add Work Experience', exact: true }).click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page).toHaveURL(/\/education$/)
+  expect(submitted).toEqual({
+    stepCount: 1,
+    workExperience: [{ jobTitle: 'QA Engineer', companyName: 'Test Company', currentlyWorking: false }],
+  })
+  await page.screenshot({ path: info.outputPath('work-experience-minimal-save.png'), fullPage: true })
+})
+
 test('onboarding work education location and media persist through the full route sequence', async ({ page }, info) => {
   const { calls } = await mockApi(page)
   for (const [path, data] of [
@@ -3429,7 +3452,9 @@ test('onboarding work education location and media persist through the full rout
   await expect(page).toHaveURL(/\/home$/)
   const saves = calls.filter(call => call.path === 'user/complete-profile')
   expect(saves.map(call => call.body.stepCount)).toEqual([1, 2, 3, 4])
-  expect(saves[0].body.workExperience[0]).toMatchObject({ jobTitle: 'QA Engineer', currentlyWorking: true })
+  expect(saves[0].body.workExperience[0]).toMatchObject({
+    jobTitle: 'QA Engineer', currentlyWorking: true, countryId: 'in', stateId: 'mp', cityId: 'bh',
+  })
   expect(saves[1].body.education[0]).toMatchObject({ school: 'Test University', startYear: '2020', endYear: '2024' })
   expect(saves[2].body.placesLived[0]).toMatchObject({ cityId: 'bh', currentlyLiving: true })
   await page.goto('/edit-profile')
