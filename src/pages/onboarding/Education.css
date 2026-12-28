@@ -31,7 +31,6 @@
 }
 .education-progress span {
   display: block;
-  width: 66%;
   height: 100%;
   background: linear-gradient(90deg, #ff5b4d, #f715a8);
 }

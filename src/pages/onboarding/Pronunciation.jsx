@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { completeProfile, uploadFile } from '../../action/action'
+import { OnboardingProgress } from './OnboardingProgress'
 import './Pronunciation.css'
 
 const stopTracks = (stream) => stream?.getTracks().forEach((track) => track.stop())
@@ -300,9 +301,7 @@ export function Pronunciation() {
       </header>
 
       <section className="pronunciation-card" aria-labelledby="pronunciation-title">
-        <div className="pronunciation-progress">
-          <span />
-        </div>
+        <OnboardingProgress className="pronunciation-progress" step={4} />
         <h1 id="pronunciation-title">Add Name Pronunciation</h1>
         <p className="pronunciation-description">
           Help others say your name right.

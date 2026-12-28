@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { getCities, getCountries, getStates } from '../../action/action'
 import { completeProfile } from '../../action/action'
 import { toast } from 'react-toastify'
+import { OnboardingProgress } from './OnboardingProgress'
 import './Location.css'
 
 const currentYear = new Date().getFullYear()
@@ -189,9 +190,7 @@ export function Location() {
       </header>
 
       <section className="location-card" aria-labelledby="location-title">
-        <div className="location-progress">
-          <span />
-        </div>
+        <OnboardingProgress className="location-progress" step={3} />
         <h1 id="location-title">Places You’ve Lived</h1>
         <p className="location-description">
           Where have you called home?

@@ -1087,3 +1087,9 @@ Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'Location explains
 **Save Pronunciation** requires nonblank Phonetic Spelling and trims it before saving. A recording can accompany the spelling. **Skip for now** still opens Add Media without saving. The inline error uses the same red invalid-field styling as the other onboarding forms.
 
 Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'requires phonetic spelling'` for empty, whitespace-only, and valid input in local Chrome with synthetic APIs. Run `npm test -- src/pages/onboarding/Pronunciation.test.jsx` for recording, retry, and skip behavior. Screenshots are under ignored `test-results/pronunciation-required-before` and `test-results/pronunciation-required-after`.
+
+## Onboarding progress indicator
+
+The five profile onboarding pages show **Step 1 of 5** through **Step 5 of 5** for assistive technology and fill the visual bar from 20% to 100%. Location is step three, Name Pronunciation is step four, and Add Media is step five.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'onboarding work education location'` to check each rendered progress width as Chrome navigates through the full onboarding flow. Screenshots are under ignored `test-results/onboarding-progress-before` and `test-results/onboarding-progress-after`.

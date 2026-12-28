@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { getCities, getCountries, getStates } from '../../action/action'
 import { completeProfile } from '../../action/action'
 import { toast } from 'react-toastify'
+import { OnboardingProgress } from './OnboardingProgress'
 import './Education.css'
 
 const currentYear = new Date().getFullYear()
@@ -190,9 +191,7 @@ export function Education() {
       </header>
 
       <section className="education-card" aria-labelledby="education-title">
-        <div className="education-progress">
-          <span />
-        </div>
+        <OnboardingProgress className="education-progress" step={2} />
         <h1 id="education-title">Add Your Education</h1>
         <p className="education-description">
           Show where you’ve studied and grown.

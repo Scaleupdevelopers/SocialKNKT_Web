@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { completeProfile, getCities, getCountries, getStates } from '../../action/action'
+import { OnboardingProgress } from './OnboardingProgress'
 import './WorkExperience.css'
 
 const months = [
@@ -260,9 +261,7 @@ export function WorkExperience() {
       </header>
 
       <section className="work-card" aria-labelledby="work-title">
-        <div className="progress-track">
-          <span />
-        </div>
+        <OnboardingProgress className="progress-track" step={1} />
         <h1 id="work-title">Add your Work Experience</h1>
         <p className="work-description">
           Show what you do and where you shine.
