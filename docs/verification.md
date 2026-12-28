@@ -537,10 +537,11 @@ last-row access, search/reset, and no extra API calls on desktop/mobile.
 
 ## Signup Add Content — 2026-11-30
 
-Add Media now accepts multiple PNG/JPG content photos (10 MB each). Preview keeps
-per-photo captions and Personal/Professional/Both audience; Save commits local
-selection, Cancel discards editor changes, and thumbnails can be removed before
-publishing. Continue uses existing uploadFile/createPost actions to create one
+Add Media accepts PNG/JPG content photos (10 MB each). **Select Photo** opens a
+single-file picker. To add more photos, save the preview and select each photo in
+turn. Preview keeps per-photo captions and Personal/Professional/Both audience.
+Save commits the local selection, Cancel discards editor changes, and thumbnails
+can be removed before publishing. Continue uses existing uploadFile/createPost actions to create one
 image post per photo. Profile picture and banner behavior remains unchanged.
 Figma reference: Add Media 563:518 and 536:1015, inspected read-only in Chrome;
 MCP design context remains unavailable due to View-seat call limit.
@@ -555,14 +556,18 @@ and progress are session-local. Backend/mobile/Figma unchanged; no live writes.
 
 Acceptance: npm test -- src/pages/onboarding/AddMedia.test.jsx tests/action.test.js
 and npm test -- src/pages/onboarding/AddMedia.test.jsx src/components/modals.
-Browser: npm run test:e2e -- --grep 'onboarding (content preview|media saves)'.
+Browser: npm run test:e2e -- --grep '#1443|#1444|signup preview'. The #1443 check opens the native single-file picker and verifies sequential selection.
 Controlled API cases run Chrome desktop and mobile emulation, covering captions,
 audiences, local cancel/remove, separate posts and upload failure retry without
 repeating completed posts. Unit checks additionally cover lost create responses,
 double submit, unmount, and Escape closing Audience before the parent preview.
-Synthetic screenshots: ignored test-results/integration-onboarding-con-*/content-*.png.
+Synthetic picker screenshots are under ignored `test-results/1443-current` (before at `cfdf055`) and `test-results/1443-single-photo-after`.
 Build/lint pass with existing warnings. Physical mobile and live publishing are
 not tested. Independent review found an Escape handling issue, fixed with regression.
+
+### Onboarding profile post count (PMS #1444)
+
+After selected content photos publish, onboarding refreshes the signed-in profile before navigating to Home. The post count comes from the profile endpoint. The Playwright check tagged `#1444` uses synthetic upload and API responses and verifies that both posts and **2 Posts** appear on first opening My Profile. The stale count was reproduced at frontend revision `f0b9bf2`. Synthetic captures are under ignored `test-results/1444-local` and `test-results/1444-after`.
 
 Signup content UI correction (2026-11-30): read-only Chrome Figma inspection of
 563:652 confirms 667px preview width, 48px padding, 24px gaps, 8px radius and
@@ -1024,3 +1029,27 @@ Edit Profile keeps the current section and its draft when either image changes. 
 Run `npm test -- src/pages/settings/components/EditProfileContent.test.jsx` for retry and draft preservation. Run `npm run test:e2e -- tests/e2e/profile-photo.spec.js` for desktop and mobile add, replace, cancel, progress, and refresh checks using synthetic API and storage fixtures. The Edit Profile regression was reproduced at `51cc95a`. Captures are under ignored `test-results/1436-edit-photo-before` and `test-results/1436-edit-photo-after`.
 
 The banner switches to the selected file as soon as the cover API confirms the save. The browser replaces that preview with the stored image once it loads. The Playwright cover checks hold the image download open on both profile pages and verify that the selected file is already visible. The delay was reproduced at `6812822`. Captures are under ignored `test-results/1436-cover-delay-before` and `test-results/1436-cover-delay-after`.
+
+## Forgot Password email validation (PMS #1448)
+
+A blank or malformed email shows an error below the email field before the browser requests a code. A valid email is trimmed and lowercased before submission. A failed request shows a generic retry message, and a successful request opens the code-entry page.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js -g '#1448'` for desktop and mobile checks with a mocked OTP endpoint. The check verifies zero requests for invalid input, a safe message for a rejected request, and navigation after a successful retry. The original diagnostic was reproduced with the local backend at frontend revision `10b8aaf`. Synthetic browser captures are under ignored `test-results/1448-local` and `test-results/1448-after`.
+
+## Blank comments (PMS #1441)
+
+The shared comments composer disables **Send** for an empty or whitespace-only draft and enables it once the draft has text. The Playwright check tagged `#1441` uses an owned synthetic post and a mocked comment endpoint to verify both disabled states, successful submission of trimmed text, and the return to a disabled button after the input clears. The enabled blank button was reproduced at `6c45f6b`. Synthetic captures are under ignored `test-results/2026-12-28-three-bugs` and `test-results/1441-after`.
+
+## Other profile post availability (PMS #1445)
+
+When another profile reports a positive post count and the current post list is empty, **All** and **Posts** show **No posts available to you**. The displayed count still comes from the profile endpoint. The browser check tagged `#1445` verifies the message, the Media empty state, a visible post after an accepted Personal connection, and the zero-count empty state with synthetic API data. The mismatch was reproduced at `a6fab16`. Synthetic captures are under ignored `test-results/1445-after`.
+
+## KNKT question text (PMS #1442)
+
+The **Send question** button requires a Unicode letter or number. The question dialog uses the same rule when posting, so punctuation can accompany Hindi, English, or other text. The Playwright check tagged `#1442` verifies blank and punctuation-only drafts, keyboard submission, and Hindi and English questions on desktop and mobile. The modal unit test covers editing a valid draft back to punctuation. The original enabled state was reproduced at `93a969c`. Synthetic captures are under ignored `test-results/1442-after`.
+
+## Connection request audience descriptions (PMS #1440)
+
+The acceptance choices in Connection Requests, Notifications, and the profile connection manager describe which of each other’s posts the connection lets users see. Single-audience requests in the header panels still offer only the requested choice. The current acceptance status values and post visibility rules still apply.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep '#1440|notification panel groups|three-dot action menus share'` for local desktop Chrome and mobile emulation with synthetic requests. The checks cover visible descriptions, keyboard focus, and the submitted Both status. Run `npm test -- src/components/modals/ConnectionManager.test.jsx src/layouts/NotificationsPanel.test.jsx` for the profile and notification cases. Synthetic captures show the labels-only menu at `cf5ba9d` under ignored `test-results/1440-before` and the updated menus under `test-results/1440-after`.

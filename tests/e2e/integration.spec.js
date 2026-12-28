@@ -93,15 +93,25 @@ test('connections persist requests, filter correctly and stay responsive', async
   await expect(page.getByRole('button', { name: 'Requested' })).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('connections-accepted.png'), fullPage: true })
 })
-test('connection requests accept and reset the panel', async ({ page }, info) => {
+test('connection request choices explain post visibility and accept the request (#1440)', async ({ page }, info) => {
   const { calls } = await mockApi(page)
   await page.goto('/connections')
   await page.getByLabel('Connections', { exact: true }).click()
   const requestPanel = page.getByRole('complementary', { name: 'Connection requests' })
   expect(await requestPanel.evaluate(panel => panel.scrollWidth <= panel.clientWidth)).toBe(true)
   await page.getByRole('button', { name: 'Accept', exact: true }).click()
-  await page.screenshot({ path: info.outputPath('connection-menu.png'), fullPage: true })
-  const menu = page.locator('.connection-type-menu')
+  const menu = requestPanel.locator('.request-accept-menu')
+  for (const [label, audience] of [
+    ['Personal', 'Personal'],
+    ['Professional', 'Professional'],
+    ['Both', 'Personal and Professional'],
+  ]) {
+    const description = `See each other’s ${audience} posts.`
+    const choice = menu.getByRole('button', { name: label, exact: true })
+    await expect(choice).toHaveAccessibleDescription(description)
+    await expect(choice.getByText(description)).toBeVisible()
+  }
+  await requestPanel.screenshot({ path: info.outputPath('connection-request-audiences.png') })
   const avatar = await page.locator('.connection-request > img').boundingBox()
   const content = await page.locator('.connection-request-content').boundingBox()
   expect(Math.abs(avatar.y - content.y)).toBeLessThan(1)
@@ -112,7 +122,7 @@ test('connection requests accept and reset the panel', async ({ page }, info) =>
       fits: element.scrollWidth <= element.clientWidth }
   }))
   expect(boxes).toHaveLength(3)
-  await expect(buttons.first()).toHaveCSS('height', '36px')
+  await expect(buttons.first()).toHaveCSS('min-height', '52px')
   await expect(requestPanel.locator('.panel-heading')).toHaveCSS('border-bottom-width', '1px')
   const acceptBox = await requestPanel.getByRole('button', { name: 'Accept', exact: true }).boundingBox()
   expect(boxes[0].top).toBeGreaterThan(acceptBox.y + acceptBox.height)
@@ -157,11 +167,18 @@ test('three-dot action menus share the Accept dropdown appearance', async ({ pag
   await postOptions.click()
   await page.screenshot({ path: info.outputPath('post-options.png') })
 
-  const appearance = menu => menu.evaluate(element => {
+  const appearance = (menu, includeRowHeight = true) => menu.evaluate((element, includeRowHeight) => {
     const panel = getComputedStyle(element)
     const row = getComputedStyle(element.querySelector('button'))
-    return [panel.backgroundColor, panel.borderRadius, panel.boxShadow, row.height, row.fontSize, row.paddingInlineStart]
-  })
+    return {
+      backgroundColor: panel.backgroundColor,
+      borderRadius: panel.borderRadius,
+      boxShadow: panel.boxShadow,
+      fontSize: row.fontSize,
+      paddingInlineStart: row.paddingInlineStart,
+      height: includeRowHeight ? row.height : undefined,
+    }
+  }, includeRowHeight)
   const expectFilterColors = async menu => {
     for (const option of await menu.getByRole('button').all()) {
       await expect(option).toHaveCSS('color', 'rgb(238, 238, 238)')
@@ -177,7 +194,7 @@ test('three-dot action menus share the Accept dropdown appearance', async ({ pag
   await confirmation.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByLabel('Connections', { exact: true }).click()
   await page.getByRole('button', { name: 'Accept', exact: true }).click()
-  expect(await appearance(page.locator('.request-accept-menu'))).toEqual(expected)
+  expect(await appearance(page.locator('.request-accept-menu'), false)).toEqual({ ...expected, height: undefined })
 
   await page.getByLabel('Connections', { exact: true }).click()
   await page.getByRole('button', { name: /\d+ Comments/ }).click()
@@ -530,7 +547,9 @@ test('notification panel groups activity and answers a connection request inline
   await panel.screenshot({ path: info.outputPath('notification-panel.png') })
   await panel.getByRole('button', { name: 'Accept', exact: true }).click()
   const both = panel.getByRole('button', { name: 'Both', exact: true })
-  await expect(both).toHaveCSS('height', '36px')
+  await expect(both).toHaveAccessibleDescription('See each other’s Personal and Professional posts.')
+  await expect(both).toBeInViewport()
+  await panel.screenshot({ path: info.outputPath('notification-request-audiences.png') })
   await both.click()
   await expect(panel.getByText('Accepted', { exact: true })).toBeVisible()
   expect(answer).toEqual({ connectionId: 'request-id', status: 3 })
@@ -813,6 +832,55 @@ test('chat history and offline recovery render', async ({ page }, info) => {
 
   await page.screenshot({ path: info.outputPath('chat-after.png'), fullPage: true })
 })
+test('Forgot Password validates the email and keeps API diagnostics out of the UI (#1448)', async ({ page }, info) => {
+  const otpRequests = []
+  const diagnostic = 'Developer diagnostic: invalid parameter on POST /api/v1/forget-password/send-otp'
+  await mockApi(page, {}, { seedSession: false })
+  await page.route('**/api/v1/forget-password/send-otp', route => {
+    otpRequests.push(route.request().postDataJSON())
+    if (otpRequests.length === 1) {
+      return route.fulfill({
+        status: 400,
+        json: { status: false, code: 'E_MISSING_OR_INVALID_PARAMS', message: diagnostic },
+      })
+    }
+    return route.fulfill({ json: { status: true, message: 'OTP sent successfully.' } })
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Forgot Password?' }).click()
+  const form = page.getByRole('region', { name: 'Forgot password?' })
+  const email = form.getByLabel('Email Id', { exact: true })
+  const submit = form.getByRole('button', { name: 'Submit', exact: true })
+
+  await submit.click()
+  await expect(form.getByRole('alert')).toHaveText('Email is required')
+  expect(otpRequests).toEqual([])
+  for (const invalid of ['not-an-email', 'person@example', 'first..last@example.com']) {
+    await email.fill(invalid)
+    await expect(form.getByRole('alert')).toHaveCount(0)
+    await submit.click()
+    await expect(form.getByRole('alert')).toHaveText('Enter a valid email address.')
+    await expect(email).toHaveAccessibleDescription('Enter a valid email address.')
+    await expect(submit).toBeEnabled()
+    expect(otpRequests).toEqual([])
+  }
+  await form.screenshot({ path: info.outputPath('1448-invalid-email.png') })
+
+  await email.fill('  QA+Reset@Example.COM  ')
+  await expect(form.getByRole('alert')).toHaveCount(0)
+  await submit.click()
+  await expect(page.getByRole('alert')).toHaveText('Unable to send the verification code. Please try again.')
+  await expect(page.getByText(diagnostic, { exact: true })).toHaveCount(0)
+  await expect(page).toHaveURL(/\/forgot-password$/)
+  expect(otpRequests).toEqual([{ email: 'qa+reset@example.com' }])
+
+  await submit.click()
+  await expect(page).toHaveURL(/\/verify-code$/)
+  await expect(page.getByLabel('OTP digit 1')).toBeVisible()
+  expect(otpRequests).toEqual([{ email: 'qa+reset@example.com' }, { email: 'qa+reset@example.com' }])
+})
+
 test('contact form offers email composition without displaying the mailbox or draft instructions', async ({
   page,
 }, info) => {
@@ -1033,7 +1101,7 @@ test('onboarding media saves profile photo and banner without publishing feed co
   await page
     .getByLabel('Banner', { exact: true })
     .setInputFiles({ ...file, name: 'banner.png' })
-  await expect(page.getByLabel('Content photos')).toBeEnabled()
+  await expect(page.getByLabel('Select Photo')).toBeEnabled()
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBeTruthy()
@@ -1099,6 +1167,49 @@ test('duplicate connection request shows backend toast without inline error', as
   await expect(button).toBeEnabled()
   await expect(page.getByRole('button', { name: 'Request sent' })).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('connection-error-toast.png'), fullPage: true })
+})
+
+test('other profile explains when no posts are available to the viewer (#1445)', async ({ page }, info) => {
+  await mockApi(page)
+  let totalPosts = 1
+  let hasPersonalConnection = false
+  await page.route('**/user/profile/get-other-user-profile', route => route.fulfill({ json: {
+    status: true, data: {
+      id: other, fname: 'QA', lname: 'Personal', username: 'qa_personal', profileType: 1,
+      postCount: totalPosts, personalConnection: hasPersonalConnection ? relationId : null,
+    },
+  } }))
+  await page.route('**/user/post/get-all-other-user-post', route => route.fulfill({ json: {
+    status: true, data: hasPersonalConnection
+      ? [{ id: postId, userId: other, fname: 'QA', mediaType: 'text', description: 'Visible Personal post' }]
+      : [],
+  } }))
+
+  await page.goto('/profile?userId=' + other)
+  const postCount = page.locator('.settings-stats strong').first()
+  const visiblePosts = page.getByRole('region', { name: 'Profile posts', exact: true })
+  const empty = visiblePosts.getByRole('heading', { name: 'No posts available to you', exact: true })
+  await expect(postCount).toHaveText('1')
+  await expect(empty).toBeVisible()
+  await page.getByRole('button', { name: 'Posts', exact: true }).click()
+  await expect(empty).toBeVisible()
+  await expect(visiblePosts.getByText('This user hasn’t shared any posts yet.')).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('1445-no-viewable-posts.png') })
+
+  await page.getByRole('button', { name: 'Media', exact: true }).click()
+  await expect(page.getByText('No media or flicks available yet.', { exact: true })).toBeVisible()
+  await expect(postCount).toHaveText('1')
+
+  hasPersonalConnection = true
+  await page.reload()
+  await expect(visiblePosts.getByText('Visible Personal post', { exact: true })).toBeVisible()
+  await expect(empty).toHaveCount(0)
+
+  totalPosts = 0
+  hasPersonalConnection = false
+  await page.reload()
+  await expect(postCount).toHaveText('0')
+  await expect(visiblePosts.getByText('This user hasn’t shared any posts yet.', { exact: true })).toBeVisible()
 })
 
 test('accepted private profile loads mobile audience API and locks unaccepted filter', async ({ page }, info) => {
@@ -2322,6 +2433,43 @@ test('account verification loads its OTP styles on a direct visit', async ({ pag
   await expect(fields.getByRole('textbox')).toHaveCount(6)
 })
 
+test('Comments disables Send for empty and whitespace-only drafts (#1441)', async ({ page }, info) => {
+  await mockApi(page)
+  await page.route('**/user/post/' + postId, route => route.fulfill({ json: { status: true, data: {
+    _id: postId, userId: me, fname: 'QA', description: 'Own QA post', mediaType: 'text',
+  } } }))
+  const writes = []
+  await page.route('**/user/post/comment', route => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    const data = route.request().postDataJSON()
+    writes.push(data)
+    return route.fulfill({ json: { status: true, data: {
+      id: 'synthetic-comment', userId: me, comment: data.comment,
+    } } })
+  })
+
+  await page.goto('/home?postId=' + postId)
+  await page.getByRole('button', { name: /\d+ Comments/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Comments', exact: true })
+  const input = dialog.getByRole('textbox', { name: 'Comment', exact: true })
+  const send = dialog.getByRole('button', { name: 'Send comment', exact: true })
+  await expect(input).toBeEnabled()
+  await expect(send).toBeDisabled()
+  await input.fill('   ')
+  await expect(input).toHaveValue('   ')
+  await expect(send).toBeDisabled()
+  expect(writes).toHaveLength(0)
+  await dialog.screenshot({ path: info.outputPath('1441-whitespace-send-disabled.png') })
+
+  await input.fill('  QA check  ')
+  await expect(send).toBeEnabled()
+  await send.click()
+  await expect(dialog.getByText('QA check', { exact: true })).toBeVisible()
+  await expect.poll(() => writes).toEqual([{ postId, comment: 'QA check' }])
+  await expect(input).toHaveValue('')
+  await expect(send).toBeDisabled()
+})
+
 test('Home reports another member’s post from the three-dot menu', async ({ page }, info) => {
   const { calls } = await mockApi(page)
   await page.route('**/api/v1/user/post?*', route => route.fulfill({
@@ -2952,7 +3100,7 @@ for (const routePath of ['/work-experience', '/education', '/location']) {
   })
 }
 
-test('onboarding content preview publishes separate photos and safely retries uploads', async ({ page }, info) => {
+test('onboarding content preview selects one photo at a time and safely retries uploads (#1443)', async ({ page }, info) => {
   await mockApi(page, { image: '/missing-profile-photo.png' })
   await page.route('**/missing-profile-photo.png', route => route.fulfill({ status: 404, body: '' }))
   let signCalls = 0
@@ -2975,7 +3123,14 @@ test('onboarding content preview publishes separate photos and safely retries up
   await page.goto('/add-media')
   await page.screenshot({ path: info.outputPath('content-before.png'), fullPage: true })
   const buffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')
-  await page.getByLabel('Content photos').setInputFiles(['first', 'second', 'removed'].map(name => ({ name: `${name}.png`, mimeType: 'image/png', buffer })))
+  const photoInput = page.getByLabel('Select Photo')
+  await expect(page.getByText('Select Photo · PNG or JPG', { exact: true })).toBeVisible()
+  const [picker] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    photoInput.click(),
+  ])
+  expect(picker.isMultiple()).toBe(false)
+  await picker.setFiles({ name: 'first.png', mimeType: 'image/png', buffer })
   const dialog = page.getByRole('dialog', { name: 'Post' })
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'Post', exact: true })).toHaveCount(0)
@@ -2997,7 +3152,9 @@ test('onboarding content preview publishes separate photos and safely retries up
   await expect(page.getByRole('button', { name: /^Audience:/ })).toHaveAttribute('aria-expanded', 'false')
   await page.getByRole('button', { name: /^Audience:/ }).click()
   await page.getByRole('menuitem', { name: 'Professional', exact: true }).click()
-  await page.getByLabel('Next photo').click()
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.content-add').getByText('Select Photo', { exact: true })).toBeVisible()
+  await photoInput.setInputFiles({ name: 'second.png', mimeType: 'image/png', buffer })
   await page.getByLabel('Caption').fill('Second caption')
   await page.getByRole('button', { name: /^Audience:/ }).click()
   await page.getByRole('menuitem', { name: 'Personal', exact: true }).click()
@@ -3005,7 +3162,9 @@ test('onboarding content preview publishes separate photos and safely retries up
   expect(bounds.x).toBeGreaterThanOrEqual(0)
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize().width)
   await page.screenshot({ path: info.outputPath('content-preview.png'), fullPage: true })
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await photoInput.setInputFiles({ name: 'removed.png', mimeType: 'image/png', buffer })
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   expect(posts).toHaveLength(0)
   const tileSizes = await page.locator('.content-photo, .content-add-small').evaluateAll(tiles =>
     tiles.map(tile => ({ width: tile.getBoundingClientRect().width, height: tile.getBoundingClientRect().height })))
@@ -3028,6 +3187,60 @@ test('onboarding content preview publishes separate photos and safely retries up
   expect(posts[0]).toMatchObject({ description: 'First caption', postType: 1, mediaType: 'image' })
   expect(posts[1]).toMatchObject({ description: 'Second caption', postType: 2, mediaType: 'image' })
   expect(new Set(posts.map(post => post.media)).size).toBe(2)
+})
+
+test('onboarding two content photos updates the Profile post count without reloading (#1444)', async ({ page }, info) => {
+  await mockApi(page)
+  const posts = []
+  const profileReads = []
+  const captions = ['First onboarding photo', 'Second onboarding photo']
+  const buffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')
+  let signed = 0
+  await page.route('**/user/profile/get-my-profile', route => {
+    profileReads.push(posts.length)
+    return route.fulfill({ json: { status: true, data: {
+      id: me, fname: 'QA', lname: 'Onboarding', postCount: posts.length,
+    } } })
+  })
+  await page.route('**/upload/sign?*', route => route.fulfill({ json: {
+    status: true, data: new URL('/1444-synthetic/' + ++signed + '.png?signature=test', info.project.use.baseURL).href,
+  } }))
+  await page.route('**/1444-synthetic/**', route => route.request().method() === 'PUT'
+    ? route.fulfill({ status: 200, body: '' })
+    : route.fulfill({ contentType: 'image/png', body: buffer }))
+  await page.route('**/user/post', route => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    const post = {
+      ...route.request().postDataJSON(), _id: String(posts.length + 1).padStart(24, '0'),
+      userId: me, fname: 'QA', lname: 'Onboarding', createdAt: new Date().toISOString(),
+    }
+    posts.push(post)
+    return route.fulfill({ json: { status: true, data: post } })
+  })
+  await page.route('**/user/post/get-my-all-post?*', route => route.fulfill({ json: { status: true, data: posts } }))
+
+  await page.goto('/add-media')
+  const continueButton = page.getByRole('button', { name: 'Continue', exact: true })
+  await expect(continueButton).toBeEnabled()
+  const dialog = page.getByRole('dialog', { name: 'Post' })
+  for (const [index, caption] of captions.entries()) {
+    await page.getByLabel('Select Photo').setInputFiles({
+      name: `onboarding-${index}.png`, mimeType: 'image/png', buffer,
+    })
+    await dialog.getByLabel('Caption').fill(caption)
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  }
+  await continueButton.click()
+  await expect(page).toHaveURL(/\/home$/)
+
+  await page.getByRole('navigation', { name: 'Primary navigation' })
+    .getByRole('button', { name: 'Profile', exact: true }).click()
+  const feed = page.getByRole('region', { name: 'Profile posts', exact: true })
+  for (const caption of captions) await expect(feed.getByText(caption, { exact: true })).toBeVisible()
+  await expect(page.locator('.settings-stats').getByText('2 Posts', { exact: true })).toBeVisible()
+  expect(posts.map(post => post.description)).toEqual(captions)
+  expect([...new Set(profileReads)]).toEqual([0, 2])
+  await page.screenshot({ path: info.outputPath('1444-two-posts-without-reload.png') })
 })
 
 test('onboarding work education location and media persist through the full route sequence', async ({ page }) => {

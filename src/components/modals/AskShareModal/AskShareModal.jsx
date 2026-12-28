@@ -7,15 +7,12 @@ import { AutoLoadMore } from '../../common/RequestState'
 import { createThread, getThreadLocations, getTopics } from '../../../action/action'
 import { useProfile } from '../../../context/ProfileContext'
 import { refreshLatestQuestions } from '../../../utils/knktQueries'
+import { hasQuestionText } from '../../../utils/questionText'
 import { usePagedList } from '../../../utils/usePagedList'
 import './AskShareModal.css'
 
 const topicId = (topic) => topic._id || topic.id
 const topicLabel = (topic) => topic.topic || topic.title
-
-function hasQuestionDetails(question, location, topics) {
-  return Boolean(question.trim() && location.trim() && topics.length)
-}
 
 export function AskShareModal({ onClose, onCreated, initialQuestion = '' }) {
   const { profile } = useProfile()
@@ -38,7 +35,12 @@ export function AskShareModal({ onClose, onCreated, initialQuestion = '' }) {
   async function submit(event) {
     event.preventDefault()
     if (busy.current) return
-    if (!hasQuestionDetails(question, location, selectedTopics)) {
+    const title = question.trim()
+    if (title && !hasQuestionText(title)) {
+      setError('Enter a question with at least one letter or number.')
+      return
+    }
+    if (!title || !location.trim() || !selectedTopics.length) {
       setError('Enter a question, location and at least one category.')
       return
     }
@@ -50,7 +52,7 @@ export function AskShareModal({ onClose, onCreated, initialQuestion = '' }) {
     try {
       await createThread({
         type: 1,
-        question: question.trim(),
+        question: title,
         location: location.trim(),
         topic: selectedTopics.map(topicId),
       })

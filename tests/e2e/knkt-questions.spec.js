@@ -1,6 +1,35 @@
 import { expect, test } from '@playwright/test'
 import { me, mockApi, other } from './fixtures'
 
+test('KNKT blocks punctuation-only drafts and accepts Hindi and English questions (#1442)', async ({ page }, info) => {
+  const { calls } = await mockApi(page)
+  await page.goto('/knkt')
+  const panel = page.getByRole('region', { name: 'Ask a question', exact: true })
+  const draft = panel.getByRole('textbox', { name: 'Your question', exact: true })
+  const send = panel.getByRole('button', { name: 'Send question', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Ask or Share on KNKT(n)', exact: true })
+
+  for (const invalid of ['', '   ', '???', '  ।…—!?  ']) {
+    await draft.fill(invalid)
+    await expect(send).toBeDisabled()
+    await draft.press('Enter')
+    await expect(dialog).toHaveCount(0)
+  }
+  await panel.getByRole('form', { name: 'Draft a question' }).screenshot({
+    path: info.outputPath('1442-punctuation-send-disabled.png'),
+  })
+
+  for (const question of ['यह कैसे काम करता है?', 'How does this work?!']) {
+    await draft.fill(question)
+    await expect(send).toBeEnabled()
+    await send.click()
+    await expect(dialog.getByRole('textbox', { name: 'Question', exact: true })).toHaveValue(question)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  }
+  expect(calls.filter(call => call.path === 'user/thread' && call.method === 'POST')).toHaveLength(0)
+})
+
 test('KNKT shows five recent questions and expands or collapses the API list', async ({ page }, info) => {
   await page.clock.install()
   await mockApi(page)

@@ -92,7 +92,7 @@ test('signup preview reuses Header controls in a compact non-scrolling layout', 
   await page.screenshot({ path: info.outputPath('header-composer.png'), fullPage: true })
   await page.getByRole('button', { name: 'Close Post' }).click()
   await page.goto('/add-media')
-  await page.getByLabel('Content photos').setInputFiles({ name: 'sample.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') })
+  await page.getByLabel('Select Photo').setInputFiles({ name: 'sample.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') })
   await expect(dialog).toBeVisible()
   expect(await appearance()).toEqual(headerStyles)
   await expect(dialog.getByRole('heading', { name: 'Post', exact: true })).toHaveCount(0)

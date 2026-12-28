@@ -1,5 +1,5 @@
 import { PostImage } from '../components/common/PostImage'
-import { connectionAcceptanceOptions } from './connectionAcceptanceOptions'
+import { ConnectionAcceptanceChoices } from '../components/common/ConnectionAcceptanceChoices'
 import { notificationDate, NotificationTime } from './NotificationTime'
 import { answerHeaderConnection } from './answerHeaderConnection'
 import { useNavigate } from 'react-router-dom'
@@ -178,7 +178,6 @@ function NotificationConnectionActions({ item, status, onAnswered }) {
   const pending = pendingStatus !== null
   const [error, setError] = useState(false)
   const busy = useRef(false)
-  const options = connectionAcceptanceOptions(item.connectionType)
 
   async function answer(nextStatus) {
     if (busy.current) return
@@ -216,11 +215,14 @@ function NotificationConnectionActions({ item, status, onAnswered }) {
         <button type="button" className="decline-button notification-decline"
           aria-label="Decline connection request" disabled={pending} onClick={() => answer(4)}>×</button>
       </div>
-      {expanded && <div className="connection-type-menu request-accept-menu">
-        {options.map(([label, value]) => (
-          <button type="button" key={value} onClick={() => answer(value)}>{label}</button>
-        ))}
-      </div>}
+      {expanded && (
+        <ConnectionAcceptanceChoices
+          requestType={item.connectionType}
+          className="connection-type-menu request-accept-menu"
+          disabled={pending}
+          onAccept={answer}
+        />
+      )}
       {error && <small role="alert">Unable to update request. Try again.</small>}
     </div>
   )
