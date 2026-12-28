@@ -2371,6 +2371,43 @@ test('account verification loads its OTP styles on a direct visit', async ({ pag
   await expect(fields.getByRole('textbox')).toHaveCount(6)
 })
 
+test('Comments disables Send for empty and whitespace-only drafts (#1441)', async ({ page }, info) => {
+  await mockApi(page)
+  await page.route('**/user/post/' + postId, route => route.fulfill({ json: { status: true, data: {
+    _id: postId, userId: me, fname: 'QA', description: 'Own QA post', mediaType: 'text',
+  } } }))
+  const writes = []
+  await page.route('**/user/post/comment', route => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    const data = route.request().postDataJSON()
+    writes.push(data)
+    return route.fulfill({ json: { status: true, data: {
+      id: 'synthetic-comment', userId: me, comment: data.comment,
+    } } })
+  })
+
+  await page.goto('/home?postId=' + postId)
+  await page.getByRole('button', { name: /\d+ Comments/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Comments', exact: true })
+  const input = dialog.getByRole('textbox', { name: 'Comment', exact: true })
+  const send = dialog.getByRole('button', { name: 'Send comment', exact: true })
+  await expect(input).toBeEnabled()
+  await expect(send).toBeDisabled()
+  await input.fill('   ')
+  await expect(input).toHaveValue('   ')
+  await expect(send).toBeDisabled()
+  expect(writes).toHaveLength(0)
+  await dialog.screenshot({ path: info.outputPath('1441-whitespace-send-disabled.png') })
+
+  await input.fill('  QA check  ')
+  await expect(send).toBeEnabled()
+  await send.click()
+  await expect(dialog.getByText('QA check', { exact: true })).toBeVisible()
+  await expect.poll(() => writes).toEqual([{ postId, comment: 'QA check' }])
+  await expect(input).toHaveValue('')
+  await expect(send).toBeDisabled()
+})
+
 test('Home reports another member’s post from the three-dot menu', async ({ page }, info) => {
   const { calls } = await mockApi(page)
   await page.route('**/api/v1/user/post?*', route => route.fulfill({

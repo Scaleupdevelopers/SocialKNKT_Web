@@ -1034,3 +1034,7 @@ The banner switches to the selected file as soon as the cover API confirms the s
 A blank or malformed email shows an error below the email field before the browser requests a code. A valid email is trimmed and lowercased before submission. A failed request shows a generic retry message, and a successful request opens the code-entry page.
 
 Run `npm run test:e2e -- tests/e2e/integration.spec.js -g '#1448'` for desktop and mobile checks with a mocked OTP endpoint. The check verifies zero requests for invalid input, a safe message for a rejected request, and navigation after a successful retry. The original diagnostic was reproduced with the local backend at frontend revision `10b8aaf`. Synthetic browser captures are under ignored `test-results/1448-local` and `test-results/1448-after`.
+
+## Blank comments (PMS #1441)
+
+The shared comments composer disables **Send** for an empty or whitespace-only draft and enables it once the draft has text. The Playwright check tagged `#1441` uses an owned synthetic post and a mocked comment endpoint to verify both disabled states, successful submission of trimmed text, and the return to a disabled button after the input clears. The enabled blank button was reproduced at `6c45f6b`. Synthetic captures are under ignored `test-results/2026-12-28-three-bugs` and `test-results/1441-after`.
