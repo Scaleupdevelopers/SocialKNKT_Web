@@ -13,8 +13,14 @@ export function ForgotPassword() {
   const handleSubmit = async (event) => {
     event.preventDefault()
 
-    if (!email.trim()) {
+    const normalizedEmail = email.trim().toLowerCase()
+    if (!normalizedEmail) {
       setEmailError('Email is required')
+      return
+    }
+
+    if (!event.currentTarget.checkValidity()) {
+      setEmailError('Enter a valid email address.')
       return
     }
 
@@ -22,15 +28,14 @@ export function ForgotPassword() {
     setIsSubmitting(true)
 
     try {
-      const normalizedEmail = email.trim().toLowerCase()
       const response = await sendForgotPasswordOtp({ email: normalizedEmail })
 
       if (response.status === true) {
         toast.success(response.message || 'OTP sent successfully.')
         navigate('/verify-code', { state: { email: normalizedEmail } })
       }
-    } catch (error) {
-      toast.error(error.message || 'Unable to send OTP.')
+    } catch {
+      toast.error('Unable to send the verification code. Please try again.')
     } finally {
       setIsSubmitting(false)
     }
@@ -60,6 +65,9 @@ export function ForgotPassword() {
           <input
             id="forgot-email"
             type="email"
+            pattern="[^@.]+(?:\.[^@.]+)*@[^@]+\.[^@.]{2,}"
+            aria-invalid={Boolean(emailError)}
+            aria-describedby={emailError ? 'forgot-email-error' : undefined}
             placeholder="Email Id"
             value={email}
             onChange={(event) => {
@@ -68,7 +76,7 @@ export function ForgotPassword() {
             }}
             required
           />
-          {emailError && <p className="forgot-field-error">{emailError}</p>}
+          {emailError && <p id="forgot-email-error" className="forgot-field-error" role="alert">{emailError}</p>}
           <button className="submit-button" type="submit" disabled={isSubmitting}>
             {isSubmitting ? 'Sending...' : 'Submit'}
           </button>

@@ -12,21 +12,19 @@ export function ContentPhotos({ items, onChange, profile, disabled, locked, onEr
     return () => urls.forEach((url) => URL.revokeObjectURL(url))
   }, [])
 
-  function selectFiles(event) {
-    const files = [...event.target.files]
+  function selectPhoto(event) {
+    const file = event.target.files[0]
     event.target.value = ''
-    if (disabled || !files.length) return
-    if (files.some((file) => !['image/jpeg', 'image/png'].includes(file.type))) {
-      onError('Choose PNG or JPG images.')
+    if (disabled || !file) return
+    if (!['image/jpeg', 'image/png'].includes(file.type)) {
+      onError('Choose a PNG or JPG image.')
       return
     }
-    const next = files.map((file) => {
-      const preview = URL.createObjectURL(file)
-      previews.current.set(file, preview)
-      return { file, preview, caption: '', audience: 3 }
-    })
+    const preview = URL.createObjectURL(file)
+    previews.current.set(file, preview)
+    const photo = { file, preview, caption: '', audience: 3 }
     onError('')
-    setEditing({ items: [...items, ...next], index: items.length })
+    setEditing({ items: [...items, photo], index: items.length })
   }
 
   function closeEditor() {
@@ -63,11 +61,11 @@ export function ContentPhotos({ items, onChange, profile, disabled, locked, onEr
           </div>
         ))}
         <label className={`upload-box content-add ${items.length ? 'content-add-small' : ''}`}>
-          <input type="file" aria-label="Content photos" multiple accept="image/png,image/jpeg"
-            disabled={disabled} onChange={selectFiles} />
+          <input type="file" aria-label="Select Photo" accept="image/png,image/jpeg"
+            disabled={disabled} onChange={selectPhoto} />
           <span className="upload-placeholder">
             <img src="/assets/logo_icons/upload_icon.svg" alt="" />
-            <small>{items.length ? 'Add' : 'Add photos · PNG or JPG'}</small>
+            <small>{items.length ? 'Select Photo' : 'Select Photo · PNG or JPG'}</small>
           </span>
         </label>
       </div>

@@ -12,6 +12,7 @@ import { connectionsChanged, pendingConnection, readAuth } from '../../utils/hel
 import { useProfile } from '../../context/ProfileContext'
 import { ModalShell } from './ModalShell'
 import { RequestState } from '../common/RequestState'
+import { ConnectionAcceptanceChoices } from '../common/ConnectionAcceptanceChoices'
 
 const types = ['personal', 'professional']
 export function ConnectionManager({ userId, onClose, onChanged = () => {} }) {
@@ -94,24 +95,12 @@ export function ConnectionManager({ userId, onClose, onChanged = () => {} }) {
                   </button>
                 ) : (
                   <>
-                    <button
+                    <ConnectionAcceptanceChoices
+                      className="connection-manager-acceptance"
+                      labelPrefix="Accept "
                       disabled={pending}
-                      onClick={() => act(() => answerConnection(request.id, 2))}
-                    >
-                      Accept Personal
-                    </button>
-                    <button
-                      disabled={pending}
-                      onClick={() => act(() => answerConnection(request.id, 1))}
-                    >
-                      Accept Professional
-                    </button>
-                    <button
-                      disabled={pending}
-                      onClick={() => act(() => answerConnection(request.id, 3))}
-                    >
-                      Accept Both
-                    </button>
+                      onAccept={(status) => act(() => answerConnection(request.id, status))}
+                    />
                     <button
                       disabled={pending}
                       onClick={() => act(() => answerConnection(request.id, 4))}

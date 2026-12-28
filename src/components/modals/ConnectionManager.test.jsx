@@ -51,7 +51,9 @@ it('answers the incoming request when an accepted relationship also exists', asy
   getIncomingConnection.mockResolvedValue({ _id: 'pending-incoming', userId: 'alex' })
   render(<ConnectionManager userId="alex" onClose={vi.fn()} />)
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Accept Professional' }))
+  const professional = await screen.findByRole('button', { name: 'Accept Professional' })
+  expect(professional).toHaveAccessibleDescription('See each other’s Professional posts.')
+  fireEvent.click(professional)
 
   await waitFor(() => expect(answerConnection).toHaveBeenCalledWith('pending-incoming', 1))
   expect(answerConnection).toHaveBeenCalledTimes(1)

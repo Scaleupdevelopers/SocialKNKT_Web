@@ -1160,12 +1160,13 @@
   z-index: 3;
   top: 100%;
   left: 0;
-  width: 110px;
+  width: min(220px, 100%);
   margin-top: 10px;
 }
 .notification-request-controls .request-accept-menu {
   right: 0;
   left: auto;
+  width: min(220px, calc(100vw - 56px));
 }
 .connections-panel .connection-request-actions > .accept-button {
   justify-content: center;
@@ -1175,5 +1176,5 @@
 /* Keep the final row's popup reachable inside the scrolling panel. */
 .connections-panel .connection-request:has(.request-accept-menu):not(:has(~ .connection-request)),
 .notification-list section:last-child .notification-row:last-child:has(.request-accept-menu) {
-  padding-bottom: 120px;
+  padding-bottom: 182px;
 }

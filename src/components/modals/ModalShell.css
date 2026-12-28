@@ -91,6 +91,11 @@
   opacity: 0.5;
   cursor: wait;
 }
+.connection-manager-acceptance > button {
+  display: block;
+  width: calc(100% - 8px);
+  text-align: left;
+}
 .connection-manager-row {
   display: flex;
   justify-content: space-between;

@@ -118,6 +118,7 @@ function MediaSetup({ context }) {
       if (!mounted.current) return
       await saveBanner()
       await saveContentPhotos()
+      if (content.length && mounted.current) await refreshProfile()
       if (mounted.current) navigate('/home')
     } catch {
       if (mounted.current)

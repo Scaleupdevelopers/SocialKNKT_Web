@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { getLatestQuestions } from '../../action/action'
 import { useProfile } from '../../context/ProfileContext'
 import { SessionQuerySignal } from '../../context/sessionQuerySignal'
+import { hasQuestionText } from '../../utils/questionText'
 import { latestQuestionsKey } from '../../utils/knktQueries'
 import { assertActiveSession } from '../../utils/useCachedList'
 import { AskShareModal } from '../../components/modals/AskShareModal/AskShareModal'
@@ -18,10 +19,11 @@ export function KnktQuestionPanel({ onCreated, selectedThreadId }) {
   const listId = useId()
   const query = useLatestQuestions()
   const questions = query.data || []
+  const canSend = hasQuestionText(question)
 
   function startQuestion(event) {
     event.preventDefault()
-    if (question.trim()) setDetailsOpen(true)
+    if (canSend) setDetailsOpen(true)
   }
 
   function questionCreated() {
@@ -38,7 +40,7 @@ export function KnktQuestionPanel({ onCreated, selectedThreadId }) {
       <form className="knkt-question-form" onSubmit={startQuestion} aria-label="Draft a question">
         <input ref={draftInput} type="text" aria-label="Your question" placeholder="Enter your question…"
           value={question} onChange={event => setQuestion(event.target.value)} />
-        <button type="submit" aria-label="Send question" aria-haspopup="dialog" disabled={!question.trim()}>
+        <button type="submit" aria-label="Send question" aria-haspopup="dialog" disabled={!canSend}>
           <img src="/assets/logo_icons/send_icon.svg" alt="" />
         </button>
       </form>

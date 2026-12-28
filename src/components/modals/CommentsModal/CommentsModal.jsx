@@ -714,7 +714,7 @@ function CommentComposer({
           type="button"
           aria-label="Send comment"
           onClick={handleComment}
-          disabled={disabled}
+          disabled={disabled || !comment.trim()}
         >
           ➤
         </button>
