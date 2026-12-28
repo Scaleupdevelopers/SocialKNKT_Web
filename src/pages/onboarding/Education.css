@@ -31,7 +31,6 @@
 }
 .education-progress span {
   display: block;
-  width: 66%;
   height: 100%;
   background: linear-gradient(90deg, #ff5b4d, #f715a8);
 }
@@ -77,9 +76,19 @@
 .education-field input::placeholder {
   color: #999;
 }
+.education-field:has(> input) {
+  align-content: start;
+}
+.education-field-error {
+  color: #ff4f4f;
+  font-size: 13px;
+  line-height: 1.35;
+}
 .education-field.has-error input {
-  border-color: #ff5b4d;
-  box-shadow: 0 0 0 1px #ff5b4d;
+  border-color: #ff4f4f;
+}
+.education-field.has-error input:focus {
+  box-shadow: 0 0 0 2px #ff4f6833;
 }
 .education-year-field {
   position: relative;

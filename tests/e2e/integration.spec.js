@@ -832,6 +832,89 @@ test('chat history and offline recovery render', async ({ page }, info) => {
 
   await page.screenshot({ path: info.outputPath('chat-after.png'), fullPage: true })
 })
+test('Sign Up explains empty required fields and unchecked terms (#1472)', async ({ page }, info) => {
+  const { calls } = await mockApi(page, {}, { seedSession: false })
+  await page.route('**/api/v1/user/signup', route => route.fulfill({ json: {
+    status: true, data: { id: me, email: 'signup@example.test' },
+  } }))
+  const signupRequest = (call) => call.path === 'user/signup' && call.method === 'POST'
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Register Now', exact: true }).click()
+  const submit = page.getByRole('button', { name: 'Sign Up', exact: true })
+  const terms = page.getByRole('checkbox', { name: /I accept the Terms and conditions/i })
+  const fields = [
+    ['First Name', 'First name is required.', 'Test'],
+    ['Last Name', 'Last name is required.', 'Member'],
+    ['User Name', 'Username is required.', 'signup-qa'],
+    ['Email address', 'Email address is required.', 'signup@example.test'],
+    ['Birth date', 'Birth date is required.', '1998-08-21'],
+    ['Number', 'Phone number is required.', '+12025550123'],
+    ['Password', 'Password is required.', 'Synthetic-password1!'],
+    ['Confirm Password', 'Confirm your password.', 'Synthetic-password1!'],
+  ]
+  const termsError = 'Accept the Terms and conditions to continue.'
+  await expect(page.locator('.signup-field-error')).toHaveCount(0)
+  await submit.click()
+  for (const [name, message] of fields) {
+    const field = page.getByLabel(name, { exact: true })
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+    await expect(field).toHaveAccessibleDescription(message)
+    await expect(page.getByText(message, { exact: true })).toBeVisible()
+  }
+  await expect(terms).toHaveAccessibleDescription(termsError)
+  await expect(page.getByText(termsError, { exact: true })).toBeVisible()
+  expect(calls.filter(signupRequest)).toHaveLength(0)
+  await page.screenshot({ path: info.outputPath('1472-empty-signup-errors.png'), fullPage: true })
+
+  for (const [name, message, value] of fields) {
+    await page.getByLabel(name, { exact: true }).fill(value)
+    await expect(page.getByText(message, { exact: true })).toHaveCount(0)
+  }
+  await submit.click()
+  await expect(page.locator('.signup-field-error')).toHaveCount(1)
+  await expect(page.getByText(termsError, { exact: true })).toBeVisible()
+  expect(calls.filter(signupRequest)).toHaveLength(0)
+
+  await terms.check()
+  await expect(page.getByText(termsError, { exact: true })).toHaveCount(0)
+  const successfulRequest = page.waitForRequest('**/api/v1/user/signup')
+  await submit.click()
+  expect((await successfulRequest).postDataJSON()).toMatchObject({ email: 'signup@example.test' })
+  await expect(page).toHaveURL(/\/verify-account$/)
+})
+
+test('Sign Up only shows a username toast when the username is unavailable', async ({ page }, info) => {
+  const { calls } = await mockApi(page, {}, { seedSession: false })
+  // Override the check endpoint and exercise the same duplicate response as the backend.
+  await page.route('**/api/v1/check-user', (route) => {
+    const { username } = route.request().postDataJSON()
+    if (username === 'taken-qa') {
+      return route.fulfill({ status: 400, json: { status: false, message: 'User already exists' } })
+    }
+    return route.fulfill({ json: { status: true, message: 'Success' } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Register Now', exact: true }).click()
+  await page.getByLabel('Email address', { exact: true }).fill('test@example.test')
+  const username = page.getByLabel('User Name', { exact: true })
+  const availableToast = page.getByRole('alert').filter({ hasText: 'Username is available.' })
+  const availableCheck = page.waitForResponse('**/api/v1/check-user')
+  await username.fill('available-qa')
+  await username.press('Tab')
+  expect((await availableCheck).ok()).toBe(true)
+  await expect(availableToast).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('available-without-toast.png'), fullPage: true })
+
+  await username.fill('taken-qa')
+  await username.press('Tab')
+  const message = 'Username is not available.'
+  await expect(username).toHaveAccessibleDescription(message)
+  await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible()
+  await expect(availableToast).toHaveCount(0)
+  expect(calls.some((call) => call.path === 'user/signup')).toBe(false)
+  await page.screenshot({ path: info.outputPath('unavailable-error-toast.png'), fullPage: true })
+})
+
 test('Forgot Password validates the email and keeps API diagnostics out of the UI (#1448)', async ({ page }, info) => {
   const otpRequests = []
   const diagnostic = 'Developer diagnostic: invalid parameter on POST /api/v1/forget-password/send-otp'
@@ -3243,7 +3326,187 @@ test('onboarding two content photos updates the Profile post count without reloa
   await page.screenshot({ path: info.outputPath('1444-two-posts-without-reload.png') })
 })
 
-test('onboarding work education location and media persist through the full route sequence', async ({ page }) => {
+test('Work Experience matches the Sign Up invalid field highlight', async ({ page }, info) => {
+  const outline = (input) => input.evaluate((element) => {
+    const { borderColor, borderWidth, boxShadow } = getComputedStyle(element)
+    return { borderColor, borderWidth, boxShadow }
+  })
+
+  await mockApi(page, {}, { seedSession: false })
+  await page.goto('/sign-up')
+  await page.getByRole('button', { name: 'Sign Up', exact: true }).click()
+  const firstName = page.getByLabel('First Name', { exact: true })
+  const signupOutline = await outline(firstName)
+  await firstName.focus()
+  const signupFocusOutline = await outline(firstName)
+
+  await mockApi(page)
+  await page.goto('/work-experience')
+  await page.getByRole('button', { name: 'Add Work Experience', exact: true }).click()
+  const title = page.getByLabel('Job Title', { exact: true })
+  const company = page.getByLabel('Company Name', { exact: true })
+  expect(await outline(title)).toEqual(signupOutline)
+  expect(await outline(company)).toEqual(signupOutline)
+  await title.focus()
+  expect(await outline(title)).toEqual(signupFocusOutline)
+  await page.screenshot({ path: info.outputPath('work-experience-matched-field-highlight.png'), fullPage: true })
+})
+
+test('onboarding can skip Work Experience after empty field validation', async ({ page }) => {
+  const { calls } = await mockApi(page)
+  await page.goto('/work-experience')
+  await page.getByRole('button', { name: 'Add Work Experience', exact: true }).click()
+  await page.getByRole('button', { name: 'Skip for now', exact: true }).click()
+  await expect(page).toHaveURL(/\/education$/)
+  expect(calls.some((call) => call.path === 'user/complete-profile')).toBe(false)
+})
+
+test('onboarding saves Work Experience with only job title and company', async ({ page }, info) => {
+  await mockApi(page)
+  let submitted
+  await page.route('**/api/v1/user/complete-profile', (route) => {
+    submitted = route.request().postDataJSON()
+    const [entry] = submitted.workExperience
+    const rejected = [entry.countryId, entry.stateId, entry.cityId].includes('')
+      || entry.startDate === null || entry.endDate === null
+    return route.fulfill({ status: rejected ? 500 : 200, json: { status: !rejected } })
+  })
+  await page.goto('/work-experience')
+  await page.getByLabel('Job Title', { exact: true }).fill('QA Engineer')
+  await page.getByLabel('Company Name', { exact: true }).fill('Test Company')
+  await page.getByRole('button', { name: 'Add Work Experience', exact: true }).click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page).toHaveURL(/\/education$/)
+  expect(submitted).toEqual({
+    stepCount: 1,
+    workExperience: [{ jobTitle: 'QA Engineer', companyName: 'Test Company', currentlyWorking: false }],
+  })
+  await page.screenshot({ path: info.outputPath('work-experience-minimal-save.png'), fullPage: true })
+})
+
+test('Education explains missing required fields and saves without an optional location', async ({ page }, info) => {
+  await mockApi(page)
+  let submitted
+  await page.route('**/api/v1/user/complete-profile', (route) => {
+    submitted = route.request().postDataJSON()
+    const [entry] = submitted.education
+    const rejected = [entry.countryId, entry.stateId, entry.cityId].includes('')
+    return route.fulfill({ status: rejected ? 500 : 200, json: { status: !rejected } })
+  })
+  await page.goto('/education')
+  const school = page.getByLabel('School / Institution Name', { exact: true })
+  const degree = page.getByLabel('Degree / Program', { exact: true })
+  const save = page.getByRole('button', { name: 'Save Education', exact: true })
+  await expect(page.locator('.education-field-error')).toHaveCount(0)
+  await school.fill('   ')
+  await save.click()
+  for (const [field, message] of [
+    [school, 'School or institution name is required.'],
+    [degree, 'Degree or program is required.'],
+  ]) {
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+    await expect(field).toHaveAccessibleDescription(message)
+    await expect(field).toHaveCSS('border-color', 'rgb(255, 79, 79)')
+    await expect(field).toHaveCSS('box-shadow', 'none')
+    await expect(page.getByText(message, { exact: true })).toBeVisible()
+  }
+  await school.focus()
+  await expect(school).toHaveCSS('box-shadow', 'rgba(255, 79, 104, 0.2) 0px 0px 0px 2px')
+  expect(submitted).toBeUndefined()
+  await page.screenshot({ path: info.outputPath('education-required-field-errors.png'), fullPage: true })
+
+  await school.fill('Test University')
+  await expect(school).toHaveAttribute('aria-invalid', 'false')
+  await expect(degree).toHaveAccessibleDescription('Degree or program is required.')
+  await degree.fill('Bachelor of Science')
+  await expect(page.locator('.education-field-error')).toHaveCount(0)
+  await save.click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page).toHaveURL(/\/location$/)
+  expect(submitted).toEqual({
+    stepCount: 2,
+    education: [{
+      school: 'Test University', degree: 'Bachelor of Science', startYear: '', endYear: '', currentlyStudying: false,
+    }],
+  })
+})
+
+test('Location explains missing country, state and city and clears each error on selection', async ({ page }, info) => {
+  const { calls } = await mockApi(page)
+  for (const [path, data] of [
+    ['get-country', [{ id: 'in', name: 'India' }]],
+    ['get-states', [{ id: 'mp', name: 'Madhya Pradesh' }]],
+    ['get-cities', [{ id: 'bh', name: 'Bhopal' }]],
+  ]) await page.route(`**/user/${path}`, route => route.fulfill({ json: { status: true, data } }))
+
+  await page.goto('/location')
+  const save = page.getByRole('button', { name: 'Save Location', exact: true })
+  const errors = page.locator('.location-grid .profile-field-error')
+  await expect(errors).toHaveCount(0)
+  await save.click()
+  const locations = [
+    ['Country', 'India'],
+    ['State', 'Madhya Pradesh'],
+    ['City', 'Bhopal'],
+  ]
+  for (const [label] of locations) {
+    const dropdown = page.getByRole('combobox', { name: label, exact: true })
+    const message = `${label} is required.`
+    await expect(dropdown).toHaveAccessibleDescription(message)
+    await expect(dropdown).toHaveAttribute('aria-invalid', 'true')
+    await expect(dropdown).toHaveCSS('border-color', 'rgb(255, 79, 79)')
+    await expect(dropdown).toHaveCSS('box-shadow', 'none')
+    await expect(page.getByText(message, { exact: true })).toBeVisible()
+  }
+  expect(calls.some((call) => call.path === 'user/complete-profile')).toBe(false)
+  await page.screenshot({ path: info.outputPath('location-required-field-errors.png'), fullPage: true })
+
+  const country = page.getByRole('combobox', { name: 'Country', exact: true })
+  await country.press('Enter')
+  await expect(country).toHaveCSS('box-shadow', 'rgba(255, 79, 104, 0.2) 0px 0px 0px 2px')
+  await country.press('Escape')
+  for (const [index, [label, option]] of locations.entries()) {
+    const dropdown = page.getByRole('combobox', { name: label, exact: true })
+    await dropdown.click()
+    await page.getByRole('listbox', { name: label }).getByRole('option', { name: option, exact: true }).click()
+    await expect(dropdown).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(errors).toHaveCount(locations.length - index - 1)
+  }
+  await save.click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page).toHaveURL(/\/pronunciation$/)
+  expect(calls.find((call) => call.path === 'user/complete-profile')?.body).toEqual({
+    stepCount: 3,
+    placesLived: [{ countryId: 'in', stateId: 'mp', cityId: 'bh', startYear: '', endYear: '', currentlyLiving: false }],
+  })
+})
+
+test('onboarding requires phonetic spelling before saving Pronunciation', async ({ page }, info) => {
+  const { calls } = await mockApi(page)
+  const saves = () => calls.filter((call) => call.path === 'user/complete-profile')
+  await page.goto('/pronunciation')
+  const spelling = page.getByLabel('Phonetic Spelling', { exact: true })
+  const save = page.getByRole('button', { name: 'Save Pronunciation', exact: true })
+  const message = 'Phonetic spelling is required.'
+  for (const value of ['', '   ']) {
+    await spelling.fill(value)
+    await save.click()
+    await expect(spelling).toHaveAccessibleDescription(message)
+    await expect(spelling).toHaveCSS('border-color', 'rgb(255, 79, 79)')
+    await expect(page.getByText(message, { exact: true })).toBeVisible()
+    expect(saves()).toHaveLength(0)
+  }
+  await page.screenshot({ path: info.outputPath('required-phonetic-spelling.png'), fullPage: true })
+  await spelling.fill(' Test Mem-ber ')
+  await expect(page.getByText(message, { exact: true })).toHaveCount(0)
+  await save.click()
+  await expect(page).toHaveURL(/\/add-media$/)
+  expect(saves().map((call) => call.body)).toEqual([{
+    phonetic_spelling: 'Test Mem-ber', record_name: '', stepCount: 4,
+  }])
+})
+
+test('onboarding work education location and media persist through the full route sequence', async ({ page }, info) => {
   const { calls } = await mockApi(page)
   for (const [path, data] of [
     ['get-country', [{ id: 'in', name: 'India' }]],
@@ -3263,11 +3526,35 @@ test('onboarding work education location and media persist through the full rout
     await pick('State', 'Madhya Pradesh')
     await pick('City', 'Bhopal')
   }
+  async function expectProgress(step) {
+    const bar = page.getByRole('progressbar', { name: 'Onboarding progress' })
+    await expect(bar).toBeVisible()
+    await expect(bar).toHaveAttribute('aria-valuetext', `Step ${step} of 5`)
+    const filled = await bar.evaluate((element) =>
+      element.firstElementChild.getBoundingClientRect().width / element.getBoundingClientRect().width)
+    expect(filled).toBeCloseTo(step / 5, 2)
+    await bar.screenshot({ path: info.outputPath(`onboarding-progress-${step}.png`) })
+  }
   await page.goto('/work-experience')
-  await page.getByRole('button', { name: 'Add Work Experience', exact: true }).click()
-  await expect(page.locator('.has-error')).toHaveCount(2)
-  await page.getByLabel('Job Title', { exact: true }).fill('QA Engineer')
-  await page.getByLabel('Company Name', { exact: true }).fill('Test Company')
+  await expectProgress(1)
+  const addWork = page.getByRole('button', { name: 'Add Work Experience', exact: true })
+  const title = page.getByLabel('Job Title', { exact: true })
+  const company = page.getByLabel('Company Name', { exact: true })
+  await expect(page.locator('.work-field-error')).toHaveCount(0)
+  await addWork.click()
+  await expect(title).toHaveAccessibleDescription('Job title is required.')
+  await expect(company).toHaveAccessibleDescription('Company name is required.')
+  await expect(title).toHaveAttribute('aria-invalid', 'true')
+  await expect(company).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByText('Job title is required.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Company name is required.', { exact: true })).toBeVisible()
+  expect(calls.some((call) => call.path === 'user/complete-profile')).toBe(false)
+  await page.screenshot({ path: info.outputPath('work-experience-required-fields.png'), fullPage: true })
+  await title.fill('QA Engineer')
+  await expect(title).toHaveAttribute('aria-invalid', 'false')
+  await expect(company).toHaveAccessibleDescription('Company name is required.')
+  await company.fill('Test Company')
+  await expect(page.locator('.work-field-error')).toHaveCount(0)
   await geography()
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Add Work Experience', exact: true }).click()
@@ -3276,6 +3563,7 @@ test('onboarding work education location and media persist through the full rout
   await page.getByRole('button', { name: 'Add Work Experience', exact: true }).click()
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page).toHaveURL(/\/education$/)
+  await expectProgress(2)
   await page.getByLabel('School / Institution Name').fill('Test University')
   await page.getByLabel('Degree / Program').fill('Bachelor of Science')
   await geography()
@@ -3284,21 +3572,28 @@ test('onboarding work education location and media persist through the full rout
   await page.getByRole('button', { name: 'Save Education', exact: true }).click()
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page).toHaveURL(/\/location$/)
+  await expectProgress(3)
   await geography()
   await pick('Start Year', '2024')
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Save Location', exact: true }).click()
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page).toHaveURL(/\/pronunciation$/)
+  await expectProgress(4)
   await page.getByLabel('Phonetic Spelling').fill('Test Mem-ber')
   await page.getByRole('button', { name: 'Save Pronunciation', exact: true }).click()
   await expect(page).toHaveURL(/\/add-media$/)
+  await expectProgress(5)
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page).toHaveURL(/\/home$/)
   const saves = calls.filter(call => call.path === 'user/complete-profile')
   expect(saves.map(call => call.body.stepCount)).toEqual([1, 2, 3, 4])
-  expect(saves[0].body.workExperience[0]).toMatchObject({ jobTitle: 'QA Engineer', currentlyWorking: true })
-  expect(saves[1].body.education[0]).toMatchObject({ school: 'Test University', startYear: '2020', endYear: '2024' })
+  expect(saves[0].body.workExperience[0]).toMatchObject({
+    jobTitle: 'QA Engineer', currentlyWorking: true, countryId: 'in', stateId: 'mp', cityId: 'bh',
+  })
+  expect(saves[1].body.education[0]).toMatchObject({
+    school: 'Test University', startYear: '2020', endYear: '2024', countryId: 'in', stateId: 'mp', cityId: 'bh',
+  })
   expect(saves[2].body.placesLived[0]).toMatchObject({ cityId: 'bh', currentlyLiving: true })
   await page.goto('/edit-profile')
   await page.reload()

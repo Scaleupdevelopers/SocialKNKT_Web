@@ -1053,3 +1053,43 @@ The **Send question** button requires a Unicode letter or number. The question d
 The acceptance choices in Connection Requests, Notifications, and the profile connection manager describe which of each other’s posts the connection lets users see. Single-audience requests in the header panels still offer only the requested choice. The current acceptance status values and post visibility rules still apply.
 
 Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep '#1440|notification panel groups|three-dot action menus share'` for local desktop Chrome and mobile emulation with synthetic requests. The checks cover visible descriptions, keyboard focus, and the submitted Both status. Run `npm test -- src/components/modals/ConnectionManager.test.jsx src/layouts/NotificationsPanel.test.jsx` for the profile and notification cases. Synthetic captures show the labels-only menu at `cf5ba9d` under ignored `test-results/1440-before` and the updated menus under `test-results/1440-after`.
+
+## Sign Up required field validation (PMS #1472)
+
+Submitting an empty registration shows an inline error for each missing required field and for unchecked Terms and conditions. Each error is associated with its input for assistive technology. Correcting an input clears its error. The regular registration form still requires passwords, and social registration keeps its passwordless flow.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep '#1472'` in local Chrome with synthetic APIs. It covers the empty form, the terms-only failure, and the valid transition to verification on desktop and mobile. Run `npm test -- src/pages/signup/AuthFlow.test.jsx` for the existing authentication paths. Chrome screenshots are under ignored `test-results/1472-before` for the Dev baseline (`a71a6a1`) and `test-results/1472-after` for the local fix.
+
+The Sign Up username check completes silently when the username is available. The duplicate-user response shows an error toast and an inline username error. A failed availability check shows an inline retry message. Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'username toast'` for the two availability outcomes with synthetic API responses. The auth unit suite covers ignoring an outdated duplicate response. Chrome screenshots are under ignored `test-results/1472-username-before` and `test-results/1472-username-after`.
+
+## Onboarding Work Experience required fields
+
+Submitting an incomplete work experience displays **Job title is required.** and **Company name is required.** under the missing inputs. The messages clear individually as the user edits the fields. Invalid inputs use the same red border and focus ring as Sign Up. **Skip for now** still opens Education.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'skip Work Experience|onboarding work education location'` for local Chrome with synthetic APIs. It covers the required-field messages, clearing an error, saving a valid experience, and skipping. Chrome captures are under ignored `test-results/work-experience-required-before` and `test-results/work-experience-required-after`. The browser check tagged by `invalid field highlight` compares both pages, with captures under `test-results/work-experience-matched-highlight`.
+
+Work Experience saves with just a job title and company name. The onboarding request omits empty optional fields so Waterline can apply the model defaults. The backend model was verified with an in-memory adapter to reject empty location IDs and a null start date, and to accept the minimal entry. Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'only job title|onboarding work education location'` to check Continue and the preserved location IDs on desktop and mobile Chrome with synthetic APIs. Captures are under ignored `test-results/work-minimal-save-before` and `test-results/work-minimal-save-after`.
+
+## Onboarding Education required fields
+
+**Save Education** shows an inline message for a missing School / Institution Name or Degree / Program. Their red borders and focus rings match Sign Up and Work Experience. Optional location IDs are omitted when blank. The Education model accepts the minimal payload and rejects empty location IDs, as verified with an in-memory Waterline adapter.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'Education explains|onboarding work education location'` for the required messages, highlight styles, saving with only the required fields, and keeping selected location IDs and years. Local Chrome uses synthetic APIs. Captures are under ignored `test-results/education-required-before` and `test-results/education-required-after`.
+
+## Onboarding Location required fields
+
+**Save Location** shows an inline error for each missing Country, State, or City. The dropdowns use the same red border and keyboard focus ring as the earlier onboarding forms. Making a valid selection clears its error. Changing a parent selection makes its cleared dependent dropdowns show their errors again after validation has been attempted.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'Location explains|onboarding work education location|signup /location'` for desktop and mobile Chrome with synthetic APIs. It checks the three errors and their styling, valid selections, an optional-year save, and the existing dropdown loading flow. Captures are under ignored `test-results/location-required-before` and `test-results/location-required-after`.
+
+## Onboarding Name Pronunciation validation
+
+**Save Pronunciation** requires nonblank Phonetic Spelling and trims it before saving. A recording can accompany the spelling. **Skip for now** still opens Add Media without saving. The inline error uses the same red invalid-field styling as the other onboarding forms.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'requires phonetic spelling'` for empty, whitespace-only, and valid input in local Chrome with synthetic APIs. Run `npm test -- src/pages/onboarding/Pronunciation.test.jsx` for recording, retry, and skip behavior. Screenshots are under ignored `test-results/pronunciation-required-before` and `test-results/pronunciation-required-after`.
+
+## Onboarding progress indicator
+
+The five profile onboarding pages show **Step 1 of 5** through **Step 5 of 5** for assistive technology and fill the visual bar from 20% to 100%. Location is step three, Name Pronunciation is step four, and Add Media is step five.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'onboarding work education location'` to check each rendered progress width as Chrome navigates through the full onboarding flow. Screenshots are under ignored `test-results/onboarding-progress-before` and `test-results/onboarding-progress-after`.

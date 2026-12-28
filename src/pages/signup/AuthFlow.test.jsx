@@ -78,6 +78,22 @@ beforeEach(() => {
   checkUser.mockResolvedValue({ status: true })
 })
 
+it('ignores a duplicate result for a username that has since changed', async () => {
+  let rejectPrevious
+  checkUser.mockImplementationOnce(() => new Promise((_, reject) => { rejectPrevious = reject }))
+  flow()
+  fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'test@example.com' } })
+  const username = screen.getByLabelText('User Name')
+  fireEvent.change(username, { target: { value: 'taken' } })
+  fireEvent.blur(username)
+  fireEvent.change(username, { target: { value: 'available' } })
+
+  await act(async () => rejectPrevious(new Error('User already exists')))
+
+  expect(toast.error).not.toHaveBeenCalled()
+  expect(username).not.toHaveAccessibleDescription('Username is not available.')
+})
+
 it.each(['Apple', 'Google'])(
   'preserves verified %s login session fallbacks',
   async (provider) => {

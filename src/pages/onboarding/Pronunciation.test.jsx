@@ -96,6 +96,20 @@ describe('pronunciation audio', () => {
     expect(tracks[0].stop).toHaveBeenCalled()
   })
 
+  it('requires phonetic spelling even when a recording is ready', async () => {
+    page()
+    await record()
+    const save = screen.getByRole('button', { name: 'Save Pronunciation' })
+    await waitFor(() => expect(save).toBeEnabled())
+    fireEvent.click(save)
+    expect(screen.getByLabelText('Phonetic Spelling')).toHaveAccessibleDescription('Phonetic spelling is required.')
+    expect(completeProfile).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
+    expect(await screen.findByText('Add media')).toBeInTheDocument()
+    expect(completeProfile).not.toHaveBeenCalled()
+  })
+
   it('retains failed audio for retry and blocks saving or navigating', async () => {
     uploadFile.mockRejectedValueOnce(new Error('private server error'))
     page()
@@ -175,6 +189,7 @@ describe('pronunciation audio', () => {
     getUserMedia.mockReturnValue(permission.promise)
     completeProfile.mockReturnValue(saving.promise)
     page()
+    fireEvent.change(screen.getByLabelText('Phonetic Spelling'), { target: { value: 'Name' } })
     const start = screen.getByRole('button', { name: 'Record name' })
     fireEvent.click(start)
     fireEvent.click(start)
@@ -237,6 +252,7 @@ describe('pronunciation audio', () => {
   it('allows retry after a rejected profile save without uploading again', async () => {
     completeProfile.mockResolvedValueOnce({ status: false })
     page()
+    fireEvent.change(screen.getByLabelText('Phonetic Spelling'), { target: { value: 'Name' } })
     await record()
     const save = screen.getByRole('button', { name: 'Save Pronunciation' })
     await waitFor(() => expect(save).toBeEnabled())

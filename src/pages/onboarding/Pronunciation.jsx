@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { completeProfile, uploadFile } from '../../action/action'
+import { OnboardingProgress } from './OnboardingProgress'
 import './Pronunciation.css'
 
 const stopTracks = (stream) => stream?.getTracks().forEach((track) => track.stop())
@@ -251,6 +252,8 @@ export function Pronunciation() {
   const pending = useRef(false)
   const mounted = useRef(false)
   const [phoneticSpelling, setPhoneticSpelling] = useState('')
+  const [showPhoneticError, setShowPhoneticError] = useState(false)
+  const phoneticError = showPhoneticError && !phoneticSpelling.trim()
   const [recordName, setRecordName] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [recordingPending, setRecordingPending] = useState(false)
@@ -265,11 +268,16 @@ export function Pronunciation() {
   const handleSubmit = async (event) => {
     event.preventDefault()
     if (pending.current || recordingPending) return
+    const spelling = phoneticSpelling.trim()
+    if (!spelling) {
+      setShowPhoneticError(true)
+      return
+    }
     pending.current = true
     setIsSaving(true)
     try {
       const response = await completeProfile({
-        phonetic_spelling: phoneticSpelling,
+        phonetic_spelling: spelling,
         record_name: recordName,
         stepCount: 4,
       })
@@ -293,25 +301,32 @@ export function Pronunciation() {
       </header>
 
       <section className="pronunciation-card" aria-labelledby="pronunciation-title">
-        <div className="pronunciation-progress">
-          <span />
-        </div>
+        <OnboardingProgress className="pronunciation-progress" step={4} />
         <h1 id="pronunciation-title">Add Name Pronunciation</h1>
         <p className="pronunciation-description">
           Help others say your name right.
           <br />
-          Record or type out how it’s pronounced so people can greet you with confidence.
+          Type how your name is pronounced. You can also add a recording.
         </p>
 
-        <form className="pronunciation-form" onSubmit={handleSubmit}>
-          <label className="pronunciation-field">
-            <span>Phonetic Spelling</span>
+        <form className="pronunciation-form" onSubmit={handleSubmit} noValidate>
+          <div className="pronunciation-field">
+            <label htmlFor="phonetic-spelling">Phonetic Spelling</label>
             <input
+              id="phonetic-spelling"
               value={phoneticSpelling}
               placeholder="e.g., Ah-purr-vuh"
               onChange={(event) => setPhoneticSpelling(event.target.value)}
+              aria-invalid={phoneticError}
+              aria-describedby={phoneticError ? 'phonetic-spelling-error' : undefined}
+              required
             />
-          </label>
+            {phoneticError && (
+              <small id="phonetic-spelling-error" className="pronunciation-field-error">
+                Phonetic spelling is required.
+              </small>
+            )}
+          </div>
 
           <PronunciationRecorder
             value={recordName}
