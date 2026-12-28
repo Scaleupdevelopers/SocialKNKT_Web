@@ -113,6 +113,14 @@
   color: #999;
 }
 
+.work-field:has(> input) {
+  align-content: start;
+}
+.work-field-error {
+  color: #ff4f4f;
+  font-size: 13px;
+  line-height: 1.35;
+}
 .work-field.has-error input {
   border-color: #ff5b4d;
   box-shadow: 0 0 0 1px #ff5b4d;

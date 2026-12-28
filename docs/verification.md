@@ -1061,3 +1061,9 @@ Submitting an empty registration shows an inline error for each missing required
 Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep '#1472'` in local Chrome with synthetic APIs. It covers the empty form, the terms-only failure, and the valid transition to verification on desktop and mobile. Run `npm test -- src/pages/signup/AuthFlow.test.jsx` for the existing authentication paths. Chrome screenshots are under ignored `test-results/1472-before` for the Dev baseline (`a71a6a1`) and `test-results/1472-after` for the local fix.
 
 The Sign Up username check completes silently when the username is available. The duplicate-user response shows an error toast and an inline username error. A failed availability check shows an inline retry message. Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'username toast'` for the two availability outcomes with synthetic API responses. The auth unit suite covers ignoring an outdated duplicate response. Chrome screenshots are under ignored `test-results/1472-username-before` and `test-results/1472-username-after`.
+
+## Onboarding Work Experience required fields
+
+Submitting an incomplete work experience displays **Job title is required.** and **Company name is required.** under the missing inputs. The messages clear individually as the user edits the fields. **Skip for now** still opens Education.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js --grep 'skip Work Experience|onboarding work education location'` for local Chrome with synthetic APIs. It covers the required-field messages, clearing an error, saving a valid experience, and skipping. Chrome captures are under ignored `test-results/work-experience-required-before` and `test-results/work-experience-required-after`.

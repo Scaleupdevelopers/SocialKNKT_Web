@@ -1,6 +1,6 @@
 import { ProfileDropdown } from '../settings/components/LocationFields'
 import '../settings/components/ProfileEditor.css'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { completeProfile, getCities, getCountries, getStates } from '../../action/action'
@@ -170,8 +170,8 @@ export function WorkExperience() {
     event.preventDefault()
 
     const errors = {
-      title: !experience.title.trim(),
-      company: !experience.company.trim(),
+      title: experience.title.trim() ? '' : 'Job title is required.',
+      company: experience.company.trim() ? '' : 'Company name is required.',
     }
 
     if (errors.title || errors.company) {
@@ -279,14 +279,14 @@ export function WorkExperience() {
                 label="Job Title"
                 value={experience.title}
                 placeholder="Enter your Job Title"
-                hasError={fieldErrors.title}
+                error={fieldErrors.title}
                 onChange={(value) => updateExperience('title', value)}
               />
               <Field
                 label="Company Name"
                 value={experience.company}
                 placeholder="Enter your company name"
-                hasError={fieldErrors.company}
+                error={fieldErrors.company}
                 onChange={(value) => updateExperience('company', value)}
               />
               <div className="work-field onboarding-dropdown">
@@ -499,17 +499,23 @@ export function WorkExperience() {
   )
 }
 
-function Field({ label, value, placeholder, hasError, onChange }) {
+function Field({ label, value, placeholder, error, onChange }) {
+  const id = useId()
+  const errorId = `${id}-error`
   return (
-    <label className={`work-field ${hasError ? 'has-error' : ''}`}>
-      <span>{label}</span>
+    <div className={`work-field ${error ? 'has-error' : ''}`}>
+      <label htmlFor={id}>{label}</label>
       <input
+        id={id}
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
         required
       />
-    </label>
+      {error && <small id={errorId} className="work-field-error">{error}</small>}
+    </div>
   )
 }
 

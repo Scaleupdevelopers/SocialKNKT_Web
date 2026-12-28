@@ -3326,7 +3326,16 @@ test('onboarding two content photos updates the Profile post count without reloa
   await page.screenshot({ path: info.outputPath('1444-two-posts-without-reload.png') })
 })
 
-test('onboarding work education location and media persist through the full route sequence', async ({ page }) => {
+test('onboarding can skip Work Experience after empty field validation', async ({ page }) => {
+  const { calls } = await mockApi(page)
+  await page.goto('/work-experience')
+  await page.getByRole('button', { name: 'Add Work Experience', exact: true }).click()
+  await page.getByRole('button', { name: 'Skip for now', exact: true }).click()
+  await expect(page).toHaveURL(/\/education$/)
+  expect(calls.some((call) => call.path === 'user/complete-profile')).toBe(false)
+})
+
+test('onboarding work education location and media persist through the full route sequence', async ({ page }, info) => {
   const { calls } = await mockApi(page)
   for (const [path, data] of [
     ['get-country', [{ id: 'in', name: 'India' }]],
@@ -3347,10 +3356,24 @@ test('onboarding work education location and media persist through the full rout
     await pick('City', 'Bhopal')
   }
   await page.goto('/work-experience')
-  await page.getByRole('button', { name: 'Add Work Experience', exact: true }).click()
-  await expect(page.locator('.has-error')).toHaveCount(2)
-  await page.getByLabel('Job Title', { exact: true }).fill('QA Engineer')
-  await page.getByLabel('Company Name', { exact: true }).fill('Test Company')
+  const addWork = page.getByRole('button', { name: 'Add Work Experience', exact: true })
+  const title = page.getByLabel('Job Title', { exact: true })
+  const company = page.getByLabel('Company Name', { exact: true })
+  await expect(page.locator('.work-field-error')).toHaveCount(0)
+  await addWork.click()
+  await expect(title).toHaveAccessibleDescription('Job title is required.')
+  await expect(company).toHaveAccessibleDescription('Company name is required.')
+  await expect(title).toHaveAttribute('aria-invalid', 'true')
+  await expect(company).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByText('Job title is required.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Company name is required.', { exact: true })).toBeVisible()
+  expect(calls.some((call) => call.path === 'user/complete-profile')).toBe(false)
+  await page.screenshot({ path: info.outputPath('work-experience-required-fields.png'), fullPage: true })
+  await title.fill('QA Engineer')
+  await expect(title).toHaveAttribute('aria-invalid', 'false')
+  await expect(company).toHaveAccessibleDescription('Company name is required.')
+  await company.fill('Test Company')
+  await expect(page.locator('.work-field-error')).toHaveCount(0)
   await geography()
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Add Work Experience', exact: true }).click()
