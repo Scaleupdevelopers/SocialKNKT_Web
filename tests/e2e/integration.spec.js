@@ -3384,6 +3384,53 @@ test('onboarding saves Work Experience with only job title and company', async (
   await page.screenshot({ path: info.outputPath('work-experience-minimal-save.png'), fullPage: true })
 })
 
+test('Education explains missing required fields and saves without an optional location', async ({ page }, info) => {
+  await mockApi(page)
+  let submitted
+  await page.route('**/api/v1/user/complete-profile', (route) => {
+    submitted = route.request().postDataJSON()
+    const [entry] = submitted.education
+    const rejected = [entry.countryId, entry.stateId, entry.cityId].includes('')
+    return route.fulfill({ status: rejected ? 500 : 200, json: { status: !rejected } })
+  })
+  await page.goto('/education')
+  const school = page.getByLabel('School / Institution Name', { exact: true })
+  const degree = page.getByLabel('Degree / Program', { exact: true })
+  const save = page.getByRole('button', { name: 'Save Education', exact: true })
+  await expect(page.locator('.education-field-error')).toHaveCount(0)
+  await school.fill('   ')
+  await save.click()
+  for (const [field, message] of [
+    [school, 'School or institution name is required.'],
+    [degree, 'Degree or program is required.'],
+  ]) {
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+    await expect(field).toHaveAccessibleDescription(message)
+    await expect(field).toHaveCSS('border-color', 'rgb(255, 79, 79)')
+    await expect(field).toHaveCSS('box-shadow', 'none')
+    await expect(page.getByText(message, { exact: true })).toBeVisible()
+  }
+  await school.focus()
+  await expect(school).toHaveCSS('box-shadow', 'rgba(255, 79, 104, 0.2) 0px 0px 0px 2px')
+  expect(submitted).toBeUndefined()
+  await page.screenshot({ path: info.outputPath('education-required-field-errors.png'), fullPage: true })
+
+  await school.fill('Test University')
+  await expect(school).toHaveAttribute('aria-invalid', 'false')
+  await expect(degree).toHaveAccessibleDescription('Degree or program is required.')
+  await degree.fill('Bachelor of Science')
+  await expect(page.locator('.education-field-error')).toHaveCount(0)
+  await save.click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page).toHaveURL(/\/location$/)
+  expect(submitted).toEqual({
+    stepCount: 2,
+    education: [{
+      school: 'Test University', degree: 'Bachelor of Science', startYear: '', endYear: '', currentlyStudying: false,
+    }],
+  })
+})
+
 test('onboarding work education location and media persist through the full route sequence', async ({ page }, info) => {
   const { calls } = await mockApi(page)
   for (const [path, data] of [
@@ -3455,7 +3502,9 @@ test('onboarding work education location and media persist through the full rout
   expect(saves[0].body.workExperience[0]).toMatchObject({
     jobTitle: 'QA Engineer', currentlyWorking: true, countryId: 'in', stateId: 'mp', cityId: 'bh',
   })
-  expect(saves[1].body.education[0]).toMatchObject({ school: 'Test University', startYear: '2020', endYear: '2024' })
+  expect(saves[1].body.education[0]).toMatchObject({
+    school: 'Test University', startYear: '2020', endYear: '2024', countryId: 'in', stateId: 'mp', cityId: 'bh',
+  })
   expect(saves[2].body.placesLived[0]).toMatchObject({ cityId: 'bh', currentlyLiving: true })
   await page.goto('/edit-profile')
   await page.reload()
