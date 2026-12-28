@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'react-toastify'
 import PhoneInput from 'react-phone-number-input'
 import 'react-phone-number-input/style.css'
@@ -96,12 +96,17 @@ export function SignUp() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isCheckingUser, setIsCheckingUser] = useState(false)
+  const pendingUserCheck = useRef(null)
   const [fieldErrors, setFieldErrors] = useState({})
   const [termsAccepted, setTermsAccepted] = useState(false)
   const [formValues, setFormValues] = useState(() => initialSignupValues(socialProfile || {}))
 
+  useEffect(() => () => {
+    pendingUserCheck.current = null
+  }, [])
+
   const handleChange = (field, value) => {
+    if (field === 'username' || field === 'email') pendingUserCheck.current = null
     setFormValues((values) => ({
       ...values,
       [field]: value,
@@ -111,26 +116,26 @@ export function SignUp() {
 
   const handleUserCheck = async () => {
     const { username, email } = formValues
+    const normalizedEmail = email.trim().toLowerCase()
+    if (!username.trim() || !normalizedEmail || pendingUserCheck.current) return
 
-    if (!username.trim() || !email.trim() || isCheckingUser) {
-      return
-    }
-
-    setIsCheckingUser(true)
-
+    const request = { username, email: normalizedEmail }
+    pendingUserCheck.current = request
     try {
-      const response = await checkUser({ username, email: email.trim().toLowerCase() })
-
-      if (response.status === true) {
-        toast.success('Username is available.')
+      await checkUser(request)
+      if (pendingUserCheck.current === request) {
+        setFieldErrors((errors) => ({ ...errors, username: false }))
       }
-    } catch {
-      setFieldErrors((errors) => ({
-        ...errors,
-        username: 'Username is not available.',
-      }))
+    } catch (error) {
+      if (pendingUserCheck.current !== request) return
+      const unavailable = error.message === 'User already exists'
+      const message = unavailable
+        ? 'Username is not available.'
+        : 'Unable to check username. Please try again.'
+      setFieldErrors((errors) => ({ ...errors, username: message }))
+      if (unavailable) toast.error(message)
     } finally {
-      setIsCheckingUser(false)
+      if (pendingUserCheck.current === request) pendingUserCheck.current = null
     }
   }
 

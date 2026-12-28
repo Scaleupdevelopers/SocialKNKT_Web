@@ -883,6 +883,38 @@ test('Sign Up explains empty required fields and unchecked terms (#1472)', async
   await expect(page).toHaveURL(/\/verify-account$/)
 })
 
+test('Sign Up only shows a username toast when the username is unavailable', async ({ page }, info) => {
+  const { calls } = await mockApi(page, {}, { seedSession: false })
+  // Override the check endpoint and exercise the same duplicate response as the backend.
+  await page.route('**/api/v1/check-user', (route) => {
+    const { username } = route.request().postDataJSON()
+    if (username === 'taken-qa') {
+      return route.fulfill({ status: 400, json: { status: false, message: 'User already exists' } })
+    }
+    return route.fulfill({ json: { status: true, message: 'Success' } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Register Now', exact: true }).click()
+  await page.getByLabel('Email address', { exact: true }).fill('test@example.test')
+  const username = page.getByLabel('User Name', { exact: true })
+  const availableToast = page.getByRole('alert').filter({ hasText: 'Username is available.' })
+  const availableCheck = page.waitForResponse('**/api/v1/check-user')
+  await username.fill('available-qa')
+  await username.press('Tab')
+  expect((await availableCheck).ok()).toBe(true)
+  await expect(availableToast).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('available-without-toast.png'), fullPage: true })
+
+  await username.fill('taken-qa')
+  await username.press('Tab')
+  const message = 'Username is not available.'
+  await expect(username).toHaveAccessibleDescription(message)
+  await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible()
+  await expect(availableToast).toHaveCount(0)
+  expect(calls.some((call) => call.path === 'user/signup')).toBe(false)
+  await page.screenshot({ path: info.outputPath('unavailable-error-toast.png'), fullPage: true })
+})
+
 test('Forgot Password validates the email and keeps API diagnostics out of the UI (#1448)', async ({ page }, info) => {
   const otpRequests = []
   const diagnostic = 'Developer diagnostic: invalid parameter on POST /api/v1/forget-password/send-otp'
