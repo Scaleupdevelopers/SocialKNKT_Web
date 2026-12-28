@@ -1024,3 +1024,9 @@ Edit Profile keeps the current section and its draft when either image changes. 
 Run `npm test -- src/pages/settings/components/EditProfileContent.test.jsx` for retry and draft preservation. Run `npm run test:e2e -- tests/e2e/profile-photo.spec.js` for desktop and mobile add, replace, cancel, progress, and refresh checks using synthetic API and storage fixtures. The Edit Profile regression was reproduced at `51cc95a`. Captures are under ignored `test-results/1436-edit-photo-before` and `test-results/1436-edit-photo-after`.
 
 The banner switches to the selected file as soon as the cover API confirms the save. The browser replaces that preview with the stored image once it loads. The Playwright cover checks hold the image download open on both profile pages and verify that the selected file is already visible. The delay was reproduced at `6812822`. Captures are under ignored `test-results/1436-cover-delay-before` and `test-results/1436-cover-delay-after`.
+
+## Forgot Password email validation (PMS #1448)
+
+A blank or malformed email shows an error below the email field before the browser requests a code. A valid email is trimmed and lowercased before submission. A failed request shows a generic retry message, and a successful request opens the code-entry page.
+
+Run `npm run test:e2e -- tests/e2e/integration.spec.js -g '#1448'` for desktop and mobile checks with a mocked OTP endpoint. The check verifies zero requests for invalid input, a safe message for a rejected request, and navigation after a successful retry. The original diagnostic was reproduced with the local backend at frontend revision `10b8aaf`. Synthetic browser captures are under ignored `test-results/1448-local` and `test-results/1448-after`.

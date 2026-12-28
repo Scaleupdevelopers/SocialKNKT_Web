@@ -813,6 +813,55 @@ test('chat history and offline recovery render', async ({ page }, info) => {
 
   await page.screenshot({ path: info.outputPath('chat-after.png'), fullPage: true })
 })
+test('Forgot Password validates the email and keeps API diagnostics out of the UI (#1448)', async ({ page }, info) => {
+  const otpRequests = []
+  const diagnostic = 'Developer diagnostic: invalid parameter on POST /api/v1/forget-password/send-otp'
+  await mockApi(page, {}, { seedSession: false })
+  await page.route('**/api/v1/forget-password/send-otp', route => {
+    otpRequests.push(route.request().postDataJSON())
+    if (otpRequests.length === 1) {
+      return route.fulfill({
+        status: 400,
+        json: { status: false, code: 'E_MISSING_OR_INVALID_PARAMS', message: diagnostic },
+      })
+    }
+    return route.fulfill({ json: { status: true, message: 'OTP sent successfully.' } })
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Forgot Password?' }).click()
+  const form = page.getByRole('region', { name: 'Forgot password?' })
+  const email = form.getByLabel('Email Id', { exact: true })
+  const submit = form.getByRole('button', { name: 'Submit', exact: true })
+
+  await submit.click()
+  await expect(form.getByRole('alert')).toHaveText('Email is required')
+  expect(otpRequests).toEqual([])
+  for (const invalid of ['not-an-email', 'person@example', 'first..last@example.com']) {
+    await email.fill(invalid)
+    await expect(form.getByRole('alert')).toHaveCount(0)
+    await submit.click()
+    await expect(form.getByRole('alert')).toHaveText('Enter a valid email address.')
+    await expect(email).toHaveAccessibleDescription('Enter a valid email address.')
+    await expect(submit).toBeEnabled()
+    expect(otpRequests).toEqual([])
+  }
+  await form.screenshot({ path: info.outputPath('1448-invalid-email.png') })
+
+  await email.fill('  QA+Reset@Example.COM  ')
+  await expect(form.getByRole('alert')).toHaveCount(0)
+  await submit.click()
+  await expect(page.getByRole('alert')).toHaveText('Unable to send the verification code. Please try again.')
+  await expect(page.getByText(diagnostic, { exact: true })).toHaveCount(0)
+  await expect(page).toHaveURL(/\/forgot-password$/)
+  expect(otpRequests).toEqual([{ email: 'qa+reset@example.com' }])
+
+  await submit.click()
+  await expect(page).toHaveURL(/\/verify-code$/)
+  await expect(page.getByLabel('OTP digit 1')).toBeVisible()
+  expect(otpRequests).toEqual([{ email: 'qa+reset@example.com' }, { email: 'qa+reset@example.com' }])
+})
+
 test('contact form offers email composition without displaying the mailbox or draft instructions', async ({
   page,
 }, info) => {
