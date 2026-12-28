@@ -1101,7 +1101,7 @@ test('onboarding media saves profile photo and banner without publishing feed co
   await page
     .getByLabel('Banner', { exact: true })
     .setInputFiles({ ...file, name: 'banner.png' })
-  await expect(page.getByLabel('Content photos')).toBeEnabled()
+  await expect(page.getByLabel('Select Photo')).toBeEnabled()
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBeTruthy()
@@ -3100,7 +3100,7 @@ for (const routePath of ['/work-experience', '/education', '/location']) {
   })
 }
 
-test('onboarding content preview publishes separate photos and safely retries uploads', async ({ page }, info) => {
+test('onboarding content preview selects one photo at a time and safely retries uploads (#1443)', async ({ page }, info) => {
   await mockApi(page, { image: '/missing-profile-photo.png' })
   await page.route('**/missing-profile-photo.png', route => route.fulfill({ status: 404, body: '' }))
   let signCalls = 0
@@ -3123,7 +3123,14 @@ test('onboarding content preview publishes separate photos and safely retries up
   await page.goto('/add-media')
   await page.screenshot({ path: info.outputPath('content-before.png'), fullPage: true })
   const buffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')
-  await page.getByLabel('Content photos').setInputFiles(['first', 'second', 'removed'].map(name => ({ name: `${name}.png`, mimeType: 'image/png', buffer })))
+  const photoInput = page.getByLabel('Select Photo')
+  await expect(page.getByText('Select Photo · PNG or JPG', { exact: true })).toBeVisible()
+  const [picker] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    photoInput.click(),
+  ])
+  expect(picker.isMultiple()).toBe(false)
+  await picker.setFiles({ name: 'first.png', mimeType: 'image/png', buffer })
   const dialog = page.getByRole('dialog', { name: 'Post' })
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'Post', exact: true })).toHaveCount(0)
@@ -3145,7 +3152,9 @@ test('onboarding content preview publishes separate photos and safely retries up
   await expect(page.getByRole('button', { name: /^Audience:/ })).toHaveAttribute('aria-expanded', 'false')
   await page.getByRole('button', { name: /^Audience:/ }).click()
   await page.getByRole('menuitem', { name: 'Professional', exact: true }).click()
-  await page.getByLabel('Next photo').click()
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.content-add').getByText('Select Photo', { exact: true })).toBeVisible()
+  await photoInput.setInputFiles({ name: 'second.png', mimeType: 'image/png', buffer })
   await page.getByLabel('Caption').fill('Second caption')
   await page.getByRole('button', { name: /^Audience:/ }).click()
   await page.getByRole('menuitem', { name: 'Personal', exact: true }).click()
@@ -3153,7 +3162,9 @@ test('onboarding content preview publishes separate photos and safely retries up
   expect(bounds.x).toBeGreaterThanOrEqual(0)
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize().width)
   await page.screenshot({ path: info.outputPath('content-preview.png'), fullPage: true })
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await photoInput.setInputFiles({ name: 'removed.png', mimeType: 'image/png', buffer })
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   expect(posts).toHaveLength(0)
   const tileSizes = await page.locator('.content-photo, .content-add-small').evaluateAll(tiles =>
     tiles.map(tile => ({ width: tile.getBoundingClientRect().width, height: tile.getBoundingClientRect().height })))
@@ -3211,14 +3222,14 @@ test('onboarding two content photos updates the Profile post count without reloa
   await page.goto('/add-media')
   const continueButton = page.getByRole('button', { name: 'Continue', exact: true })
   await expect(continueButton).toBeEnabled()
-  await page.getByLabel('Content photos').setInputFiles(captions.map((_, index) => ({
-    name: `onboarding-${index}.png`, mimeType: 'image/png', buffer,
-  })))
   const dialog = page.getByRole('dialog', { name: 'Post' })
-  await dialog.getByLabel('Caption').fill(captions[0])
-  await dialog.getByLabel('Next photo').click()
-  await dialog.getByLabel('Caption').fill(captions[1])
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  for (const [index, caption] of captions.entries()) {
+    await page.getByLabel('Select Photo').setInputFiles({
+      name: `onboarding-${index}.png`, mimeType: 'image/png', buffer,
+    })
+    await dialog.getByLabel('Caption').fill(caption)
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  }
   await continueButton.click()
   await expect(page).toHaveURL(/\/home$/)
 
